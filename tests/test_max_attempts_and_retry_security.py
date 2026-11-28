@@ -463,6 +463,12 @@ def test_frontend_retry_session_security_and_sync():
     assert ".exam-wm-line2" in css_src
     assert "flex-direction: column;" in css_src
 
+    with open("templates/index.html", "r", encoding="utf-8") as f:
+        index_html = f.read()
+    assert "/script.js?v=20261128_max_attempts_v1" in index_html
+    assert "/style.css?v=20261128_max_attempts_v1" in index_html
+    assert "script.js?v=20261117_submissions_v1" not in index_html
+
     # Kiểm tra fetchLatestDataAndRestart cấp phiên mới, bật lại bảo mật, kiểm tra hết lượt
     restart_idx = src.index("async function fetchLatestDataAndRestart")
     restart_block = src[restart_idx:src.index("function reviewHistory()", restart_idx)]

@@ -171,7 +171,8 @@ def test_cache_busting_version_updated():
     """Đảm bảo chuỗi phiên bản cache buster được nâng cấp mới để vượt qua bộ nhớ đệm Cloudflare/trình duyệt."""
     with open('templates/index.html', 'r', encoding='utf-8') as f:
         html = f.read()
-    assert 'script.js?v=20261117_submissions_v1' in html
+    assert 'script.js?v=20261128_max_attempts_v1' in html
+    assert 'script.js?v=20261117_submissions_v1' not in html
     assert '20261115_fix_tf_clean_v3' not in html
 
 

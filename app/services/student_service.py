@@ -294,6 +294,14 @@ class StudentService:
         except TypeError:
             return []
 
+    @staticmethod
+    def _query_eq(subs_ref: Any, field: str, value: Any) -> Any:
+        try:
+            from google.cloud.firestore_v1.base_query import FieldFilter
+            return subs_ref.where(filter=FieldFilter(field, '==', value))
+        except (ImportError, TypeError):
+            return subs_ref.where(field, '==', value)
+
     def _count_student_attempts(
         self,
         db: Any,
@@ -326,7 +334,7 @@ class StudentService:
         sid = str(student_id or '').strip()
         if sid:
             try:
-                docs = subs_ref.where('student_id', '==', sid).get()
+                docs = self._query_eq(subs_ref, 'student_id', sid).get()
                 _collect(docs)
             except Exception as e:
                 logger.warning(f"Lỗi khi đếm số lượt làm bài theo student_id ({quiz_id}): {e}")
@@ -337,7 +345,7 @@ class StudentService:
             return 0
 
         try:
-            docs = subs_ref.where('candidate_key', '==', cand_key).get()
+            docs = self._query_eq(subs_ref, 'candidate_key', cand_key).get()
             _collect(docs)
         except Exception as e:
             logger.warning(f"Lỗi khi đếm số lượt làm bài theo candidate_key ({quiz_id}): {e}")
@@ -346,7 +354,7 @@ class StudentService:
         clean_name = str(student_name or '').strip()
         if not matched_ids and clean_name:
             try:
-                legacy_docs = subs_ref.where('student_name', '==', clean_name).get()
+                legacy_docs = self._query_eq(subs_ref, 'student_name', clean_name).get()
                 _collect(
                     legacy_docs,
                     filter_fn=lambda d: self._get_attempt_identity_key(
