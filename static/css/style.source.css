@@ -8128,8 +8128,12 @@ body.exam-mode img {
 
 .exam-wm-item {
     display: flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
+    gap: 2px;
+    text-align: center;
+    line-height: 1.25;
     font-size: 0.82rem;
     font-weight: 800;
     color: #0f172a;
@@ -8137,6 +8141,12 @@ body.exam-mode img {
     white-space: nowrap;
     text-transform: uppercase;
     letter-spacing: 1px;
+}
+
+.exam-wm-line2 {
+    font-size: 0.72rem;
+    font-weight: 700;
+    opacity: 0.9;
 }
 
 /* ========================================================

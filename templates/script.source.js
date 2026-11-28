@@ -2515,6 +2515,7 @@ async function initApp() {
                 if (oldHeader) oldHeader.style.display = 'none';
                 document.getElementById('studentHeader').style.display = 'none'; // Chỉ hiển thị sau khi bấm Bắt đầu
                 document.getElementById('studentQuizTitle').innerText = result.title;
+                window.currentQuizTitle = result.title || '';
                 const sQCount = document.getElementById('studentQCount');
                 if (sQCount) sQCount.style.display = 'none';
                 
@@ -2548,6 +2549,8 @@ async function initApp() {
                 window.currentQuizDescription = result.description || '';
                 window.currentQuizSettings = result.settings || {};
                 window.currentQuizHasPassword = Boolean(result.has_password || result.password);
+                window.serverAttemptsUsed = 0;
+                window.currentExamSessionId = null;
 
                 // 1. Áp dụng lời dặn của giáo viên / hướng dẫn
                 const examNoteBanner = document.getElementById('examTeacherNoteBanner');
@@ -2666,8 +2669,11 @@ async function initApp() {
                     try {
                         const pRes = await fetch(`${API_BASE_URL}/api/student/get_progress/${quizId}?student_token=${authToken}`);
                         const pData = await pRes.json();
-                        if (pData.status === 'success' && pData.data) {
-                            cloudProgress = pData.data;
+                        if (pData.status === 'success') {
+                            if (pData.data) cloudProgress = pData.data;
+                            if (typeof pData.attempts_used === 'number') {
+                                window.serverAttemptsUsed = Math.max(window.serverAttemptsUsed || 0, pData.attempts_used);
+                            }
                         }
                     } catch(e) { console.log("Lỗi tải tiến trình cloud", e); }
                 }
@@ -2677,6 +2683,13 @@ async function initApp() {
                     const localAnswersCount = Object.keys(localProgress.answers || {}).length;
                     const cloudAnswersCount = Object.keys(cloudProgress.answers || {}).length;
                     loadedProgress = (localAnswersCount >= cloudAnswersCount) ? localProgress : cloudProgress;
+                    const localHist = Array.isArray(localProgress.history) ? localProgress.history : [];
+                    const cloudHist = Array.isArray(cloudProgress.history) ? cloudProgress.history : [];
+                    if (cloudHist.length > localHist.length) {
+                        loadedProgress.history = cloudHist;
+                    } else if (localHist.length > cloudHist.length) {
+                        loadedProgress.history = localHist;
+                    }
                 } else {
                     loadedProgress = localProgress || cloudProgress;
                 }
@@ -2820,21 +2833,23 @@ async function initApp() {
                 }
 
                 // Kiểm tra giới hạn số lần làm bài (max_attempts)
-                if (st.max_attempts && st.max_attempts > 0) {
-                    const attemptsCount = (quizProgress && quizProgress.history) ? quizProgress.history.length : 0;
+                const maxAttemptsLimit = getMaxAttemptsLimit();
+                if (maxAttemptsLimit > 0) {
+                    const attemptsCount = getCompletedAttemptsCount();
                     const attemptsNotice = document.getElementById('examAttemptsNotice');
                     if (attemptsNotice) {
                         attemptsNotice.style.display = 'block';
-                        attemptsNotice.innerHTML = `<i class="ri-history-line"></i> Đã làm: <b>${attemptsCount} / ${st.max_attempts}</b> lượt cho phép.`;
+                        attemptsNotice.innerHTML = `<i class="ri-history-line"></i> Đã làm: <b>${attemptsCount} / ${maxAttemptsLimit}</b> lượt cho phép.`;
                     }
-                    if (attemptsCount >= st.max_attempts && (!quizProgress.startedAt || quizProgress.completed)) {
+                    const hasOngoingUnfinished = Boolean(quizProgress && quizProgress.startedAt && !quizProgress.completed && (window.serverAttemptsUsed || 0) < maxAttemptsLimit);
+                    if (attemptsCount >= maxAttemptsLimit && !hasOngoingUnfinished) {
                         const timeNotice = document.getElementById('examTimeWindowNotice');
                         if (timeNotice) {
                             timeNotice.style.display = 'block';
                             timeNotice.style.background = '#fffbeb';
                             timeNotice.style.border = '1.5px solid #fde68a';
                             timeNotice.style.color = '#92400e';
-                            timeNotice.innerHTML = `<i class="ri-alert-line" style="font-size: 1.2rem; color: #d97706;"></i> <b>Bạn đã sử dụng hết số lượt làm bài!</b><br>Đề thi này chỉ cho phép làm tối đa <b>${st.max_attempts}</b> lần.`;
+                            timeNotice.innerHTML = `<i class="ri-alert-line" style="font-size: 1.2rem; color: #d97706;"></i> <b>Bạn đã sử dụng hết số lượt làm bài!</b><br>Đề thi này chỉ cho phép làm tối đa <b>${maxAttemptsLimit}</b> lần.`;
                         }
                         const sBtn = document.getElementById('startBtn');
                         if (sBtn) {
@@ -2858,8 +2873,11 @@ async function initApp() {
                 if (appContainerEl) appContainerEl.style.display = 'block';
 
                 // TỰ ĐỘNG KHÔI PHỤC KHI LỠ THOÁT RA (NẾU ĐANG LÀM DỞ, CHƯA HẾT HẠN VÀ KHÔNG BẤM NÚT THOÁT CHỦ ĐỘNG):
-                const canAutoResume = quizProgress && !quizProgress.completed && quizProgress.startedAt && !quizProgress.paused;
+                const canAutoResume = quizProgress && !quizProgress.completed && quizProgress.startedAt && !quizProgress.paused && !(maxAttemptsLimit > 0 && getCompletedAttemptsCount() >= maxAttemptsLimit);
                 if (canAutoResume) {
+                    if (quizProgress.sessionId) {
+                        window.currentExamSessionId = quizProgress.sessionId;
+                    }
                     hidePageInitialLoader();
                     try { updateAdPassUI(); } catch(e){}
                     if (window.ENABLE_WEBLLM && window.WebLLMTutor) {
@@ -3165,6 +3183,114 @@ function bypassAdOnceForEmergency() {
     startStudentQuiz(isContinuing);
 }
 
+window.serverAttemptsUsed = window.serverAttemptsUsed || 0;
+
+function getMaxAttemptsLimit() {
+    const st = window.currentQuizSettings || {};
+    const parsed = parseInt(st.max_attempts, 10);
+    return (!isNaN(parsed) && parsed > 0) ? parsed : 0;
+}
+
+function getCompletedAttemptsCount() {
+    const localHistCount = (quizProgress && Array.isArray(quizProgress.history)) ? quizProgress.history.length : 0;
+    const serverCount = Number(window.serverAttemptsUsed || 0);
+    return Math.max(localHistCount, isNaN(serverCount) ? 0 : serverCount);
+}
+
+function hasRemainingAttempts() {
+    const maxAttempts = getMaxAttemptsLimit();
+    if (maxAttempts <= 0) return true;
+    return getCompletedAttemptsCount() < maxAttempts;
+}
+
+function shouldEnforceExamFullscreen(mode) {
+    const st = window.currentQuizSettings || {};
+    return Boolean(st.full_screen || mode === 'exam');
+}
+
+function shouldActivateExamSecurity(mode) {
+    const st = window.currentQuizSettings || {};
+    return mode === 'exam' || Boolean(st.anti_copy) || Boolean(st.full_screen) || Boolean(st.detect_tab);
+}
+
+function requestExamFullscreenIfNeeded(mode) {
+    if (shouldEnforceExamFullscreen(mode) && !document.fullscreenElement && document.documentElement && document.documentElement.requestFullscreen) {
+        document.documentElement.requestFullscreen().catch(err => console.log("Fullscreen error:", err));
+    }
+}
+
+function disableRetryButtonsUI(attemptsUsed, maxAttempts) {
+    document.querySelectorAll('.result-btn-retry').forEach(btn => {
+        btn.disabled = true;
+        btn.style.opacity = '0.55';
+        btn.style.cursor = 'not-allowed';
+        btn.title = 'Bạn đã hết số lượt làm bài cho phép';
+        btn.innerHTML = `<i class="ri-forbid-line"></i> <span>Đã hết lượt làm bài (${attemptsUsed}/${maxAttempts})</span>`;
+    });
+    const sBtn = document.getElementById('startBtn');
+    if (sBtn) {
+        sBtn.disabled = true;
+        sBtn.innerHTML = '<i class="ri-forbid-line"></i> Đã hết lượt làm bài';
+        sBtn.style.opacity = '0.6';
+        sBtn.style.cursor = 'not-allowed';
+    }
+}
+
+async function createFreshServerExamSession(quizId, extraInfo = {}) {
+    // Xóa sạch phiên thi cũ trước khi xin cấp phiên thi mới từ máy chủ
+    window.currentExamSessionId = null;
+    if (quizProgress) {
+        delete quizProgress.sessionId;
+    }
+    if (!quizId) {
+        return { ok: true, sessionId: null };
+    }
+
+    const payload = {
+        quiz_id: quizId,
+        student_name: extraInfo.studentName || studentName || 'Thí sinh',
+        student_token: (typeof authToken !== 'undefined' && authToken) ? authToken : '',
+        class_name: extraInfo.studentClass || (quizProgress && quizProgress.studentClass) || '',
+        school_name: extraInfo.studentSchool || (quizProgress && quizProgress.studentSchool) || '',
+        sbd: extraInfo.studentSbd || (quizProgress && quizProgress.studentSbd) || ''
+    };
+
+    try {
+        const res = await fetch(`${API_BASE_URL}/api/student/start_exam`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+        let data = null;
+        try {
+            data = await res.json();
+        } catch (parseErr) {
+            data = null;
+        }
+        if (!res.ok) {
+            const detailMsg = (data && (data.detail || data.message)) || `Không thể khởi tạo phiên thi mới (mã lỗi ${res.status}).`;
+            return { ok: false, status: res.status, detail: detailMsg };
+        }
+        if (data && data.status === 'success' && data.data) {
+            window.currentExamSessionId = data.data.session_id || null;
+            if (quizProgress && window.currentExamSessionId) {
+                quizProgress.sessionId = window.currentExamSessionId;
+            }
+            if (typeof data.data.attempts_used === 'number') {
+                window.serverAttemptsUsed = Math.max(window.serverAttemptsUsed || 0, data.data.attempts_used);
+            }
+            if (window.examAntiCheatActive && typeof initExamWatermark === 'function') {
+                initExamWatermark();
+            }
+            return { ok: true, sessionId: window.currentExamSessionId, data: data.data };
+        }
+        return { ok: true, sessionId: null };
+    } catch (err) {
+        console.warn("Lỗi khởi tạo phiên thi server:", err);
+        return { ok: true, sessionId: null, networkError: true };
+    }
+}
+
 async function startStudentQuiz(isResume = false) {
     const st = window.currentQuizSettings || {};
     const quizId = getCurrentQuizId();
@@ -3180,11 +3306,12 @@ async function startStudentQuiz(isResume = false) {
     }
 
     // 1. Kiểm tra giới hạn số lần làm bài (max_attempts)
-    if (st.max_attempts && st.max_attempts > 0 && quizProgress && quizProgress.history && quizProgress.completed && !isResume) {
-        if (quizProgress.history.length >= st.max_attempts) {
-            alert(`⚠️ Bạn đã hết số lượt làm bài cho phép (Tối đa ${st.max_attempts} lần).`);
-            return;
-        }
+    const maxAttemptsLimit = getMaxAttemptsLimit();
+    if (maxAttemptsLimit > 0 && !isResume && !hasRemainingAttempts()) {
+        const used = getCompletedAttemptsCount();
+        disableRetryButtonsUI(used, maxAttemptsLimit);
+        alert(`⚠️ Bạn đã hết số lượt làm bài cho phép (tối đa ${maxAttemptsLimit} lần).`);
+        return;
     }
 
     // 2. Kiểm tra Họ và Tên
@@ -3292,6 +3419,43 @@ async function startStudentQuiz(isResume = false) {
         studentName = 'Thí sinh';
     }
 
+    // Kích hoạt toàn màn hình sớm trong cùng thao tác bấm nút (nếu không phải chờ xác thực mật khẩu)
+    if (!window.currentQuizHasPassword || (quizProgress && quizProgress.passwordVerified)) {
+        requestExamFullscreenIfNeeded(currentDataMode);
+    }
+
+    // Nếu không phải tiếp tục bài đang dở: dọn trạng thái bảo mật/phiên cũ trước khi tạo phiên mới
+    if (!isResume) {
+        window.examTabSwitchCount = 0;
+        window.examAwayTimeTotal = 0;
+        window._examLeaveTimestamp = null;
+        destroyExamAntiCheat();
+        destroyExamSessionUnique();
+    } else if (!window.currentExamSessionId && quizProgress && quizProgress.sessionId) {
+        window.currentExamSessionId = quizProgress.sessionId;
+    }
+
+    // Nếu cần phiên thi server mới (chế độ thi thử hoặc có giới hạn lượt làm bài): đồng bộ tạo phiên mới trước khi vào làm bài
+    if ((currentDataMode === 'exam' || maxAttemptsLimit > 0) && quizId && (!isResume || !window.currentExamSessionId)) {
+        const sessionRes = await createFreshServerExamSession(quizId, {
+            studentName: studentName,
+            studentClass: studentClass || (quizProgress && quizProgress.studentClass) || '',
+            studentSchool: studentSchool || (quizProgress && quizProgress.studentSchool) || '',
+            studentSbd: studentSbd || (quizProgress && quizProgress.studentSbd) || ''
+        });
+        if (!sessionRes.ok) {
+            if (document.fullscreenElement && document.exitFullscreen) {
+                document.exitFullscreen().catch(() => {});
+            }
+            if (sessionRes.status === 403 && maxAttemptsLimit > 0) {
+                window.serverAttemptsUsed = Math.max(window.serverAttemptsUsed || 0, maxAttemptsLimit);
+                disableRetryButtonsUI(getCompletedAttemptsCount(), maxAttemptsLimit);
+            }
+            alert(`⚠️ ${sessionRes.detail}`);
+            return;
+        }
+    }
+
     // Nếu bấm nút khi đã hoàn thành -> Có nghĩa là muốn Xóa lịch sử làm lại từ đầu
     if (quizProgress && quizProgress.completed && !isResume) {
         const startBtn = document.getElementById('startBtn');
@@ -3316,6 +3480,7 @@ async function startStudentQuiz(isResume = false) {
                     quizProgress.quizUpdatedAt = result.updated_at || 0;
                     currentTimeLimit = parseInt(result.time_limit, 10) || 0;
                     currentDataMode = result.mode || 'practice';
+                    window.currentQuizSettings = result.settings || window.currentQuizSettings || {};
                 }
             } catch(e) { console.error(e); }
         }
@@ -3332,6 +3497,8 @@ async function startStudentQuiz(isResume = false) {
             studentSchool: studentSchool || (quizProgress && quizProgress.studentSchool) || '',
             studentSbd: studentSbd || (quizProgress && quizProgress.studentSbd) || '',
             passwordVerified: true,
+            sessionId: window.currentExamSessionId || '',
+            tabSwitchCount: 0,
             answers: {},
             flagged: {},
             practiceResults: {},
@@ -3362,6 +3529,9 @@ async function startStudentQuiz(isResume = false) {
         quizProgress.quizUpdatedAt = quizProgress.quizUpdatedAt || currentQuizServerUpdatedAt;
         quizProgress.completed = false;
         quizProgress.paused = false;
+        if (window.currentExamSessionId) {
+            quizProgress.sessionId = window.currentExamSessionId;
+        }
         if (!isResume) {
             // Người dùng bắt đầu một lượt làm bài mới (không phải tiếp tục bài làm dở): khởi tạo sạch đáp án
             quizProgress.answers = {};
@@ -3369,6 +3539,7 @@ async function startStudentQuiz(isResume = false) {
             quizProgress.practiceResults = {};
             quizProgress.practiceIndex = 0;
             quizProgress.practiceScore = 0;
+            quizProgress.tabSwitchCount = 0;
             currentQuestionIndex = 0;
             practiceScore = 0;
             window.currentPracticeTF = {};
@@ -3399,6 +3570,7 @@ async function startStudentQuiz(isResume = false) {
     document.getElementById('studentHeader').style.display = 'block';
     updateStudentNameDisplay(studentName);
     document.body.classList.add('minimal-mode');
+    document.body.classList.remove('quiz-completed');
     toggleMobileNavSheet(false);
     const mobileBar = document.getElementById('azotaMobileExamBar');
     if (mobileBar) {
@@ -3408,45 +3580,17 @@ async function startStudentQuiz(isResume = false) {
             mobileBar.style.display = 'none';
         }
     }
-    // KHỞI TẠO PHIÊN THI VỚI SERVER VÀ KÍCH HOẠT CHỐNG GIAN LẬN NẾU Ở CHẾ ĐỘ THI THỬ
-    if (currentDataMode === 'exam') {
-        if (quizId && (!window.currentExamSessionId || !isResume)) {
-            try {
-                fetch(`${API_BASE_URL}/api/student/start_exam`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        quiz_id: quizId,
-                        student_name: studentName,
-                        student_token: (typeof authToken !== 'undefined' ? authToken : '')
-                    })
-                })
-                .then(r => r.json())
-                .then(res => {
-                    if (res && res.status === 'success' && res.data) {
-                        window.currentExamSessionId = res.data.session_id;
-                        if (quizProgress) quizProgress.sessionId = res.data.session_id;
-                    }
-                })
-                .catch(err => console.warn("Lỗi khởi tạo phiên thi server:", err));
-            } catch (err) {
-                console.warn(err);
-            }
-        }
-    }
     
     // Kích hoạt toàn màn hình nếu bài thi yêu cầu hoặc ở chế độ thi thử
-    if ((st.full_screen || currentDataMode === 'exam') && document.documentElement.requestFullscreen) {
-        document.documentElement.requestFullscreen().catch(err => console.log("Fullscreen error:", err));
-    }
+    requestExamFullscreenIfNeeded(currentDataMode);
     
     const isContinuing = Boolean(isResume);
     switchMode(currentDataMode, isContinuing); 
     startTimer(currentTimeLimit);
 
-    if (currentDataMode === 'exam' || st.anti_copy) {
+    if (shouldActivateExamSecurity(currentDataMode)) {
         initExamAntiCheat();
-        initExamSessionUnique(quizId);
+        if (quizId) initExamSessionUnique(quizId);
     } else {
         destroyExamAntiCheat();
         destroyExamSessionUnique();
@@ -3473,75 +3617,163 @@ function restartExam() {
 }
 
 async function fetchLatestDataAndRestart(mode) {
-    resetSubmissionReviewUI();
-    const quizId = getCurrentQuizId();
-    
-    const container = document.getElementById('quiz-container');
-    if (container) container.innerHTML = renderHntnInlineLoader('Đang tải dữ liệu mới nhất...', 'Hệ thống đang đồng bộ với máy chủ...', 85);
-    
-    if (quizId && (!serverData || !serverData.length)) {
-        try {
-            const response = await fetch(`${API_BASE_URL}/api/get_quiz/${quizId}?teacher_token=${getTeacherTokenParam()}`);
-            const result = await response.json();
-            if (result.status === 'success') {
-                serverData = normalizeImageUrls(result.data);
-                serverData.forEach((q, i) => { q._originalIndex = i; });
-                isShuffleEnabled = result.is_shuffle;
-                quizProgress.quizUpdatedAt = result.updated_at || 0;
-                currentTimeLimit = result.time_limit || 0;
-            }
-        } catch(e) { console.error("Lỗi cập nhật data mới", e); }
+    const st = window.currentQuizSettings || {};
+    const maxAttemptsLimit = getMaxAttemptsLimit();
+    const attemptsUsed = getCompletedAttemptsCount();
+
+    // 1. Kiểm tra giới hạn số lượt làm bài trước khi cho phép làm lại
+    if (maxAttemptsLimit > 0 && attemptsUsed >= maxAttemptsLimit) {
+        disableRetryButtonsUI(attemptsUsed, maxAttemptsLimit);
+        alert(`⚠️ Bạn đã sử dụng hết số lượt làm bài cho phép (tối đa ${maxAttemptsLimit} lần).`);
+        return;
     }
-    
-    let oldHistory = quizProgress.history || [];
-    let updatedTs = quizProgress.quizUpdatedAt || currentQuizServerUpdatedAt;
-    quizProgress = { 
-        history: oldHistory, 
-        studentName: studentName, 
-        quizUpdatedAt: updatedTs,
-        startedAt: Date.now(),
-        timeLimit: currentTimeLimit,
-        answers: {},
-        flagged: {},
-        completed: false,
-        paused: false
-    };
-    flaggedQuestions = {};
-    currentData = JSON.parse(JSON.stringify(serverData)); // KHÔI PHỤC DATA MỚI NHẤT TỪ SERVER
-    
-    if (isShuffleEnabled) {
-        shuffleQuiz(true);
-    }
-    
-    quizProgress.shuffledData = currentData;
-    saveProgressToLocal();
-    
-    updateStudentNameDisplay(studentName);
-    
-    switchMode(mode, false);
-    document.body.classList.add('minimal-mode');
-    document.body.classList.remove('quiz-completed');
-    const mobileBar = document.getElementById('azotaMobileExamBar');
-    if (mobileBar) {
-        if ((mode === 'exam' || mode === 'practice') && window.innerWidth <= 960) {
-            mobileBar.style.display = 'flex';
-        } else {
-            mobileBar.style.display = 'none';
+
+    // 2. Kiểm tra thời gian đóng ca thi (nếu có)
+    if (st.end_time) {
+        const endTs = new Date(st.end_time).getTime();
+        if (!isNaN(endTs) && Date.now() > endTs) {
+            alert("⚠️ Ca thi đã kết thúc. Không thể làm lại bài thi.");
+            return;
         }
     }
-    const mobileNextBtn = document.getElementById('mobileNextBtn');
-    if (mobileNextBtn) {
-        mobileNextBtn.style.display = 'inline-flex';
-        mobileNextBtn.innerHTML = 'Câu tiếp <i class="ri-arrow-right-line"></i>';
+
+    // 3. Kích hoạt toàn màn hình đồng bộ ngay trong thao tác nhấn nút (trước khi await)
+    requestExamFullscreenIfNeeded(mode);
+
+    const quizId = getCurrentQuizId();
+    showGlobalLoader({
+        title: "Đang tải dữ liệu bài thi mới...",
+        subtitle: "Đang thiết lập lại phiên thi và chế độ bảo mật..."
+    });
+
+    try {
+        // Dọn dẹp triệt để trạng thái bảo mật/vi phạm cũ trước khi mở lượt mới
+        destroyExamAntiCheat();
+        destroyExamSessionUnique();
+        window.examTabSwitchCount = 0;
+        window.examAwayTimeTotal = 0;
+        window._examLeaveTimestamp = null;
+
+        // 4. Tạo phiên thi mới trên server nếu là chế độ thi thử hoặc đề có giới hạn lượt
+        if ((mode === 'exam' || maxAttemptsLimit > 0) && quizId) {
+            const sessionRes = await createFreshServerExamSession(quizId);
+            if (!sessionRes.ok) {
+                if (document.fullscreenElement && document.exitFullscreen) {
+                    document.exitFullscreen().catch(() => {});
+                }
+                if (sessionRes.status === 403 && maxAttemptsLimit > 0) {
+                    window.serverAttemptsUsed = Math.max(window.serverAttemptsUsed || 0, maxAttemptsLimit);
+                    disableRetryButtonsUI(getCompletedAttemptsCount(), maxAttemptsLimit);
+                }
+                alert(`⚠️ ${sessionRes.detail}`);
+                return;
+            }
+        } else {
+            window.currentExamSessionId = null;
+            if (quizProgress) delete quizProgress.sessionId;
+        }
+
+        const container = document.getElementById('quiz-container');
+        if (container) container.innerHTML = renderHntnInlineLoader('Đang tải dữ liệu mới nhất...', 'Hệ thống đang đồng bộ với máy chủ...', 85);
+
+        if (quizId && (!serverData || !serverData.length)) {
+            try {
+                const response = await fetch(`${API_BASE_URL}/api/get_quiz/${quizId}?teacher_token=${getTeacherTokenParam()}`);
+                const result = await response.json();
+                if (result.status === 'success') {
+                    serverData = normalizeImageUrls(result.data);
+                    serverData.forEach((q, i) => { q._originalIndex = i; });
+                    isShuffleEnabled = result.is_shuffle;
+                    if (quizProgress) quizProgress.quizUpdatedAt = result.updated_at || 0;
+                    currentTimeLimit = parseInt(result.time_limit, 10) || 0;
+                    window.currentQuizSettings = result.settings || window.currentQuizSettings || {};
+                }
+            } catch(e) { console.error("Lỗi cập nhật data mới", e); }
+        }
+
+        const oldHistory = (quizProgress && Array.isArray(quizProgress.history)) ? quizProgress.history : [];
+        const updatedTs = (quizProgress && quizProgress.quizUpdatedAt) || currentQuizServerUpdatedAt;
+        const prevClass = (quizProgress && quizProgress.studentClass) || '';
+        const prevSchool = (quizProgress && quizProgress.studentSchool) || '';
+        const prevSbd = (quizProgress && quizProgress.studentSbd) || '';
+        const prevPwdOk = Boolean(quizProgress && quizProgress.passwordVerified);
+
+        quizProgress = { 
+            history: oldHistory, 
+            studentName: studentName, 
+            studentClass: prevClass,
+            studentSchool: prevSchool,
+            studentSbd: prevSbd,
+            passwordVerified: prevPwdOk,
+            sessionId: window.currentExamSessionId || '',
+            tabSwitchCount: 0,
+            quizUpdatedAt: updatedTs,
+            startedAt: Date.now(),
+            timeLimit: currentTimeLimit,
+            answers: {},
+            flagged: {},
+            practiceResults: {},
+            practiceIndex: 0,
+            practiceScore: 0,
+            completed: false,
+            paused: false
+        };
+        currentQuestionIndex = 0;
+        practiceScore = 0;
+        window.currentPracticeTF = {};
+        flaggedQuestions = {};
+        currentData = JSON.parse(JSON.stringify(serverData)); // KHÔI PHỤC DATA MỚI NHẤT TỪ SERVER
+        
+        if (isShuffleEnabled) {
+            shuffleQuiz(true);
+        }
+        
+        quizProgress.shuffledData = currentData;
+        saveProgressToLocal();
+        
+        updateStudentNameDisplay(studentName);
+        resetSubmissionReviewUI();
+        document.body.classList.add('minimal-mode');
+        document.body.classList.remove('quiz-completed');
+        toggleMobileNavSheet(false);
+        
+        switchMode(mode, false);
+        const sideCol = document.getElementById('azotaSideExamCol');
+        if (sideCol) sideCol.style.display = '';
+        const mobileBar = document.getElementById('azotaMobileExamBar');
+        if (mobileBar) {
+            if ((mode === 'exam' || mode === 'practice') && window.innerWidth <= 960) {
+                mobileBar.style.display = 'flex';
+            } else {
+                mobileBar.style.display = 'none';
+            }
+        }
+        const mobileNextBtn = document.getElementById('mobileNextBtn');
+        if (mobileNextBtn) {
+            mobileNextBtn.style.display = 'inline-flex';
+            mobileNextBtn.innerHTML = 'Câu tiếp <i class="ri-arrow-right-line"></i>';
+        }
+        updateNavProgressBadge();
+        
+        startTimer(currentTimeLimit);
+
+        // 5. Kích hoạt lại toàn bộ hệ thống bảo mật phòng thi cho lượt mới
+        requestExamFullscreenIfNeeded(mode);
+        if (shouldActivateExamSecurity(mode)) {
+            initExamAntiCheat();
+            if (quizId) initExamSessionUnique(quizId);
+        } else {
+            destroyExamAntiCheat();
+            destroyExamSessionUnique();
+        }
+        
+        if (container && typeof container.scrollTo === 'function') container.scrollTo({ top: 0, behavior: 'smooth' });
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        
+        sendPing();
+    } finally {
+        hideGlobalLoader();
     }
-    updateNavProgressBadge();
-    
-    startTimer(currentTimeLimit);
-    
-    if (container) container.scrollTo({ top: 0, behavior: 'smooth' });
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-    
-    sendPing();
 }
 
 function reviewHistory() {
@@ -3571,6 +3803,16 @@ function debouncedSyncCloud(quizId) {
             body: JSON.stringify({ student_token: authToken, quiz_id: quizId, progress_data: quizProgress })
         }).catch(e => console.log("Lỗi đồng bộ cloud"));
     }, 4000); // Debounce 4 giây gom nhiều thao tác chọn đáp án thành 1 lần lưu
+}
+
+function syncProgressToCloudNow(quizId) {
+    if (authRole !== 'student' || !authToken || !quizId) return;
+    if (cloudSyncTimer) clearTimeout(cloudSyncTimer);
+    fetch(`${API_BASE_URL}/api/student/save_progress`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ student_token: authToken, quiz_id: quizId, progress_data: quizProgress })
+    }).catch(e => console.log("Lỗi đồng bộ cloud"));
 }
 
 async function saveProgressToLocal(syncCloud = true) {
@@ -9482,6 +9724,11 @@ function updatePracticeNavStatus() {
 }
 
 function confirmRestartPractice() {
+    const maxAttemptsLimit = getMaxAttemptsLimit();
+    if (maxAttemptsLimit > 0 && !hasRemainingAttempts()) {
+        alert(`⚠️ Bạn đã hết số lượt làm bài cho phép (tối đa ${maxAttemptsLimit} lần).`);
+        return;
+    }
     const isDoing = (currentData || []).some(q => q._practiceStatus);
     const msg = isDoing 
         ? "Bạn có chắc chắn muốn làm lại bài luyện tập từ đầu không?\nToàn bộ kết quả câu đúng/sai hiện tại sẽ được làm mới."
@@ -10000,14 +10247,14 @@ function switchMode(mode, isResuming = false) {
     resetSubmissionReviewUI();
     clearInterval(timerInterval);
 
-    if (mode === 'exam') {
+    if (shouldActivateExamSecurity(mode)) {
         if (document.body.classList.contains('minimal-mode') && !document.body.classList.contains('quiz-completed')) {
             initExamAntiCheat();
             const qId = getCurrentQuizId();
             if (qId) initExamSessionUnique(qId);
         }
     } else {
-        // Chế độ Luyện tập hoặc Sửa: Tắt toàn bộ chống gian lận
+        // Chế độ Luyện tập hoặc Sửa (khi không bật bảo mật): Tắt toàn bộ chống gian lận
         destroyExamAntiCheat();
         destroyExamSessionUnique();
     }
@@ -11848,6 +12095,10 @@ function renderSubmissionReview(score, totalQues, totalTimeElapsed, userAnswers,
 
     // 2. Render Score Board
     const st = window.currentQuizSettings || {};
+    const maxAttemptsLimit = getMaxAttemptsLimit();
+    const attemptsUsedCount = getCompletedAttemptsCount();
+    const canRetryExam = (maxAttemptsLimit <= 0) || (attemptsUsedCount < maxAttemptsLimit);
+    const remainingAttemptsCount = maxAttemptsLimit > 0 ? Math.max(0, maxAttemptsLimit - attemptsUsedCount) : 0;
     let hideScore = (st.show_score === 'never');
     if (st.show_score === 'after_closed' && st.end_time && Date.now() < new Date(st.end_time).getTime()) {
         hideScore = true;
@@ -11987,6 +12238,14 @@ function renderSubmissionReview(score, totalQues, totalTimeElapsed, userAnswers,
 
             <!-- Các nút hành động chính -->
             <div class="result-action-btns">
+                ${maxAttemptsLimit > 0 ? `
+                <div style="background: ${canRetryExam ? '#eff6ff' : '#fffbeb'}; border: 1px solid ${canRetryExam ? '#bfdbfe' : '#fde68a'}; border-radius: 10px; padding: 10px 14px; margin-bottom: 12px; font-size: 0.88rem; color: ${canRetryExam ? '#1e40af' : '#92400e'}; line-height: 1.5; text-align: left;">
+                    <i class="${canRetryExam ? 'ri-history-line' : 'ri-alert-line'}"></i>
+                    ${canRetryExam
+                        ? `Đã hoàn thành <b>${attemptsUsedCount}/${maxAttemptsLimit}</b> lượt làm bài (còn <b>${remainingAttemptsCount}</b> lượt).`
+                        : `Bạn đã sử dụng hết <b>${attemptsUsedCount}/${maxAttemptsLimit}</b> lượt làm bài cho phép.`}
+                </div>
+                ` : ''}
                 ${!hideAnswers ? `
                 <button type="button" class="btn-primary result-btn-primary" onclick="switchResultView('review')">
                     <i class="ri-file-list-3-line"></i> <span>Xem chi tiết đáp án & lời giải</span>
@@ -12002,9 +12261,15 @@ function renderSubmissionReview(score, totalQues, totalTimeElapsed, userAnswers,
                         <i class="ri-trophy-fill"></i> <span>Bảng xếp hạng</span>
                     </button>
                     ` : ''}
+                    ${canRetryExam ? `
                     <button type="button" class="btn-outline result-btn-retry" onclick="${currentMode === 'practice' ? 'restartPractice()' : 'restartExam()'}">
-                        <i class="ri-refresh-line"></i> <span>Làm lại đề</span>
+                        <i class="ri-refresh-line"></i> <span>${maxAttemptsLimit > 0 ? `Làm lại đề (còn ${remainingAttemptsCount} lượt)` : 'Làm lại đề'}</span>
                     </button>
+                    ` : `
+                    <button type="button" class="btn-outline result-btn-retry" disabled style="opacity: 0.55; cursor: not-allowed;" title="Bạn đã hết số lượt làm bài cho phép">
+                        <i class="ri-forbid-line"></i> <span>Đã hết lượt làm bài (${attemptsUsedCount}/${maxAttemptsLimit})</span>
+                    </button>
+                    `}
                 </div>
                 <button type="button" class="btn-outline result-btn-exit" onclick="exitMinimalMode()">
                     <i class="ri-logout-box-r-line"></i> <span>Thoát phòng thi</span>
@@ -12644,22 +12909,54 @@ async function submitExam(isReview = false, forceSubmit = false) {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(submitPayload)
             });
-            if (!res.ok) throw new Error(`HTTP error ${res.status}`);
-            return await res.json();
+            let data = null;
+            try {
+                data = await res.json();
+            } catch (parseErr) {
+                data = null;
+            }
+            if (!res.ok) {
+                const detailMsg = (data && (data.detail || data.message)) || `Lỗi máy chủ (mã ${res.status})`;
+                const err = new Error(detailMsg);
+                err.status = res.status;
+                err.isClientError = (res.status >= 400 && res.status < 500);
+                throw err;
+            }
+            return data;
         };
 
         let resData = null;
+        let serverBusinessError = null;
         try {
             resData = await trySubmit(API_BASE_URL);
         } catch(err) {
-            console.warn("Lỗi kết nối server chấm điểm qua API_BASE_URL, đang thử lại qua PROD_BACKEND_URL:", err);
-            if (API_BASE_URL !== PROD_BACKEND_URL) {
-                try {
-                    resData = await trySubmit(PROD_BACKEND_URL);
-                } catch(fbErr) {
-                    console.error("Lỗi kết nối cả PROD_BACKEND_URL:", fbErr);
+            if (err && err.isClientError) {
+                serverBusinessError = err;
+            } else {
+                console.warn("Lỗi kết nối server chấm điểm qua API_BASE_URL, đang thử lại qua PROD_BACKEND_URL:", err);
+                if (API_BASE_URL !== PROD_BACKEND_URL) {
+                    try {
+                        resData = await trySubmit(PROD_BACKEND_URL);
+                    } catch(fbErr) {
+                        if (fbErr && fbErr.isClientError) {
+                            serverBusinessError = fbErr;
+                        } else {
+                            console.error("Lỗi kết nối cả PROD_BACKEND_URL:", fbErr);
+                        }
+                    }
                 }
             }
+        }
+
+        if (serverBusinessError) {
+            hideGlobalLoader();
+            const maxAttemptsLimit = getMaxAttemptsLimit();
+            if (serverBusinessError.status === 403 && maxAttemptsLimit > 0) {
+                window.serverAttemptsUsed = Math.max(window.serverAttemptsUsed || 0, maxAttemptsLimit);
+                disableRetryButtonsUI(getCompletedAttemptsCount(), maxAttemptsLimit);
+            }
+            alert(`⚠️ ${serverBusinessError.message}`);
+            return;
         }
 
         if (resData && resData.status === 'success') {
@@ -12668,6 +12965,14 @@ async function submitExam(isReview = false, forceSubmit = false) {
                 verifiedMaxScore = Number(resData.max_score);
             }
             backendResults = resData.results;
+            // Xóa phiên thi đã nộp để lượt làm lại sau luôn xin phiên mới từ server
+            window.currentExamSessionId = null;
+            if (quizProgress) {
+                delete quizProgress.sessionId;
+            }
+            if (typeof resData.attempts_used === 'number') {
+                window.serverAttemptsUsed = Math.max(window.serverAttemptsUsed || 0, resData.attempts_used);
+            }
         }
     }
 
@@ -12738,11 +13043,8 @@ async function submitExam(isReview = false, forceSubmit = false) {
     destroyExamAntiCheat();
     destroyExamSessionUnique();
 
-    // 5. Render toàn bộ Bảng điểm tổng kết và Danh sách tất cả câu hỏi có giải thích
-    renderSubmissionReview(score, currentData.length, totalTimeElapsed, userAnswers, backendResults);
-
-    // 6. Lưu tiến trình làm bài vào Storage và gọi Bảng xếp hạng
-    if (!isReview && isStudentMode && studentName) { 
+    // 5. Lưu tiến trình và cập nhật lịch sử làm bài TRƯỚC khi render màn hình kết quả (để đếm chính xác số lượt còn lại)
+    if (!isReview && isStudentMode) { 
         if (!quizProgress.answers) quizProgress.answers = {};
         Object.assign(quizProgress.answers, userAnswers);
         quizProgress.completed = true;
@@ -12751,6 +13053,7 @@ async function submitExam(isReview = false, forceSubmit = false) {
             ? verifiedMaxScore
             : (currentData.reduce((acc, q) => acc + ((q.points !== undefined && q.points !== null && !isNaN(Number(q.points))) ? Number(q.points) : 1), 0) || currentData.length);
         quizProgress.timeElapsed = totalTimeElapsed;
+        delete quizProgress.sessionId;
         
         if (!quizProgress.history) quizProgress.history = [];
         quizProgress.history.push({
@@ -12761,9 +13064,13 @@ async function submitExam(isReview = false, forceSubmit = false) {
             mode: currentMode === 'practice' ? 'Luyện tập' : 'Thi thử'
         });
         
-        saveProgressToLocal();
+        saveProgressToLocal(false);
+        syncProgressToCloudNow(quizId);
         sendPing();
     }
+
+    // 6. Render toàn bộ bảng điểm tổng kết và danh sách tất cả câu hỏi có giải thích
+    renderSubmissionReview(score, currentData.length, totalTimeElapsed, userAnswers, backendResults);
 
     // Luôn tải bảng xếp hạng sau khi nộp bài
     await fetchLeaderboard(quizId);
@@ -14373,7 +14680,7 @@ function hookScreenRecordingAPIs() {
             window._origGetDisplayMedia = navigator.mediaDevices.getDisplayMedia;
         }
         navigator.mediaDevices.getDisplayMedia = async function(...args) {
-            if (window.examAntiCheatActive && currentMode === 'exam' && !document.body.classList.contains('quiz-completed')) {
+            if (window.examAntiCheatActive && shouldActivateExamSecurity(currentMode) && !document.body.classList.contains('quiz-completed')) {
                 handleExamViolation('screen_record', 'Phát hiện hành vi kích hoạt quay màn hình hoặc chia sẻ màn hình bài thi!');
                 throw new DOMException('Chế độ thi thử nghiêm cấm hành vi quay hoặc chia sẻ màn hình!', 'NotAllowedError');
             }
@@ -14387,7 +14694,7 @@ function hookScreenRecordingAPIs() {
             window._origCanvasCaptureStream = HTMLCanvasElement.prototype.captureStream;
         }
         HTMLCanvasElement.prototype.captureStream = function(...args) {
-            if (window.examAntiCheatActive && currentMode === 'exam' && !document.body.classList.contains('quiz-completed')) {
+            if (window.examAntiCheatActive && shouldActivateExamSecurity(currentMode) && !document.body.classList.contains('quiz-completed')) {
                 handleExamViolation('screen_record', 'Phát hiện hành vi quay video canvas màn hình bài thi!');
                 throw new DOMException('Chế độ thi thử nghiêm cấm quay video màn hình!', 'NotAllowedError');
             }
@@ -14401,7 +14708,7 @@ function hookScreenRecordingAPIs() {
             window._origMediaRecorder = window.MediaRecorder;
         }
         window.MediaRecorder = function(stream, options) {
-            if (window.examAntiCheatActive && currentMode === 'exam' && !document.body.classList.contains('quiz-completed')) {
+            if (window.examAntiCheatActive && shouldActivateExamSecurity(currentMode) && !document.body.classList.contains('quiz-completed')) {
                 handleExamViolation('screen_record', 'Phát hiện hành vi kích hoạt công cụ ghi hình (MediaRecorder) trong phòng thi!');
                 throw new DOMException('Chế độ thi thử nghiêm cấm quay màn hình!', 'NotAllowedError');
             }
@@ -14424,11 +14731,27 @@ function initExamWatermark() {
     const name = (typeof studentName !== 'undefined' && studentName) || (quizProgress && quizProgress.studentName) || 'Thí sinh';
     const sId = (window.currentExamSessionId || (quizProgress && quizProgress.sessionId) || '').slice(-6);
     const dateStr = new Date().toLocaleDateString('vi-VN');
-    const text = `${name}${sId ? ' • #' + sId : ''} • ${dateStr}`;
+    const line1 = `${name}${sId ? ' • #' + sId : ''} • ${dateStr}`;
+
+    const rawTitle = String(
+        window.currentQuizTitle ||
+        (document.getElementById('studentQuizTitle') && document.getElementById('studentQuizTitle').innerText) ||
+        ''
+    ).trim();
+    const shortTitle = rawTitle.length > 32 ? `${rawTitle.slice(0, 32).trim()}…` : rawTitle;
+    const quizCode = String((typeof getCurrentQuizId === 'function' ? getCurrentQuizId() : '') || '').trim();
+    let line2 = '';
+    if (shortTitle && quizCode) {
+        line2 = `${shortTitle} • ${quizCode}`;
+    } else if (shortTitle) {
+        line2 = shortTitle;
+    } else if (quizCode) {
+        line2 = `Mã đề: ${quizCode}`;
+    }
     
     let itemsHtml = '';
     for (let i = 0; i < 24; i++) {
-        itemsHtml += `<span class="exam-wm-item">${escapeHtml(text)}</span>`;
+        itemsHtml += `<span class="exam-wm-item"><span class="exam-wm-line1">${escapeHtml(line1)}</span>${line2 ? `<span class="exam-wm-line2">${escapeHtml(line2)}</span>` : ''}</span>`;
     }
     wm.innerHTML = itemsHtml;
     wm.style.display = 'grid';
@@ -14458,8 +14781,8 @@ function unhookScreenRecordingAPIs() {
 }
 
 function initExamAntiCheat() {
-    // CHỈ áp dụng trong chế độ Thi thử (exam) và khi đang ở giao diện phòng thi (minimal-mode)
-    if (currentMode !== 'exam' || !document.body.classList.contains('minimal-mode') || document.body.classList.contains('quiz-completed')) {
+    // Áp dụng khi ở chế độ Thi thử hoặc bài thi có bật các tùy chọn bảo mật trong phòng thi (minimal-mode)
+    if (!shouldActivateExamSecurity(currentMode) || !document.body.classList.contains('minimal-mode') || document.body.classList.contains('quiz-completed')) {
         destroyExamAntiCheat();
         return;
     }
@@ -14479,7 +14802,8 @@ function initExamAntiCheat() {
 
     // 1. Chặn menu ngữ cảnh (chuột phải)
     const onContextMenu = (e) => {
-        if (!window.examAntiCheatActive || currentMode !== 'exam' || document.body.classList.contains('quiz-completed')) return;
+        if (!window.examAntiCheatActive || !shouldActivateExamSecurity(currentMode) || document.body.classList.contains('quiz-completed')) return;
+        if ((window.currentQuizSettings || {}).anti_copy === false) return;
         e.preventDefault();
         showToast("⚠️ Chế độ thi thử: Không cho phép mở menu chuột phải!", "warning");
         return false;
@@ -14487,7 +14811,8 @@ function initExamAntiCheat() {
 
     // 2. Chặn sao chép (copy/cut)
     const onCopyCut = (e) => {
-        if (!window.examAntiCheatActive || currentMode !== 'exam' || document.body.classList.contains('quiz-completed')) return;
+        if (!window.examAntiCheatActive || !shouldActivateExamSecurity(currentMode) || document.body.classList.contains('quiz-completed')) return;
+        if ((window.currentQuizSettings || {}).anti_copy === false) return;
         const target = e.target;
         if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
             return;
@@ -14499,7 +14824,8 @@ function initExamAntiCheat() {
 
     // 3. Chặn dán vào các vùng ngoài ô trả lời tự luận
     const onPaste = (e) => {
-        if (!window.examAntiCheatActive || currentMode !== 'exam' || document.body.classList.contains('quiz-completed')) return;
+        if (!window.examAntiCheatActive || !shouldActivateExamSecurity(currentMode) || document.body.classList.contains('quiz-completed')) return;
+        if ((window.currentQuizSettings || {}).anti_copy === false) return;
         const target = e.target;
         if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
             return;
@@ -14510,7 +14836,8 @@ function initExamAntiCheat() {
 
     // 4. Chặn bôi đen câu hỏi trong đề thi
     const onSelectStart = (e) => {
-        if (!window.examAntiCheatActive || currentMode !== 'exam' || document.body.classList.contains('quiz-completed')) return;
+        if (!window.examAntiCheatActive || !shouldActivateExamSecurity(currentMode) || document.body.classList.contains('quiz-completed')) return;
+        if ((window.currentQuizSettings || {}).anti_copy === false) return;
         const target = e.target;
         if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
             return;
@@ -14521,7 +14848,7 @@ function initExamAntiCheat() {
 
     // 5. Chặn F12, DevTools, phím tắt chụp màn hình, phím tắt quay màn hình
     const onKeyDown = (e) => {
-        if (!window.examAntiCheatActive || currentMode !== 'exam' || document.body.classList.contains('quiz-completed')) return;
+        if (!window.examAntiCheatActive || !shouldActivateExamSecurity(currentMode) || document.body.classList.contains('quiz-completed')) return;
         const key = e.key || '';
         const keyCode = e.keyCode || e.which;
         const ctrlOrCmd = e.ctrlKey || e.metaKey;
@@ -14626,7 +14953,7 @@ function initExamAntiCheat() {
 
     // 5.8. Lắng nghe thêm keyup cho phím PrintScreen (vì Chrome/Windows thường gửi PrintScreen qua keyup)
     const onKeyUp = (e) => {
-        if (!window.examAntiCheatActive || currentMode !== 'exam' || document.body.classList.contains('quiz-completed')) return;
+        if (!window.examAntiCheatActive || !shouldActivateExamSecurity(currentMode) || document.body.classList.contains('quiz-completed')) return;
         const key = e.key || '';
         const keyCode = e.keyCode || e.which;
         if (key === 'PrintScreen' || keyCode === 44) {
@@ -14640,7 +14967,7 @@ function initExamAntiCheat() {
 
     // 5.9. Chặn in trang / xuất trang (Print to PDF)
     const onBeforePrint = (e) => {
-        if (!window.examAntiCheatActive || currentMode !== 'exam' || document.body.classList.contains('quiz-completed')) return;
+        if (!window.examAntiCheatActive || !shouldActivateExamSecurity(currentMode) || document.body.classList.contains('quiz-completed')) return;
         if (e && e.preventDefault) e.preventDefault();
         handleExamViolation('print_or_screenshot', 'Không cho phép in hoặc chụp lưu toàn bộ trang đề thi!');
         return false;
@@ -14648,7 +14975,7 @@ function initExamAntiCheat() {
 
     // 6. Phát hiện chuyển tab hoặc rời cửa sổ (visibilitychange & blur/focus)
     const onVisibilityChange = () => {
-        if (!window.examAntiCheatActive || currentMode !== 'exam' || document.body.classList.contains('quiz-completed')) return;
+        if (!window.examAntiCheatActive || !shouldActivateExamSecurity(currentMode) || document.body.classList.contains('quiz-completed')) return;
         const submitModal = document.getElementById('examSubmitConfirmModal');
         if (submitModal && submitModal.style.display === 'flex') {
             window._examLeaveTimestamp = null;
@@ -14681,7 +15008,7 @@ function initExamAntiCheat() {
     };
 
     const onWindowBlur = () => {
-        if (!window.examAntiCheatActive || currentMode !== 'exam' || document.body.classList.contains('quiz-completed')) return;
+        if (!window.examAntiCheatActive || !shouldActivateExamSecurity(currentMode) || document.body.classList.contains('quiz-completed')) return;
         const submitModal = document.getElementById('examSubmitConfirmModal');
         if (submitModal && submitModal.style.display === 'flex') return;
         if (!window._examLeaveTimestamp) {
@@ -14696,7 +15023,7 @@ function initExamAntiCheat() {
     };
 
     const onWindowFocus = () => {
-        if (!window.examAntiCheatActive || currentMode !== 'exam' || document.body.classList.contains('quiz-completed')) return;
+        if (!window.examAntiCheatActive || !shouldActivateExamSecurity(currentMode) || document.body.classList.contains('quiz-completed')) return;
         const submitModal = document.getElementById('examSubmitConfirmModal');
         if (submitModal && submitModal.style.display === 'flex') {
             window._examLeaveTimestamp = null;
@@ -14724,13 +15051,25 @@ function initExamAntiCheat() {
         }
     };
 
-    // 7. Giám sát toàn màn hình (fullscreenchange)
+    // 7. Giám sát toàn màn hình (fullscreenchange) & tự kích hoạt lại fullscreen ở tương tác đầu tiên nếu bị trình duyệt chặn
     const onFullscreenChange = () => {
-        if (!window.examAntiCheatActive || currentMode !== 'exam' || document.body.classList.contains('quiz-completed')) return;
+        if (!window.examAntiCheatActive || !shouldEnforceExamFullscreen(currentMode) || document.body.classList.contains('quiz-completed')) return;
         const submitModal = document.getElementById('examSubmitConfirmModal');
         if (submitModal && submitModal.style.display === 'flex') return;
         if (!document.fullscreenElement) {
             handleExamViolation('fullscreen_exit', 'Bạn vừa thoát khỏi chế độ toàn màn hình bài thi!');
+        }
+    };
+
+    const onExamPointerDown = (e) => {
+        if (!window.examAntiCheatActive || !shouldEnforceExamFullscreen(currentMode) || document.body.classList.contains('quiz-completed')) return;
+        if (document.fullscreenElement) return;
+        const target = e.target;
+        if (target && target.closest && (target.closest('#examViolationModal') || target.closest('#examSubmitConfirmModal') || target.closest('#examSessionConflictModal'))) {
+            return;
+        }
+        if (target && target.closest && target.closest('#quiz-container') && document.documentElement && document.documentElement.requestFullscreen) {
+            document.documentElement.requestFullscreen().catch(() => {});
         }
     };
 
@@ -14747,7 +15086,8 @@ function initExamAntiCheat() {
         blur: onWindowBlur,
         focus: onWindowFocus,
         fullscreenchange: onFullscreenChange,
-        webkitfullscreenchange: onFullscreenChange
+        webkitfullscreenchange: onFullscreenChange,
+        pointerdown: onExamPointerDown
     };
 
     document.addEventListener('contextmenu', onContextMenu, true);
@@ -14763,6 +15103,7 @@ function initExamAntiCheat() {
     window.addEventListener('focus', onWindowFocus);
     document.addEventListener('fullscreenchange', onFullscreenChange);
     document.addEventListener('webkitfullscreenchange', onFullscreenChange);
+    document.addEventListener('pointerdown', onExamPointerDown, true);
 }
 
 function destroyExamAntiCheat() {
@@ -14796,6 +15137,7 @@ function destroyExamAntiCheat() {
         if (window._examListeners.focus) window.removeEventListener('focus', window._examListeners.focus);
         if (window._examListeners.fullscreenchange) document.removeEventListener('fullscreenchange', window._examListeners.fullscreenchange);
         if (window._examListeners.webkitfullscreenchange) document.removeEventListener('webkitfullscreenchange', window._examListeners.webkitfullscreenchange);
+        if (window._examListeners.pointerdown) document.removeEventListener('pointerdown', window._examListeners.pointerdown, true);
         window._examListeners = {};
     }
 
@@ -14871,7 +15213,7 @@ function showExamViolationModal(count, maxViolations, detailMsg) {
 
 function dismissExamViolationModal() {
     closeExamViolationModal();
-    if (currentMode === 'exam' && !document.fullscreenElement && document.documentElement.requestFullscreen) {
+    if (shouldEnforceExamFullscreen(currentMode) && !document.fullscreenElement && document.documentElement.requestFullscreen) {
         document.documentElement.requestFullscreen().catch(() => {});
     }
 }
@@ -14885,7 +15227,7 @@ function closeExamViolationModal() {
 // QUẢN TRỊ PHIÊN THI DUY NHẤT (SESSION EXAM UNIQUE)
 // ========================================================
 function initExamSessionUnique(quizId) {
-    if (!quizId || currentMode !== 'exam') return;
+    if (!quizId || !shouldActivateExamSecurity(currentMode)) return;
 
     if (!window.examClientInstanceId) {
         window.examClientInstanceId = 'inst_' + Date.now() + '_' + Math.random().toString(36).substr(2, 7);
@@ -14923,7 +15265,7 @@ function initExamSessionUnique(quizId) {
 
             window.examBroadcastChannel.onmessage = (event) => {
                 const msg = event.data;
-                if (!msg || !window.examAntiCheatActive || currentMode !== 'exam' || document.body.classList.contains('quiz-completed')) return;
+                if (!msg || !window.examAntiCheatActive || !shouldActivateExamSecurity(currentMode) || document.body.classList.contains('quiz-completed')) return;
 
                 if (msg.type === 'EXAM_TAB_OPENED' && msg.instanceId !== currentInst) {
                     window.examBroadcastChannel.postMessage({
@@ -14945,7 +15287,7 @@ function initExamSessionUnique(quizId) {
     // 3. Heartbeat định kỳ cập nhật quyền sở hữu phiên
     clearInterval(window._examSessionHeartbeat);
     window._examSessionHeartbeat = setInterval(() => {
-        if (!window.examAntiCheatActive || currentMode !== 'exam' || document.body.classList.contains('quiz-completed')) {
+        if (!window.examAntiCheatActive || !shouldActivateExamSecurity(currentMode) || document.body.classList.contains('quiz-completed')) {
             clearInterval(window._examSessionHeartbeat);
             return;
         }

@@ -11,6 +11,9 @@ class StartExamRequest(BaseModel):
     quiz_id: str
     student_name: str
     student_token: Optional[str] = None
+    class_name: Optional[str] = None
+    school_name: Optional[str] = None
+    sbd: Optional[str] = None
 
 
 class SubmitExamRequest(BaseModel):

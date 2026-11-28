@@ -44,8 +44,12 @@
                 }
             }
         } catch(e) {}
+        if (!document.documentElement.classList.contains('hntn-not-home-route')) {
+            document.documentElement.classList.add('js');
+        }
     })();
     </script>
+    <link rel="stylesheet" href="/scenes/stage.css?v=20261128_taste_v1">
     <style id="hntn-anti-fouc-css">
         /* 1. Triệt tiêu 100% ám trang chủ: Ẩn tuyệt đối toàn bộ khối Landing công khai khi không phải khách xem trang chủ */
         html.hntn-not-home-route #publicHeader,
@@ -1735,10 +1739,10 @@ window.handleHeroDemoChoice = handleHeroDemoChoice;
 
 
 
-<!-- THANH ĐIỀU HƯỚNG CÔNG KHAI (EDITORIAL SWISS NAVBAR) -->
-<header id="publicHeader" class="public-navbar">
+<!-- THANH ĐIỀU HƯỚNG CÔNG KHAI (CHAPTER-AWARE EDITORIAL NAVBAR) -->
+<header id="publicHeader" class="public-navbar" data-nav-theme="light">
     <div class="public-header-inner">
-        <a href="/" class="public-header-brand" aria-label="HocNhanhTN Trang chủ">
+        <a href="/" class="public-header-brand" aria-label="HocNhanhTN trang chủ">
             <img src="/logohocnhanhtn.webp" alt="HocNhanhTN" class="public-header-logo" width="32" height="32" fetchpriority="high">
             <span class="public-brand-title">HocNhanh<span class="brand-accent">TN</span></span>
         </a>
@@ -1748,8 +1752,7 @@ window.handleHeroDemoChoice = handleHeroDemoChoice;
             <a href="#dang-thuc-gdpt">Chuẩn GDPT 2018</a>
             <a href="#tinh-nang">Năng lực</a>
             <a href="#hoi-dap">Hỏi đáp</a>
-            <a href="/about">Giới thiệu</a>
-            <a href="/privacy">Chính sách</a>
+            <a href="/huong-dan-tao-de">Hướng dẫn</a>
         </nav>
 
         <div class="public-header-actions">
@@ -1767,22 +1770,22 @@ window.handleHeroDemoChoice = handleHeroDemoChoice;
 
 <main id="mainLandingContent" class="hntn-main-landing">
 <!-- HERO SECTION: THE PRODUCT PERFORMS -->
-<section id="landingHero" class="landing-hero-section" aria-label="Giới thiệu nền tảng số hóa đề thi">
+<section id="landingHero" class="landing-hero-section" data-chapter="light" aria-label="Giới thiệu nền tảng số hóa đề thi">
     <div class="landing-hero-inner">
         
         <!-- CỘT TRÁI: TYPOGRAPHIC AUTHORITY VÀ BỘ ĐIỀU KHIỂN NHANH -->
         <div class="landing-hero-left">
-            <h1 class="landing-hero-title">
-                <span class="h-line">Số hóa đề thi thông minh.</span>
-                <span class="h-line">Tạo phòng thi trong 3 giây.</span>
+            <h1 class="landing-hero-title lines">
+                <span class="line"><span data-line style="--i:0">Số hóa đề thi</span></span>
+                <span class="line"><span data-line style="--i:1">trong 3 giây</span></span>
             </h1>
 
-            <p class="landing-hero-desc">
-                Chuyển đổi tệp Word (.docx) và PDF thành phòng thi trực tuyến chuẩn GDPT 2018. Tự động nhận diện công thức LaTeX, giữ trọn vẹn hình vẽ minh họa, tự động đảo đề và xuất báo cáo phổ điểm tức thì.
+            <p class="landing-hero-desc" data-load style="--d:240ms">
+                Chuyển đổi tệp Word (.docx) và PDF thành phòng thi trực tuyến chuẩn GDPT 2018. Tự động nhận diện công thức LaTeX, giữ trọn vẹn hình vẽ minh họa, đảo đề và chấm điểm tức thì.
             </p>
 
             <!-- HỘP CÔNG CỤ VÀO THI & SOẠN ĐỀ (INSTRUMENT CARD) -->
-            <div class="hero-instrument-box" role="search" aria-label="Vào thi nhanh bằng mã phòng thi">
+            <div class="hero-instrument-box" data-load style="--d:320ms" role="search" aria-label="Vào thi nhanh bằng mã phòng thi">
                 <div class="instrument-title">Vào phòng thi trực tuyến:</div>
                 <form class="instrument-form" onsubmit="event.preventDefault(); joinQuizByCode(); return false;">
                     <div class="instrument-input-wrap">
@@ -1801,7 +1804,7 @@ window.handleHeroDemoChoice = handleHeroDemoChoice;
             </div>
 
             <!-- NÚT HÀNH ĐỘNG DÀNH CHO GIÁO VIÊN VÀ HỌC SINH -->
-            <div class="hero-actions-row">
+            <div class="hero-actions-row" data-load style="--d:400ms">
                 <button type="button" onclick="startDemoQuiz()" class="btn-hero-solid" aria-label="Làm thử bài thi mẫu">
                     <i class="ri-play-circle-fill" aria-hidden="true"></i>
                     <span>Làm thử bài thi mẫu</span>
@@ -1814,12 +1817,12 @@ window.handleHeroDemoChoice = handleHeroDemoChoice;
         </div>
 
         <!-- CỘT PHẢI: LIVE PERFORMING PRODUCT FRAGMENT (DATA-UI) -->
-        <div class="landing-hero-right">
+        <div class="landing-hero-right" data-load style="--d:280ms">
             <div class="hero-product-fragment" id="heroInteractiveQuizCard" data-ui role="region" aria-label="Trải nghiệm câu hỏi thi trực tuyến thực tế">
                 <div class="fragment-header">
                     <div class="fragment-status">
                         <span class="fragment-dot" aria-hidden="true"></span>
-                        <span class="fragment-meta-text">Toán 12 • Cực trị hàm số</span>
+                        <span class="fragment-meta-text">Toán 12 · Cực trị hàm số</span>
                     </div>
                     <div class="fragment-timer" title="Mô phỏng đồng hồ đếm ngược phòng thi">
                         <i class="ri-timer-line" aria-hidden="true"></i>
@@ -1830,7 +1833,7 @@ window.handleHeroDemoChoice = handleHeroDemoChoice;
                 <div class="fragment-body">
                     <div class="fragment-q-index">Câu hỏi 1 / 20</div>
                     <h2 class="fragment-question-title">
-                        Cho hàm số $y = f(x)$ liên tục trên $\mathbb{R}$ và có đạo hàm $f'(x) = x(x-1)(x+2)^2$. Số điểm cực trị của hàm số đã cho là:
+                        Cho hàm số <i>y</i> = <i>f</i>(<i>x</i>) liên tục trên ℝ và có đạo hàm <i>f'</i>(<i>x</i>) = <i>x</i>(<i>x</i> − 1)(<i>x</i> + 2)<sup>2</sup>. Số điểm cực trị của hàm số đã cho là:
                     </h2>
 
                     <div class="hero-options-stack" role="group" aria-label="Các phương án trả lời">
@@ -1864,9 +1867,9 @@ window.handleHeroDemoChoice = handleHeroDemoChoice;
                 </div>
 
                 <div class="fragment-footer">
-                    <div class="fragment-spec-item"><i class="ri-check-line"></i> Chấm điểm tức thì</div>
-                    <div class="fragment-spec-item"><i class="ri-functions"></i> Công thức LaTeX chuẩn</div>
-                    <div class="fragment-spec-item"><i class="ri-smartphone-line"></i> Tối ưu di động</div>
+                    <div class="fragment-spec-item"><i class="ri-check-line" aria-hidden="true"></i> Chấm điểm tức thì</div>
+                    <div class="fragment-spec-item"><i class="ri-functions" aria-hidden="true"></i> Công thức LaTeX chuẩn</div>
+                    <div class="fragment-spec-item"><i class="ri-smartphone-line" aria-hidden="true"></i> Tối ưu di động</div>
                 </div>
             </div>
         </div>
@@ -1874,62 +1877,118 @@ window.handleHeroDemoChoice = handleHeroDemoChoice;
     </div>
 </section>
 
-<!-- THƯỚC ĐO NĂNG LỰC HỆ THỐNG (METRIC STRIP) -->
-<section class="landing-metric-strip" id="landingStats" aria-label="Thống kê hiệu năng hệ thống">
+<!-- THƯỚC ĐO NĂNG LỰC HỆ THỐNG (METRIC STRIP + ROLLING FIGURES) -->
+<section class="landing-metric-strip" id="landingStats" data-chapter="light" aria-label="Thống kê hiệu năng hệ thống">
+    <h2 class="sr-only">Hiệu năng số hóa đề thi</h2>
     <div class="metric-strip-inner">
-        <div class="metric-col">
-            <div class="metric-figure">&lt; 3s</div>
+        <div class="metric-col" data-reveal style="--ri:0">
+            <p class="metric-figure" data-roll>&lt; 3 giây</p>
             <div class="metric-label">Số hóa đề thi Word</div>
-            <div class="metric-desc">Tự động nhận diện cấu trúc đề 50 câu trong tích tắc.</div>
+            <div class="metric-desc">Tự động nhận diện cấu trúc đề 50 câu ngay khi tải tệp lên.</div>
         </div>
-        <div class="metric-col">
-            <div class="metric-figure">100%</div>
+        <div class="metric-col" data-reveal style="--ri:1">
+            <p class="metric-figure" data-roll>100%</p>
             <div class="metric-label">Bảo toàn công thức</div>
-            <div class="metric-desc">Không lỗi font Toán, Lý, Hóa từ MathType và LaTeX.</div>
+            <div class="metric-desc">Giữ nguyên MathType, LaTeX, bảng biến thiên và hình vẽ minh họa.</div>
         </div>
-        <div class="metric-col">
-            <div class="metric-figure">3 dạng</div>
+        <div class="metric-col" data-reveal style="--ri:2">
+            <p class="metric-figure" data-roll>3 dạng</p>
             <div class="metric-label">Chuẩn GDPT 2018</div>
-            <div class="metric-desc">Trắc nghiệm nhiều lựa chọn, đúng/sai và trả lời ngắn.</div>
+            <div class="metric-desc">Nhiều lựa chọn, đúng sai lũy tiến và trả lời ngắn tự điền số.</div>
         </div>
-        <div class="metric-col">
-            <div class="metric-figure">0 VNĐ</div>
+        <div class="metric-col" data-reveal style="--ri:3">
+            <p class="metric-figure" data-roll>0 VNĐ</p>
             <div class="metric-label">Phi lợi nhuận</div>
-            <div class="metric-desc">Miễn phí 100% trọn đời phục vụ thầy cô và học sinh.</div>
+            <div class="metric-desc">Miễn phí 100% trọn đời phục vụ thầy cô và học sinh toàn quốc.</div>
         </div>
     </div>
 </section>
 
 <style id="hntn-hero-navbar-css">
 /* ========================================================
-   AWWWARDS-LEVEL SWISS EDITORIAL CSS: NAVBAR & HERO
+   TASTESKILL V2 DESIGN TOKENS & PUBLIC LANDING FOUNDATION
    ======================================================== */
 :root {
     --hntn-ink: #090d16;
-    --hntn-ink-body: #18181b;
-    --hntn-ink-muted: #52525b;
+    --hntn-ink-body: #090d16;
+    --hntn-ink-muted: #475569;
     --hntn-ground: #fcfcfd;
     --hntn-surface: #ffffff;
-    --hntn-tone: #f4f4f5;
+    --hntn-tone: #f1f3f7;
     --hntn-border: #e4e4e7;
     --hntn-accent: #1d4ed8;
     --hntn-accent-hover: #1e40af;
     --hntn-emerald: #047857;
+    --hntn-dark: #0b101b;
+    --hntn-dark-surface: #131b2c;
+    --hntn-dark-ink: #f8fafc;
+    --hntn-dark-muted: #cbd5e1;
+
+    --hntn-max: 1320px;
+    --hntn-pad: clamp(20px, 3vw, 48px);
+
+    /* Scene tokens */
+    --ground: var(--hntn-ground);
+    --ink: var(--hntn-ink);
+    --muted: var(--hntn-ink-muted);
+    --accent: var(--hntn-accent);
+    --font-display: 'Plus Jakarta Sans', 'Inter', sans-serif;
+    --font-text: 'Inter', 'Plus Jakarta Sans', sans-serif;
+
+    /* Motion tokens */
+    --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
+    --ease-in-out: cubic-bezier(0.76, 0, 0.24, 1);
+    --t-press: 140ms;
+    --t-hover: 180ms;
+    --t-ui: 240ms;
+    --stagger-line: 90ms;
+    --stagger-item: 70ms;
 }
 
-html {
-    scroll-behavior: smooth;
+html:not(.hntn-not-home-route),
+html:not(.hntn-not-home-route) body {
+    background-color: var(--hntn-ground);
+    color: var(--hntn-ink);
+    font-family: var(--font-text);
+}
+
+html:not(.hntn-not-home-route) button,
+html:not(.hntn-not-home-route) input,
+html:not(.hntn-not-home-route) select,
+html:not(.hntn-not-home-route) textarea {
+    font-family: inherit;
+}
+
+@media (max-width: 768px) {
+    html:not(.hntn-not-home-route),
+    html:not(.hntn-not-home-route) body {
+        overflow-x: clip !important;
+    }
+}
+
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
 }
 
 #quy-trinh,
 #dang-thuc-gdpt,
 #tinh-nang,
+#tinh-nang-stage,
 #hoi-dap,
 #landingStats {
-    scroll-margin-top: 80px;
+    scroll-margin-top: 72px;
 }
 
-/* Tự động ẩn toàn bộ Landing Page (Navbar công khai, Hero, Thước đo hiệu năng, Khối chuyên sâu) khi vào App, Admin hoặc phòng thi */
+/* Tự động ẩn toàn bộ Landing Page khi vào App, Admin hoặc phòng thi */
 body:has(#mainAppContainer[style*="display: block"]) #publicHeader,
 body:has(#mainAppContainer[style*="display: block"]) #landingHero,
 body:has(#mainAppContainer[style*="display: block"]) #landingStats,
@@ -1953,21 +2012,39 @@ body.minimal-mode #publicLandingExtras {
     display: none !important;
 }
 
+.hntn-main-landing {
+    position: relative;
+    z-index: 2;
+    background: var(--hntn-ground);
+}
+
+/* ========================================================
+   CHAPTER-AWARE NAVBAR (FLAT, ZERO HAIRLINE, ZERO GLASS)
+   ======================================================== */
 .public-navbar {
-    background: #ffffff;
+    background: var(--hntn-ground);
+    color: var(--hntn-ink);
     position: sticky;
     top: 0;
     z-index: 1000;
-    padding: 0 28px;
     height: 72px;
     display: flex;
     align-items: center;
     box-sizing: border-box;
     width: 100%;
-    border-bottom: 1px solid var(--hntn-border);
+    transition: background-color 300ms ease, color 300ms ease;
+}
+.public-navbar[data-nav-theme="dark"] {
+    background: var(--hntn-dark);
+    color: var(--hntn-dark-ink);
+}
+.public-navbar[data-nav-theme="accent"] {
+    background: var(--hntn-accent);
+    color: #ffffff;
 }
 .public-header-inner {
-    max-width: 1240px;
+    max-width: var(--hntn-max);
+    padding-inline: var(--hntn-pad);
     margin: 0 auto;
     display: flex;
     align-items: center;
@@ -1975,6 +2052,7 @@ body.minimal-mode #publicLandingExtras {
     gap: 20px;
     width: 100%;
     height: 100%;
+    box-sizing: border-box;
 }
 .public-header-brand {
     display: flex;
@@ -1982,6 +2060,7 @@ body.minimal-mode #publicLandingExtras {
     gap: 10px;
     text-decoration: none;
     flex-shrink: 0;
+    color: inherit;
 }
 .public-header-logo {
     width: 32px;
@@ -1990,38 +2069,50 @@ body.minimal-mode #publicLandingExtras {
     display: block;
 }
 .public-brand-title {
-    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-family: var(--font-display);
     font-size: 1.25rem;
     font-weight: 800;
-    color: var(--hntn-ink);
+    color: inherit;
     letter-spacing: -0.03em;
     white-space: nowrap;
 }
 .brand-accent {
     color: var(--hntn-accent);
+    transition: color 300ms ease;
+}
+.public-navbar[data-nav-theme="dark"] .brand-accent {
+    color: #60a5fa;
+}
+.public-navbar[data-nav-theme="accent"] .brand-accent {
+    color: #ffffff;
 }
 .public-nav-menu {
     display: flex;
     align-items: center;
-    gap: 24px;
+    gap: 28px;
 }
 .public-nav-menu a {
-    color: var(--hntn-ink-body);
-    text-decoration: none;
+    color: inherit;
+    text-decoration: underline;
+    text-decoration-color: transparent;
+    text-underline-offset: 0.28em;
+    text-decoration-thickness: 0.09em;
     font-weight: 500;
-    font-size: 0.94rem;
+    font-size: 0.96rem;
     letter-spacing: -0.01em;
-    transition: color 0.15s ease;
+    transition: text-decoration-color var(--t-hover) ease, color var(--t-hover) ease;
     white-space: nowrap;
     padding: 6px 0;
 }
-.public-nav-menu a:hover {
-    color: var(--hntn-accent);
+@media (hover: hover) and (pointer: fine) {
+    .public-nav-menu a:hover {
+        text-decoration-color: currentColor;
+    }
 }
 .public-header-actions {
     display: inline-flex;
     align-items: center;
-    gap: 12px;
+    gap: 10px;
     flex-shrink: 0;
     height: 100%;
 }
@@ -2029,59 +2120,99 @@ body.minimal-mode #publicLandingExtras {
     background: var(--hntn-tone);
     color: var(--hntn-ink);
     border: none;
-    padding: 8px 16px;
+    padding: 0 16px;
     border-radius: 8px;
     font-weight: 600;
-    font-size: 0.88rem;
+    font-size: 0.9rem;
     cursor: pointer;
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    transition: background 0.15s ease;
+    transition: transform var(--t-press) var(--ease-out), background-color var(--t-hover) ease, color var(--t-hover) ease;
     white-space: nowrap;
-    height: 38px;
+    height: 40px;
     box-sizing: border-box;
 }
-.btn-nav-ghost:hover {
-    background: #e4e4e7;
+.public-navbar[data-nav-theme="dark"] .btn-nav-ghost {
+    background: var(--hntn-dark-surface);
+    color: #ffffff;
+}
+.public-navbar[data-nav-theme="accent"] .btn-nav-ghost {
+    background: rgba(255, 255, 255, 0.16);
+    color: #ffffff;
+}
+.btn-nav-ghost:active,
+.btn-nav-primary:active {
+    transform: scale(0.97);
+}
+@media (hover: hover) and (pointer: fine) {
+    .btn-nav-ghost:hover {
+        background: #e2e6ee;
+    }
+    .public-navbar[data-nav-theme="dark"] .btn-nav-ghost:hover {
+        background: #1d2942;
+    }
+    .public-navbar[data-nav-theme="accent"] .btn-nav-ghost:hover {
+        background: rgba(255, 255, 255, 0.26);
+    }
 }
 .btn-nav-primary {
     background: var(--hntn-ink);
     color: #ffffff;
     border: none;
-    padding: 8px 18px;
+    padding: 0 18px;
     border-radius: 8px;
     font-weight: 600;
-    font-size: 0.88rem;
+    font-size: 0.9rem;
     cursor: pointer;
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    transition: background 0.15s ease;
+    transition: transform var(--t-press) var(--ease-out), background-color var(--t-hover) ease, color var(--t-hover) ease;
     white-space: nowrap;
-    height: 38px;
+    height: 40px;
     box-sizing: border-box;
 }
-.btn-nav-primary:hover {
+.public-navbar[data-nav-theme="dark"] .btn-nav-primary {
     background: var(--hntn-accent);
+    color: #ffffff;
+}
+.public-navbar[data-nav-theme="accent"] .btn-nav-primary {
+    background: #ffffff;
+    color: var(--hntn-ink);
+}
+@media (hover: hover) and (pointer: fine) {
+    .btn-nav-primary:hover {
+        background: var(--hntn-accent);
+        color: #ffffff;
+    }
+    .public-navbar[data-nav-theme="dark"] .btn-nav-primary:hover {
+        background: var(--hntn-accent-hover);
+    }
+    .public-navbar[data-nav-theme="accent"] .btn-nav-primary:hover {
+        background: var(--hntn-tone);
+        color: var(--hntn-ink);
+    }
 }
 
 /* ========================================================
-   LANDING HERO SECTION
+   LANDING HERO SECTION (1.2s LOAD CHOREOGRAPHY)
    ======================================================== */
 .landing-hero-section {
     background: var(--hntn-ground);
-    padding: 56px 28px 48px;
+    padding: 64px 0 96px;
     box-sizing: border-box;
     width: 100%;
 }
 .landing-hero-inner {
-    max-width: 1240px;
+    max-width: var(--hntn-max);
+    padding-inline: var(--hntn-pad);
     margin: 0 auto;
     display: grid;
-    grid-template-columns: 1.15fr 1fr;
-    gap: 48px;
+    grid-template-columns: 1.12fr 1fr;
+    gap: clamp(32px, 4vw, 64px);
     align-items: start;
+    box-sizing: border-box;
 }
 .landing-hero-left {
     display: flex;
@@ -2091,44 +2222,62 @@ body.minimal-mode #publicLandingExtras {
     width: 100%;
 }
 .landing-hero-title {
-    font-family: 'Plus Jakarta Sans', sans-serif;
-    font-size: clamp(2rem, 3.4vw, 3.1rem);
+    font-family: var(--font-display);
+    font-size: clamp(2.35rem, 4.7vw, 4.15rem);
     font-weight: 800;
     color: var(--hntn-ink);
-    line-height: 1.1;
-    margin: 0 0 20px 0;
+    line-height: 1.04;
+    margin: 0 0 22px 0;
     letter-spacing: -0.04em;
-    animation: fadeSlideUp 0.4s ease-out;
 }
-.h-line {
+.lines .line {
+    display: block;
+    overflow: clip;
+    padding-bottom: 0.14em;
+    margin-bottom: -0.14em;
+}
+.lines [data-line] {
     display: block;
 }
+@media (prefers-reduced-motion: no-preference) {
+    html.js .landing-hero-title [data-line] {
+        transform: translateY(108%);
+        animation: hntnLoadLine 800ms var(--ease-expo) forwards;
+        animation-delay: calc(80ms + var(--i) * var(--stagger-line));
+    }
+    html.js .landing-hero-section [data-load] {
+        opacity: 0;
+        transform: translateY(14px);
+        animation: hntnLoadRise 550ms var(--ease-out) forwards;
+        animation-delay: var(--d, 200ms);
+    }
+}
+@keyframes hntnLoadLine {
+    to { transform: none; }
+}
+@keyframes hntnLoadRise {
+    to { opacity: 1; transform: none; }
+}
+
 .landing-hero-desc {
     color: var(--hntn-ink-body);
-    font-size: 1.05rem;
+    font-size: 1.08rem;
     line-height: 1.6;
     margin: 0 0 28px 0;
-    max-width: 54ch;
-    animation: fadeSlideUp 0.45s ease-out;
+    max-width: 52ch;
 }
 
-@keyframes fadeSlideUp {
-    from { opacity: 0; transform: translateY(12px); }
-    to { opacity: 1; transform: translateY(0); }
-}
-
-/* INSTRUMENT CARD */
+/* INSTRUMENT CARD (FLAT TONE SURFACE, NO RESTING SHADOW) */
 .hero-instrument-box {
-    background: #ffffff;
+    background: var(--hntn-tone);
     border-radius: 12px;
-    padding: 20px 22px;
+    padding: 22px 24px;
     width: 100%;
     box-sizing: border-box;
     margin-bottom: 24px;
-    animation: fadeSlideUp 0.5s ease-out;
 }
 .instrument-title {
-    font-size: 0.92rem;
+    font-size: 0.96rem;
     font-weight: 700;
     color: var(--hntn-ink);
     margin-bottom: 12px;
@@ -2163,15 +2312,16 @@ body.minimal-mode #publicLandingExtras {
     margin: 0 !important;
     border: none !important;
     border-radius: 8px !important;
-    font-size: 0.94rem !important;
+    font-size: 0.96rem !important;
     color: var(--hntn-ink) !important;
-    background: var(--hntn-tone) !important;
+    background: #ffffff !important;
     box-sizing: border-box !important;
-    transition: background 0.15s ease !important;
+    transition: background-color 0.15s ease !important;
 }
 .instrument-input:focus,
 #heroQuizCodeInput:focus {
     outline: 2px solid var(--hntn-accent) !important;
+    outline-offset: -2px !important;
     background: #ffffff !important;
 }
 .btn-instrument-submit {
@@ -2179,36 +2329,41 @@ body.minimal-mode #publicLandingExtras {
     background: var(--hntn-accent);
     color: #ffffff;
     border: none;
-    padding: 0 20px !important;
+    padding: 0 22px !important;
     border-radius: 8px;
     font-weight: 600;
-    font-size: 0.92rem;
+    font-size: 0.95rem;
     cursor: pointer;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 6px;
     white-space: nowrap;
-    transition: background 0.15s ease;
+    transition: transform var(--t-press) var(--ease-out), background-color var(--t-hover) ease;
     flex-shrink: 0;
     margin: 0 !important;
     box-sizing: border-box;
 }
-.btn-instrument-submit:hover {
-    background: var(--hntn-accent-hover);
+.btn-instrument-submit:active {
+    transform: scale(0.97);
+}
+@media (hover: hover) and (pointer: fine) {
+    .btn-instrument-submit:hover {
+        background: var(--hntn-accent-hover);
+    }
 }
 .instrument-sub {
     display: flex;
     align-items: center;
-    gap: 6px;
-    font-size: 0.84rem;
+    gap: 8px;
+    font-size: 0.88rem;
     color: var(--hntn-ink-muted);
-    margin-top: 10px;
-    line-height: 1.4;
+    margin-top: 12px;
+    line-height: 1.45;
 }
 .instrument-sub i {
     color: var(--hntn-emerald);
-    font-size: 1rem;
+    font-size: 1.05rem;
     flex-shrink: 0;
 }
 
@@ -2218,47 +2373,54 @@ body.minimal-mode #publicLandingExtras {
     align-items: center;
     flex-wrap: wrap;
     width: 100%;
-    animation: fadeSlideUp 0.55s ease-out;
 }
 .btn-hero-solid {
     background: var(--hntn-ink);
     color: #ffffff;
     border: none;
+    padding: 12px 24px;
+    border-radius: 8px;
+    font-weight: 600;
+    font-size: 0.96rem;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    transition: transform var(--t-press) var(--ease-out), background-color var(--t-hover) ease;
+    min-height: 48px;
+    box-sizing: border-box;
+    white-space: nowrap;
+}
+.btn-hero-solid:active,
+.btn-hero-outline:active {
+    transform: scale(0.97);
+}
+@media (hover: hover) and (pointer: fine) {
+    .btn-hero-solid:hover {
+        background: var(--hntn-accent);
+    }
+}
+.btn-hero-outline {
+    background: var(--hntn-tone);
+    color: var(--hntn-ink);
+    border: none;
     padding: 12px 22px;
     border-radius: 8px;
     font-weight: 600;
-    font-size: 0.94rem;
+    font-size: 0.96rem;
     cursor: pointer;
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    transition: background 0.15s ease;
-    min-height: 46px;
+    transition: transform var(--t-press) var(--ease-out), background-color var(--t-hover) ease;
+    min-height: 48px;
     box-sizing: border-box;
     white-space: nowrap;
 }
-.btn-hero-solid:hover {
-    background: var(--hntn-accent);
-}
-.btn-hero-outline {
-    background: var(--hntn-surface);
-    color: var(--hntn-ink);
-    border: none;
-    padding: 12px 20px;
-    border-radius: 8px;
-    font-weight: 600;
-    font-size: 0.94rem;
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    transition: background 0.15s ease;
-    min-height: 46px;
-    box-sizing: border-box;
-    white-space: nowrap;
-}
-.btn-hero-outline:hover {
-    background: var(--hntn-tone);
+@media (hover: hover) and (pointer: fine) {
+    .btn-hero-outline:hover {
+        background: #e2e6ee;
+    }
 }
 
 /* CỘT PHẢI: LIVE PERFORMING PRODUCT (DATA-UI) */
@@ -2267,11 +2429,11 @@ body.minimal-mode #publicLandingExtras {
     flex-direction: column;
     align-items: stretch;
     width: 100%;
-    animation: fadeSlideUp 0.45s ease-out;
 }
 .hero-product-fragment {
     background: #ffffff;
-    border-radius: 14px;
+    border: 1px solid #dfe4ee;
+    border-radius: 12px;
     padding: 24px;
     width: 100%;
     box-sizing: border-box;
@@ -2285,12 +2447,13 @@ body.minimal-mode #publicLandingExtras {
     justify-content: space-between;
     gap: 12px;
     padding-bottom: 12px;
+    border-bottom: 1px solid #eef1f6;
 }
 .fragment-status {
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    font-size: 0.88rem;
+    font-size: 0.9rem;
     font-weight: 600;
     color: var(--hntn-ink);
 }
@@ -2308,20 +2471,20 @@ body.minimal-mode #publicLandingExtras {
     color: var(--hntn-ink);
     padding: 4px 10px;
     border-radius: 6px;
-    font-size: 0.84rem;
+    font-size: 0.88rem;
     font-weight: 600;
 }
 .tabular-digits {
     font-variant-numeric: tabular-nums;
 }
 .fragment-q-index {
-    font-size: 0.84rem;
+    font-size: 0.88rem;
     font-weight: 600;
     color: var(--hntn-ink-muted);
     margin-bottom: 6px;
 }
 .fragment-question-title {
-    font-size: 1rem;
+    font-size: 1.04rem;
     font-weight: 600;
     color: var(--hntn-ink);
     line-height: 1.55;
@@ -2330,10 +2493,10 @@ body.minimal-mode #publicLandingExtras {
 .hero-options-stack {
     display: flex;
     flex-direction: column;
-    gap: 9px;
+    gap: 8px;
 }
 .hero-quiz-option {
-    background: var(--hntn-ground);
+    background: var(--hntn-tone);
     border: none;
     border-radius: 8px;
     padding: 11px 14px;
@@ -2342,33 +2505,39 @@ body.minimal-mode #publicLandingExtras {
     justify-content: space-between;
     gap: 12px;
     cursor: pointer;
-    font-size: 0.94rem;
+    font-size: 0.96rem;
     color: var(--hntn-ink);
     text-align: left;
-    transition: background 0.15s ease;
+    transition: transform var(--t-press) var(--ease-out), background-color var(--t-hover) ease;
     width: 100%;
     box-sizing: border-box;
-    min-height: 44px;
+    min-height: 46px;
 }
-.hero-quiz-option:hover {
-    background: #e4e4e7;
+.hero-quiz-option:active {
+    transform: scale(0.99);
+}
+@media (hover: hover) and (pointer: fine) {
+    .hero-quiz-option:hover {
+        background: #e2e6ee;
+    }
+    .hero-quiz-option:hover .opt-tag {
+        background: var(--hntn-accent);
+        color: #ffffff;
+    }
 }
 .opt-tag {
-    width: 24px;
-    height: 24px;
+    width: 26px;
+    height: 26px;
     border-radius: 6px;
-    background: var(--hntn-tone);
+    background: #ffffff;
     color: var(--hntn-ink);
     font-weight: 700;
-    font-size: 0.84rem;
+    font-size: 0.88rem;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
-}
-.hero-quiz-option:hover .opt-tag {
-    background: var(--hntn-accent);
-    color: #ffffff;
+    transition: background-color var(--t-hover) ease, color var(--t-hover) ease;
 }
 .opt-label {
     flex: 1;
@@ -2399,23 +2568,23 @@ body.minimal-mode #publicLandingExtras {
     color: #7f1d1d;
 }
 .hero-quiz-option.incorrect .opt-tag {
-    background: #ef4444;
+    background: #dc2626;
     color: #ffffff;
 }
 .hero-quiz-option.incorrect .opt-mark {
-    color: #ef4444;
+    color: #dc2626;
 }
 
 .hero-quiz-feedback {
     margin-top: 14px;
     padding: 14px 16px;
     border-radius: 8px;
-    font-size: 0.9rem;
+    font-size: 0.94rem;
     line-height: 1.6;
 }
 .hero-quiz-feedback.correct {
-    background: #f0fdf4;
-    color: #14532d;
+    background: #ecfdf5;
+    color: #064e3b;
 }
 .hero-quiz-feedback.incorrect {
     background: #fffbeb;
@@ -2423,7 +2592,7 @@ body.minimal-mode #publicLandingExtras {
 }
 .feedback-badge {
     font-weight: 700;
-    font-size: 0.92rem;
+    font-size: 0.94rem;
     display: flex;
     align-items: center;
     gap: 6px;
@@ -2439,15 +2608,17 @@ body.minimal-mode #publicLandingExtras {
     padding: 10px 16px;
     border-radius: 6px;
     font-weight: 600;
-    font-size: 0.88rem;
+    font-size: 0.9rem;
     cursor: pointer;
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    transition: background 0.15s ease;
+    transition: background-color 0.15s ease;
 }
-.btn-hero-launch-full:hover {
-    background: #059669;
+@media (hover: hover) and (pointer: fine) {
+    .btn-hero-launch-full:hover {
+        background: #065f46;
+    }
 }
 .fragment-footer {
     display: flex;
@@ -2455,7 +2626,8 @@ body.minimal-mode #publicLandingExtras {
     justify-content: space-between;
     gap: 12px;
     padding-top: 12px;
-    font-size: 0.84rem;
+    border-top: 1px solid #eef1f6;
+    font-size: 0.86rem;
     color: var(--hntn-ink-muted);
 }
 .fragment-spec-item {
@@ -2467,44 +2639,78 @@ body.minimal-mode #publicLandingExtras {
     color: var(--hntn-accent);
 }
 
-/* METRIC STRIP */
+/* METRIC STRIP (FLAT TONE CHAPTER + ROLLING FIGURES) */
 .landing-metric-strip {
-    background: #ffffff;
-    padding: 40px 28px;
+    background: var(--hntn-tone);
+    padding: 56px 0;
     width: 100%;
     box-sizing: border-box;
 }
 .metric-strip-inner {
-    max-width: 1240px;
+    max-width: var(--hntn-max);
+    padding-inline: var(--hntn-pad);
     margin: 0 auto;
     display: grid;
     grid-template-columns: repeat(4, 1fr);
     gap: 32px;
+    box-sizing: border-box;
 }
 .metric-col {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 6px;
 }
 .metric-figure {
-    font-family: 'Plus Jakarta Sans', sans-serif;
-    font-size: 2.2rem;
+    font-family: var(--font-display);
+    font-size: clamp(2rem, 3.1vw, 2.75rem);
     font-weight: 800;
     color: var(--hntn-ink);
     letter-spacing: -0.03em;
     font-variant-numeric: tabular-nums;
-    line-height: 1;
-    margin-bottom: 6px;
+    line-height: 1.05;
+    margin: 0 0 6px 0;
 }
 .metric-label {
-    font-size: 0.95rem;
+    font-size: 1.02rem;
     font-weight: 700;
     color: var(--hntn-ink);
 }
 .metric-desc {
-    font-size: 0.88rem;
+    font-size: 0.94rem;
     color: var(--hntn-ink-muted);
     line-height: 1.5;
+}
+
+/* Rolling digit columns */
+.roll__digits {
+    display: inline-flex;
+    align-items: baseline;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+}
+.roll__col {
+    display: inline-block;
+    height: 1em;
+    overflow: clip;
+    vertical-align: bottom;
+}
+.roll__strip {
+    display: flex;
+    flex-direction: column;
+    transform: translateY(calc(var(--d) * -1em));
+}
+.roll__strip > span {
+    height: 1em;
+    line-height: 1;
+    display: block;
+}
+@media (prefers-reduced-motion: no-preference) {
+    html.js .roll:not(.is-in) .roll__strip {
+        transform: none;
+    }
+    html.js .roll.is-in .roll__strip {
+        transition: transform 1100ms var(--ease-expo) calc(var(--i) * var(--stagger-item));
+    }
 }
 
 @media (max-width: 992px) {
@@ -2517,38 +2723,40 @@ body.minimal-mode #publicLandingExtras {
     }
     .metric-strip-inner {
         grid-template-columns: repeat(2, 1fr);
-        gap: 24px;
+        gap: 28px;
     }
 }
 
 @media (max-width: 640px) {
     .public-navbar {
-        padding: 0 16px;
-        height: 60px;
+        height: 64px;
     }
     .public-brand-title {
-        font-size: 1.1rem;
+        font-size: 1.12rem;
     }
     .btn-nav-ghost {
-        padding: 0 10px;
-        font-size: 0.84rem;
+        padding: 0 12px;
+        font-size: 0.88rem;
     }
     .nav-action-label {
         display: none;
     }
     .btn-nav-primary {
         padding: 0 14px;
-        font-size: 0.84rem;
+        font-size: 0.88rem;
     }
     .landing-hero-section {
-        padding: 28px 16px 36px;
+        padding: 28px 0 40px;
     }
     .landing-hero-title {
-        font-size: 1.65rem;
-        line-height: 1.18;
+        font-size: clamp(1.95rem, 8.8vw, 2.35rem);
+        line-height: 1.08;
     }
     .landing-hero-desc {
-        font-size: 0.98rem;
+        font-size: 1rem;
+    }
+    .hero-instrument-box {
+        padding: 18px 16px;
     }
     .instrument-form {
         grid-template-columns: 1fr;
@@ -2569,224 +2777,296 @@ body.minimal-mode #publicLandingExtras {
         align-items: flex-start;
         gap: 6px;
     }
+    .landing-metric-strip {
+        padding: 40px 0;
+    }
     .metric-strip-inner {
         grid-template-columns: 1fr 1fr;
         gap: 20px;
     }
     .metric-figure {
-        font-size: 1.75rem;
+        font-size: 1.85rem;
     }
 }
 </style>
 
-<!-- KHỐI NỘI DUNG MỞ RỘNG: THỐNG KÊ, QUY TRÌNH, TÍNH NĂNG & FAQ CHUẨN GDPT 2018 -->
-<!-- KHỐI NỘI DUNG CHUYÊN SÂU TRANG CHỦ (EDITORIAL SWISS SECTIONS) -->
-<!-- KHỐI NỘI DUNG CHUYÊN SÂU TRANG CHỦ (EDITORIAL SWISS SECTIONS) -->
+<!-- KHỐI NỘI DUNG CHUYÊN SÂU TRANG CHỦ (TASTESKILL V2 SCROLL CHAPTERS) -->
 <div id="publicLandingExtras" class="landing-extras-wrapper">
 
-    <!-- 1. QUY TRÌNH SỐ HÓA ĐỀ THI TỰ ĐỘNG -->
-    <section class="editorial-section" id="quy-trinh" aria-label="Quy trình số hóa đề thi">
-        <h2 class="editorial-headline">Quy trình số hóa đề thi tự động.</h2>
-        <p class="editorial-subline">HocNhanhTN chuyển đổi tệp Word (.docx) và PDF chứa công thức toán học sang phòng thi trực tuyến trong 3 bước khép kín.</p>
+    <!-- 1. SCROLL SCENE: QUY TRÌNH SỐ HÓA ĐỀ THI (DARK OBSIDIAN STAGE) -->
+    <section id="quy-trinh" class="scene hntn-scene-pipeline" data-scene="pipeline-flow" data-options='{"hold": 2.2}' data-chapter="dark" aria-label="Quy trình số hóa đề thi tự động">
+        <div class="scene-stage">
+            <div class="hntn-container hntn-pipeline-grid">
+                <div class="hntn-pipeline-copy">
+                    <h2 class="hntn-chapter-heading hntn-chapter-heading--dark">Từ tệp Word đến phòng thi</h2>
+                    <p class="scene-step-count">Bước 1 trên 3</p>
 
-        <div class="pipeline-grid">
-            <div class="pipeline-card" data-ui>
-                <div class="pipeline-phase">Giai đoạn tiếp nhận</div>
-                <h3 class="pipeline-title">Tải lên tệp Word hoặc PDF</h3>
-                <p class="pipeline-body">Giáo viên chỉ cần kéo thả tệp Word (.docx) hoặc PDF soạn sẵn theo mẫu thông thường. Hệ thống tự nhận diện các câu hỏi trắc nghiệm mà không bắt buộc định dạng thủ công phức tạp.</p>
-                <div class="pipeline-tags">
-                    <span class="ptag">.docx</span>
-                    <span class="ptag">.pdf</span>
-                    <span class="ptag">MathType</span>
+                    <div class="hntn-pipeline-steps" role="list" aria-label="Các giai đoạn số hóa đề thi">
+                        <button type="button" class="hntn-pipeline-step is-active" data-pipeline-step="0" aria-current="step">
+                            <span class="step-title">Tải lên tệp Word hoặc PDF</span>
+                            <span class="step-desc">Giáo viên kéo thả đề thi (.docx, .pdf) soạn theo mẫu thông thường mà không cần định dạng lại thủ công.</span>
+                        </button>
+                        <button type="button" class="hntn-pipeline-step" data-pipeline-step="1" aria-current="false">
+                            <span class="step-title">Bóc tách công thức LaTeX &amp; hình vẽ</span>
+                            <span class="step-desc">Tự động nhận diện công thức Toán, Lý, Hóa từ MathType sang LaTeX vector và giữ nguyên đồ thị minh họa.</span>
+                        </button>
+                        <button type="button" class="hntn-pipeline-step" data-pipeline-step="2" aria-current="false">
+                            <span class="step-title">Mở phòng thi &amp; chấm điểm tức thì</span>
+                            <span class="step-desc">Tạo mã phòng thi trong tích tắc. Học sinh làm bài trên điện thoại hoặc máy tính và xem phổ điểm ngay lập tức.</span>
+                        </button>
+                    </div>
+
+                    <div class="hntn-pipeline-progress" aria-hidden="true">
+                        <div class="hntn-pipeline-progress-fill"></div>
+                    </div>
                 </div>
-            </div>
 
-            <div class="pipeline-card" data-ui>
-                <div class="pipeline-phase">Giai đoạn xử lý AI</div>
-                <h3 class="pipeline-title">Bóc tách công thức LaTeX & ảnh</h3>
-                <p class="pipeline-body">Thuật toán bóc tách công thức Toán, Lý, Hóa sang định dạng LaTeX vector sắc nét, giữ nguyên vẹn đồ thị và hình vẽ minh họa, sẵn sàng cho bài thi chất lượng cao.</p>
-                <div class="pipeline-tags">
-                    <span class="ptag">LaTeX chuẩn</span>
-                    <span class="ptag">Giữ hình vẽ</span>
-                    <span class="ptag">Tự động sửa lỗi</span>
-                </div>
-            </div>
-
-            <div class="pipeline-card" data-ui>
-                <div class="pipeline-phase">Giai đoạn xuất bản</div>
-                <h3 class="pipeline-title">Phòng thi & chấm điểm tức thì</h3>
-                <p class="pipeline-body">Hệ thống tạo mã phòng thi và đường link liên kết. Học sinh tham gia thi trên điện thoại hoặc máy tính, hệ thống tự động chấm điểm và lập biểu đồ phổ điểm ngay khi nộp bài.</p>
-                <div class="pipeline-tags">
-                    <span class="ptag">Mã phòng thi</span>
-                    <span class="ptag">Tự động bấm giờ</span>
-                    <span class="ptag">Phổ điểm ngay</span>
+                <div class="hntn-pipeline-visual-wrap">
+                    <div class="hntn-pipeline-frame">
+                        <figure class="hntn-pipeline-shot" data-pipeline-shot="0">
+                            <img src="/images/huong-dan/huong-dan-mau-de-word-chuan.png" alt="Mẫu đề thi Word chuẩn hóa với ký hiệu đáp án và công thức MathType trên HocNhanhTN" width="1400" height="875" loading="lazy">
+                        </figure>
+                        <figure class="hntn-pipeline-shot" data-pipeline-shot="1">
+                            <img src="/images/huong-dan/huong-dan-de-thi-tong-hop-gdpt2018.png" alt="Giao diện Studio biên tập đề thi kép tách 3 phần chuẩn GDPT 2018 và xem trước học sinh" width="1400" height="875" loading="lazy">
+                        </figure>
+                        <figure class="hntn-pipeline-shot" data-pipeline-shot="2">
+                            <img src="/images/landing/real-exam-room.jpg" alt="Phòng thi trực tuyến thực tế với đồng hồ đếm ngược, bảng câu hỏi và công thức LaTeX" width="1400" height="875" loading="lazy">
+                        </figure>
+                    </div>
+                    <p class="hntn-pipeline-caption">Mẫu đề Word chuẩn hóa với ký hiệu đáp án rõ ràng, hỗ trợ MathType và công thức LaTeX.</p>
                 </div>
             </div>
         </div>
     </section>
 
-    <!-- 2. MA TRẬN 3 DẠNG THỨC GDPT 2018 -->
-    <section class="editorial-section" id="dang-thuc-gdpt" aria-label="3 dạng thức đề thi chuẩn GDPT 2018">
-        <h2 class="editorial-headline">3 dạng thức trắc nghiệm chuẩn GDPT 2018.</h2>
-        <p class="editorial-subline">Hỗ trợ đầy đủ và chính xác cấu trúc đề thi mới nhất của Bộ Giáo dục và Đào tạo áp dụng cho kỳ thi tốt nghiệp THPT.</p>
+    <!-- 2. MA TRẬN 3 DẠNG THỨC GDPT 2018 (INTERACTIVE SPECIMEN) -->
+    <section class="hntn-section hntn-format-section" id="dang-thuc-gdpt" data-chapter="light" aria-label="Ba dạng thức đề thi chuẩn GDPT 2018">
+        <div class="hntn-container hntn-format-grid">
+            <div class="hntn-format-left">
+                <h2 class="hntn-chapter-heading" data-lines>Ba dạng thức chuẩn GDPT 2018</h2>
+                <p class="hntn-section-lead" data-reveal style="--ri:0">
+                    Hỗ trợ đầy đủ và chính xác cấu trúc đề thi tốt nghiệp THPT mới nhất của Bộ Giáo dục và Đào tạo. Chọn từng phần để xem giao diện làm bài thực tế trên Studio.
+                </p>
 
-        <div class="standards-grid">
-            <div class="standard-card" data-ui>
-                <div class="standard-header">
-                    <div class="standard-part">Phần I</div>
-                    <div class="standard-name">Trắc nghiệm nhiều lựa chọn</div>
-                </div>
-                <p class="standard-desc">Cấu trúc 4 phương án A, B, C, D truyền thống với duy nhất một đáp án đúng. Phù hợp các câu hỏi nhận biết và thông hiểu kiến thức nền tảng.</p>
-                <div class="standard-spec">
-                    <div class="spec-row">
-                        <span class="spec-k">Số phương án:</span>
-                        <span class="spec-v">4 lựa chọn (A, B, C, D)</span>
-                    </div>
-                    <div class="spec-row">
-                        <span class="spec-k">Cách tính điểm:</span>
-                        <span class="spec-v">0.25 điểm / câu</span>
-                    </div>
+                <div class="hntn-format-tabs" role="tablist" aria-label="Chọn dạng thức câu hỏi GDPT 2018" data-reveal style="--ri:1">
+                    <button type="button" class="hntn-format-tab" role="tab" aria-selected="false" data-format-tab="mc">
+                        <span class="tab-name">Phần I · Trắc nghiệm nhiều lựa chọn</span>
+                        <span class="tab-meta">0.25đ / câu</span>
+                    </button>
+                    <button type="button" class="hntn-format-tab is-active" role="tab" aria-selected="true" data-format-tab="tf">
+                        <span class="tab-name">Phần II · Trắc nghiệm đúng / sai</span>
+                        <span class="tab-meta">0.1 – 1.0đ lũy tiến</span>
+                    </button>
+                    <button type="button" class="hntn-format-tab" role="tab" aria-selected="false" data-format-tab="sa">
+                        <span class="tab-name">Phần III · Trắc nghiệm trả lời ngắn</span>
+                        <span class="tab-meta">Tự điền giá trị số</span>
+                    </button>
                 </div>
             </div>
 
-            <div class="standard-card active-standard" data-ui>
-                <div class="standard-header">
-                    <div class="standard-part">Phần II</div>
-                    <div class="standard-name">Trắc nghiệm đúng / sai</div>
-                </div>
-                <p class="standard-desc">Mỗi câu hỏi gồm 4 ý độc lập a, b, c, d. Học sinh lựa chọn đúng hoặc sai cho từng ý. Tính điểm theo quy tắc lũy tiến khắt khe của Bộ GD&ĐT.</p>
-                <div class="standard-spec">
-                    <div class="spec-row">
-                        <span class="spec-k">Quy tắc điểm:</span>
-                        <span class="spec-v">1 ý: 0.1đ • 2 ý: 0.25đ • 3 ý: 0.5đ • 4 ý: 1.0đ</span>
-                    </div>
-                    <div class="spec-row">
-                        <span class="spec-k">Mục tiêu:</span>
-                        <span class="spec-v">Đánh giá tư duy toàn diện, chống đánh lụi</span>
-                    </div>
-                </div>
-            </div>
-
-            <div class="standard-card" data-ui>
-                <div class="standard-header">
-                    <div class="standard-part">Phần III</div>
-                    <div class="standard-name">Trắc nghiệm trả lời ngắn</div>
-                </div>
-                <p class="standard-desc">Không cung cấp phương án mồi. Học sinh tự tính toán và điền kết quả dạng số hoặc phân số vào ô nhập liệu. Đòi hỏi năng lực vận dụng cao.</p>
-                <div class="standard-spec">
-                    <div class="spec-row">
-                        <span class="spec-k">Hình thức:</span>
-                        <span class="spec-v">Tự điền số thực / phân số</span>
-                    </div>
-                    <div class="spec-row">
-                        <span class="spec-k">Đặc điểm:</span>
-                        <span class="spec-v">Triệt tiêu hoàn toàn xác suất đoán mò</span>
+            <div class="hntn-specimen-panel" data-reveal style="--ri:1">
+                <figure class="hntn-specimen-figure">
+                    <img id="hntnFormatImage" src="/images/huong-dan/huong-dan-trac-nghiem-dung-sai.png" alt="Giao diện đề thi Phần II trắc nghiệm đúng sai 4 ý a b c d chuẩn GDPT 2018 trên HocNhanhTN Studio" width="1440" height="900" loading="lazy">
+                </figure>
+                <div class="hntn-specimen-meta">
+                    <div class="hntn-specimen-title" id="hntnFormatTitle">Phần II · Trắc nghiệm đúng / sai</div>
+                    <div class="hntn-specimen-specs">
+                        <div class="hntn-spec-col">
+                            <span class="spec-k" id="hntnFormatRule1Label">Cấu trúc 4 mệnh đề</span>
+                            <span class="spec-v" id="hntnFormatRule1Val">Mỗi câu gồm 4 ý độc lập a, b, c, d chọn Đúng hoặc Sai.</span>
+                        </div>
+                        <div class="hntn-spec-col">
+                            <span class="spec-k" id="hntnFormatRule2Label">Thang điểm lũy tiến Bộ GD&amp;ĐT</span>
+                            <span class="spec-v" id="hntnFormatRule2Val">1 ý: 0.1đ · 2 ý: 0.25đ · 3 ý: 0.5đ · 4 ý: 1.0đ.</span>
+                        </div>
                     </div>
                 </div>
             </div>
         </div>
     </section>
 
-    <!-- 3. NĂNG LỰC NỀN TẢNG (CAPABILITIES) -->
-    <section class="editorial-section" id="tinh-nang" aria-label="Năng lực cốt lõi">
-        <h2 class="editorial-headline">Nền tảng thi trực tuyến toàn diện.</h2>
-        <p class="editorial-subline">Xây dựng nhằm phục vụ tối đa nhu cầu kiểm tra, khảo sát chất lượng và luyện thi cho trường học và trung tâm.</p>
+    <!-- 3. NĂNG LỰC NỀN TẢNG: SCROLL SCENE 2 + INK-FILL STATEMENT + SPEC LIST -->
+    <div id="tinh-nang">
+        <section id="tinh-nang-stage" class="scene hntn-scene-exam" data-scene="exam-reveal" data-options='{"hold": 1.5}' data-chapter="light" aria-label="Trải nghiệm phòng thi và chấm điểm tức thì">
+            <div class="scene-stage">
+                <div class="hntn-container hntn-exam-stage-inner">
+                    <div class="hntn-exam-header">
+                        <h2 class="hntn-chapter-heading">Vận hành trọn vẹn kỳ thi</h2>
+                        <p class="hntn-exam-count">Phòng thi trực tuyến · 1 trên 2</p>
+                    </div>
 
-        <div class="capabilities-matrix">
-            <div class="capability-item">
-                <div class="cap-title">Bảo toàn công thức LaTeX & hình vẽ</div>
-                <p class="cap-text">Hệ thống chuyển đổi công thức Toán, Lý, Hóa thành MathJax chuẩn, hiển thị sắc nét trên cả màn hình máy tính và điện thoại. Hình vẽ, sơ đồ mạch điện và đồ thị được giữ nguyên kích thước gốc.</p>
+                    <div class="hntn-exam-frame">
+                        <figure class="hntn-exam-shot" data-exam-shot="0">
+                            <img src="/images/landing/real-exam-room.jpg" alt="Màn hình học sinh làm bài thi trực tuyến chuẩn GDPT 2018 với đồng hồ đếm ngược và bảng câu hỏi" width="1400" height="788" loading="lazy">
+                        </figure>
+                        <figure class="hntn-exam-shot" data-exam-shot="1">
+                            <img src="/images/landing/real-exam-result.jpg" alt="Màn hình kết quả chấm điểm tức thì, bộ lọc câu đúng sai và hướng dẫn giải chi tiết" width="1400" height="788" loading="lazy">
+                        </figure>
+                    </div>
+
+                    <p class="hntn-exam-caption">Giao diện làm bài trực quan trên mọi thiết bị, hiển thị sắc nét công thức toán học và bảng câu hỏi.</p>
+                </div>
+            </div>
+        </section>
+
+        <div class="hntn-capabilities-band" data-chapter="light">
+            <div class="hntn-container">
+                <p class="hntn-ink-statement" data-fill>
+                    Bảo toàn công thức Toán, Lý, Hóa từ MathType và LaTeX, tự động đảo đề, giám sát trung thực và trả phổ điểm ngay khi học sinh nộp bài.
+                </p>
+
+                <div class="hntn-cap-grid">
+                    <div class="hntn-cap-item" data-reveal style="--ri:0">
+                        <div class="cap-title"><span class="cap-motif" aria-hidden="true"></span>Bảo toàn công thức LaTeX &amp; hình vẽ</div>
+                        <p class="cap-text">Chuyển đổi công thức Toán, Lý, Hóa thành MathJax sắc nét trên máy tính và điện thoại. Bảng biến thiên, sơ đồ mạch điện và đồ thị giữ nguyên tỷ lệ gốc.</p>
+                    </div>
+                    <div class="hntn-cap-item" data-reveal style="--ri:1">
+                        <div class="cap-title"><span class="cap-motif" aria-hidden="true"></span>Thuật toán đảo đề thông minh</div>
+                        <p class="cap-text">Xáo trộn ngẫu nhiên thứ tự câu hỏi và vị trí phương án A, B, C, D cho từng thí sinh nhưng vẫn giữ đúng cấu trúc ba phần của đề thi gốc.</p>
+                    </div>
+                    <div class="hntn-cap-item" data-reveal style="--ri:2">
+                        <div class="cap-title"><span class="cap-motif" aria-hidden="true"></span>Giám sát trung thực phòng thi</div>
+                        <p class="cap-text">Hỗ trợ chế độ toàn màn hình, khóa sao chép đề thi và ghi nhận nhật ký chuyển tab để giáo viên đánh giá đúng thực chất năng lực học sinh.</p>
+                    </div>
+                    <div class="hntn-cap-item" data-reveal style="--ri:3">
+                        <div class="cap-title"><span class="cap-motif" aria-hidden="true"></span>Báo cáo phổ điểm &amp; phân tích lỗi sai</div>
+                        <p class="cap-text">Tổng hợp bảng điểm, phổ điểm lớp và tỷ lệ sai theo từng câu hỏi ngay sau khi kết thúc buổi thi để thầy cô kịp thời chữa trọng tâm trên lớp.</p>
+                    </div>
+                </div>
+
+                <div class="hntn-cap-action">
+                    <a href="/huong-dan-tao-de" class="hntn-inline-link">
+                        <span>Xem hướng dẫn soạn đề chi tiết</span>
+                        <i class="ri-arrow-right-line" aria-hidden="true"></i>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 4. CÂU HỎI THƯỜNG GẶP (STICKY HEADING + FILLED TILES) -->
+    <section class="hntn-section hntn-faq-section" id="hoi-dap" data-chapter="light" aria-label="Câu hỏi thường gặp">
+        <div class="hntn-container hntn-faq-grid">
+            <div class="hntn-faq-left">
+                <div class="hntn-faq-sticky">
+                    <h2 class="hntn-chapter-heading" data-lines>Câu hỏi thường gặp</h2>
+                    <p class="hntn-section-lead">Giải đáp minh bạch cho giáo viên, học sinh và phụ huynh khi sử dụng HocNhanhTN.</p>
+                    <a href="/contact" class="hntn-inline-link">
+                        <span>Gửi câu hỏi cho đội ngũ hỗ trợ</span>
+                        <i class="ri-arrow-right-line" aria-hidden="true"></i>
+                    </a>
+                </div>
             </div>
 
-            <div class="capability-item">
-                <div class="cap-title">Thuật toán đảo đề tự động</div>
-                <p class="cap-text">Tự động xáo trộn ngẫu nhiên thứ tự câu hỏi và vị trí các phương án A, B, C, D để tạo nhiều mã đề thi khác nhau mà vẫn giữ nguyên ma trận độ khó bài thi.</p>
-            </div>
+            <div class="hntn-faq-list">
+                <details class="hntn-faq-tile" name="hntn-faq" open data-reveal style="--ri:0">
+                    <summary class="hntn-faq-trigger">
+                        <span>HocNhanhTN có thu phí giáo viên hay học sinh không?</span>
+                        <span class="faq-plus" aria-hidden="true"></span>
+                    </summary>
+                    <div class="hntn-faq-content">
+                        <p>Hoàn toàn miễn phí 100%. HocNhanhTN là dự án công nghệ giáo dục phi lợi nhuận phục vụ học sinh THCS, THPT và giáo viên trên toàn quốc, không thu bất kỳ chi phí số hóa đề hay lượt làm bài nào.</p>
+                    </div>
+                </details>
 
-            <div class="capability-item">
-                <div class="cap-title">Giám sát trung thực & chống gian lận</div>
-                <p class="cap-text">Tự động ghi nhận số lần chuyển tab hoặc rời khỏi màn hình làm bài của học sinh, hỗ trợ giáo viên đánh giá đúng thực chất năng lực ôn luyện.</p>
-            </div>
+                <details class="hntn-faq-tile" name="hntn-faq" data-reveal style="--ri:1">
+                    <summary class="hntn-faq-trigger">
+                        <span>Học sinh có cần đăng ký tài khoản để vào làm bài không?</span>
+                        <span class="faq-plus" aria-hidden="true"></span>
+                    </summary>
+                    <div class="hntn-faq-content">
+                        <p>Không bắt buộc. Học sinh chỉ cần nhập mã phòng thi hoặc mở đường liên kết do thầy cô gửi là có thể vào làm bài kiểm tra ngay lập tức mà không cần tạo tài khoản.</p>
+                    </div>
+                </details>
 
-            <div class="capability-item">
-                <div class="cap-title">Báo cáo phổ điểm & phân tích lỗi sai</div>
-                <p class="cap-text">Biểu đồ phổ điểm tự động thống kê ngay sau khi kết thúc buổi thi, chỉ ra các câu hỏi có tỷ lệ học sinh làm sai cao nhất để giáo viên kịp thời chữa đề và củng cố kiến thức.</p>
+                <details class="hntn-faq-tile" name="hntn-faq" data-reveal style="--ri:2">
+                    <summary class="hntn-faq-trigger">
+                        <span>Công thức MathType, LaTeX và hình ảnh từ Word có giữ nguyên không?</span>
+                        <span class="faq-plus" aria-hidden="true"></span>
+                    </summary>
+                    <div class="hntn-faq-content">
+                        <p>Có. Bộ bóc tách tự động của HocNhanhTN chuyển đổi công thức MathType và mã nguồn LaTeX từ tệp Word hoặc PDF sang MathJax vector sắc nét, đồng thời giữ nguyên hình vẽ minh họa trên mọi thiết bị.</p>
+                    </div>
+                </details>
+
+                <details class="hntn-faq-tile" name="hntn-faq" data-reveal style="--ri:3">
+                    <summary class="hntn-faq-trigger">
+                        <span>Cách chấm điểm Phần II đúng sai lũy tiến theo GDPT 2018 hoạt động ra sao?</span>
+                        <span class="faq-plus" aria-hidden="true"></span>
+                    </summary>
+                    <div class="hntn-faq-content">
+                        <p>Hệ thống tự động tính điểm đúng chuẩn quy chế của Bộ Giáo dục và Đào tạo: đúng 1 ý đạt 0.1 điểm, đúng 2 ý đạt 0.25 điểm, đúng 3 ý đạt 0.5 điểm và đúng cả 4 ý đạt trọn vẹn 1.0 điểm.</p>
+                    </div>
+                </details>
+
+                <details class="hntn-faq-tile" name="hntn-faq" data-reveal style="--ri:4">
+                    <summary class="hntn-faq-trigger">
+                        <span>Học sinh làm bài trên điện thoại di động có cần cài ứng dụng không?</span>
+                        <span class="faq-plus" aria-hidden="true"></span>
+                    </summary>
+                    <div class="hntn-faq-content">
+                        <p>Không cần cài đặt. Toàn bộ phòng thi và bảng đáp án được tối ưu riêng cho trình duyệt di động, hỗ trợ thao tác chạm nhanh, cuộn mượt và tự động lưu tạm tiến độ làm bài.</p>
+                    </div>
+                </details>
+
+                <details class="hntn-faq-tile" name="hntn-faq" data-reveal style="--ri:5">
+                    <summary class="hntn-faq-trigger">
+                        <span>Dữ liệu đề thi và quyền riêng tư học sinh được bảo vệ thế nào?</span>
+                        <span class="faq-plus" aria-hidden="true"></span>
+                    </summary>
+                    <div class="hntn-faq-content">
+                        <p>Mọi kết nối đều mã hóa SSL/HTTPS và vận hành tuân thủ Nghị định 13/2023/NĐ-CP về bảo vệ dữ liệu cá nhân. Thầy cô và học sinh có thể xem hoặc yêu cầu xóa dữ liệu bất kỳ lúc nào tại mục <a href="/privacy" class="faq-link">Chính sách bảo mật</a>.</p>
+                    </div>
+                </details>
             </div>
         </div>
     </section>
 
-    <!-- 4. CÂU HỎI THƯỜNG GẶP (FAQ) -->
-    <section class="editorial-section" id="hoi-dap" aria-label="Câu hỏi thường gặp">
-        <h2 class="editorial-headline">Câu hỏi thường gặp.</h2>
-        <p class="editorial-subline">Giải đáp chi tiết các thắc mắc phổ biến của giáo viên và học sinh khi sử dụng HocNhanhTN.</p>
+    <!-- 5. CALL TO ACTION STAGE (FULL-BLEED COBALT CHAPTER + DATA-UI START PANEL) -->
+    <section class="editorial-cta-stage" data-chapter="accent" aria-label="Bắt đầu tạo đề và mở phòng thi ngay">
+        <div class="hntn-container hntn-cta-grid">
+            <div class="hntn-cta-copy">
+                <h2 class="hntn-cta-heading" data-lines>Mở phòng thi ngay hôm nay</h2>
+                <p class="hntn-cta-lead" data-reveal style="--ri:0">
+                    Số hóa ngân hàng đề Word, PDF chuẩn GDPT 2018 và tổ chức kiểm tra trực tuyến miễn phí, không giới hạn lượt làm bài.
+                </p>
+            </div>
 
-        <div class="editorial-faq-stack">
-            <details class="faq-row" open>
-                <summary class="faq-trigger">
-                    <span>1. HocNhanhTN là gì và có thu phí người dùng không?</span>
-                    <i class="ri-arrow-down-s-line faq-icon" aria-hidden="true"></i>
-                </summary>
-                <div class="faq-content">
-                    <p>HocNhanhTN là nền tảng công nghệ giáo dục hỗ trợ số hóa đề thi trắc nghiệm từ tệp Word (.docx) và PDF thành phòng thi trực tuyến. Nền tảng được phát triển phi lợi nhuận và hoàn toàn <strong>miễn phí 100%</strong> cho mọi học sinh và giáo viên trên cả nước.</p>
+            <div class="hntn-cta-panel" data-ui data-reveal style="--ri:1">
+                <div class="cta-panel-heading">Bắt đầu phiên làm việc</div>
+
+                <div class="cta-mode-tabs" role="tablist" aria-label="Chọn vai trò bắt đầu">
+                    <button type="button" class="cta-mode-btn is-active" role="tab" aria-selected="true" data-cta-mode="student">Học sinh vào thi</button>
+                    <button type="button" class="cta-mode-btn" role="tab" aria-selected="false" data-cta-mode="teacher">Giáo viên tạo đề</button>
                 </div>
-            </details>
 
-            <details class="faq-row">
-                <summary class="faq-trigger">
-                    <span>2. Học sinh có bắt buộc phải đăng ký tài khoản để làm bài thi không?</span>
-                    <i class="ri-arrow-down-s-line faq-icon" aria-hidden="true"></i>
-                </summary>
-                <div class="faq-content">
-                    <p>Không. Học sinh chỉ cần nhập mã đề thi hoặc nhấp vào đường liên kết do thầy cô cung cấp là có thể vào làm bài ngay lập tức, không cần thao tác đăng ký tài khoản rườm rà.</p>
+                <div id="ctaStudentPane" class="cta-pane">
+                    <form id="ctaQuizJoinForm" class="cta-join-form">
+                        <label for="ctaQuizCodeInput" class="cta-field-label">Mã phòng thi hoặc đường liên kết</label>
+                        <input type="text" id="ctaQuizCodeInput" class="cta-input" placeholder="Nhập mã đề (VD: TOAN12) hoặc để trống để làm đề mẫu" autocomplete="off" spellcheck="false">
+                        <button type="submit" class="btn-cta-submit">
+                            <span>Vào phòng thi ngay</span>
+                            <i class="ri-arrow-right-line" aria-hidden="true"></i>
+                        </button>
+                    </form>
+                    <div class="cta-pane-links">
+                        <button type="button" class="cta-text-btn" onclick="startDemoQuiz()">Mở đề mẫu 5 câu có bấm giờ</button>
+                        <button type="button" class="cta-text-btn" onclick="openAuthPage('login')">Đăng nhập lưu điểm</button>
+                    </div>
                 </div>
-            </details>
 
-            <details class="faq-row">
-                <summary class="faq-trigger">
-                    <span>3. Hệ thống có giữ nguyên công thức toán học MathType/LaTeX và hình ảnh không?</span>
-                    <i class="ri-arrow-down-s-line faq-icon" aria-hidden="true"></i>
-                </summary>
-                <div class="faq-content">
-                    <p>Có. Hệ thống tự động bóc tách và chuẩn hóa toàn bộ công thức sang LaTeX (render bởi MathJax) và trích xuất hình vẽ minh họa nguyên vẹn với chất lượng sắc nét trên mọi thiết bị.</p>
+                <div id="ctaTeacherPane" class="cta-pane" hidden>
+                    <p class="cta-teacher-desc">Tải lên đề Word hoặc PDF có sẵn, dùng Studio biên tập kép và xuất bản link phòng thi chỉ trong vài giây.</p>
+                    <div class="cta-teacher-actions">
+                        <button type="button" class="btn-cta-submit" onclick="openAuthPage('login')">
+                            <i class="ri-file-upload-line" aria-hidden="true"></i>
+                            <span>Đăng nhập tạo đề ngay</span>
+                        </button>
+                        <button type="button" class="btn-cta-secondary" onclick="openAuthPage('register')">
+                            <span>Tạo tài khoản giáo viên miễn phí</span>
+                        </button>
+                    </div>
                 </div>
-            </details>
-
-            <details class="faq-row">
-                <summary class="faq-trigger">
-                    <span>4. Nền tảng có hoạt động tốt trên điện thoại di động không?</span>
-                    <i class="ri-arrow-down-s-line faq-icon" aria-hidden="true"></i>
-                </summary>
-                <div class="faq-content">
-                    <p>Toàn bộ giao diện làm bài thi và bảng chọn đáp án được tối ưu hóa đặc biệt cho màn hình cảm ứng di động, hỗ trợ vuốt mượt mà, bấm chọn chuẩn xác mà không cần cài đặt thêm ứng dụng.</p>
-                </div>
-            </details>
-
-            <details class="faq-row">
-                <summary class="faq-trigger">
-                    <span>5. Làm thế nào để liên hệ hỗ trợ hoặc báo lỗi câu hỏi?</span>
-                    <i class="ri-arrow-down-s-line faq-icon" aria-hidden="true"></i>
-                </summary>
-                <div class="faq-content">
-                    <p>Thầy cô và các bạn học sinh có thể gửi thư phản hồi trực tiếp qua email hỗ trợ của ban quản trị hoặc bấm vào mục <a href="/contact" class="faq-link">Liên hệ hỗ trợ</a> ở chân trang để được phản hồi trong vòng 24 giờ.</p>
-                </div>
-            </details>
-        </div>
-    </section>
-
-    <!-- 5. CALL TO ACTION BANNER (DEEP OBSIDIAN STAGE) -->
-    <section class="editorial-cta-stage" aria-label="Bắt đầu tạo đề thi ngay">
-        <div class="cta-stage-inner">
-            <h2 class="cta-stage-headline">Số hóa ngân hàng đề thi ngay hôm nay.</h2>
-            <p class="cta-stage-subline">Trải nghiệm phòng thi trực tuyến chuẩn GDPT 2018 hoàn toàn miễn phí, không giới hạn số lượng học sinh.</p>
-            <div class="cta-stage-buttons">
-                <button type="button" onclick="startDemoQuiz()" class="btn-cta-white">
-                    <i class="ri-play-circle-fill"></i>
-                    <span>Làm thử bài thi mẫu</span>
-                </button>
-                <button type="button" onclick="openAuthPage('login')" class="btn-cta-dark">
-                    <i class="ri-user-add-line"></i>
-                    <span>Đăng ký tài khoản giáo viên</span>
-                </button>
             </div>
         </div>
     </section>
@@ -3224,188 +3504,558 @@ body.minimal-mode #publicLandingExtras {
 
 <style id="hntn-extras-css">
 /* ========================================================
-   EDITORIAL SWISS SECTIONS CSS
+   TASTESKILL V2 SCROLL CHAPTERS & MOTION STYLES
    ======================================================== */
 .landing-extras-wrapper {
-    content-visibility: auto;
-    contain-intrinsic-size: 1px 1200px;
-    max-width: 1240px;
-    margin: 0 auto;
-    padding: 72px 28px 80px;
-    box-sizing: border-box;
     width: 100%;
+    padding: 0;
+    margin: 0;
+    box-sizing: border-box;
 }
 
-.editorial-section {
-    margin-bottom: 96px;
+.hntn-container {
+    max-width: var(--hntn-max);
+    padding-inline: var(--hntn-pad);
+    margin-inline: auto;
+    width: 100%;
+    box-sizing: border-box;
 }
 
-.editorial-headline {
-    font-family: 'Plus Jakarta Sans', sans-serif;
-    font-size: clamp(1.8rem, 2.8vw, 2.4rem);
+.hntn-chapter-heading {
+    font-family: var(--font-display);
+    font-size: clamp(2rem, 3.4vw, 3.1rem);
     font-weight: 800;
     color: var(--hntn-ink);
-    line-height: 1.15;
+    line-height: 1.08;
     letter-spacing: -0.03em;
-    margin: 0 0 12px 0;
+    margin: 0 0 16px 0;
 }
 
-.editorial-subline {
+.hntn-chapter-heading--dark {
+    color: #ffffff;
+}
+
+.hntn-section-lead {
     font-size: 1.05rem;
-    color: var(--hntn-ink-muted);
-    line-height: 1.6;
-    margin: 0 0 40px 0;
-    max-width: 64ch;
-}
-
-/* 1. PIPELINE GRID */
-.pipeline-grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 24px;
-}
-.pipeline-card {
-    background: #ffffff;
-    border-radius: 12px;
-    padding: 28px 24px;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-}
-.pipeline-phase {
-    font-size: 0.84rem;
-    font-weight: 700;
-    color: var(--hntn-accent);
-    margin-bottom: 8px;
-    letter-spacing: 0.02em;
-}
-.pipeline-title {
-    font-family: 'Plus Jakarta Sans', sans-serif;
-    font-size: 1.25rem;
-    font-weight: 700;
-    color: var(--hntn-ink);
-    margin: 0 0 12px 0;
-    letter-spacing: -0.02em;
-}
-.pipeline-body {
-    font-size: 0.95rem;
-    color: var(--hntn-ink-body);
-    line-height: 1.6;
-    margin: 0 0 20px 0;
-    flex: 1;
-}
-.pipeline-tags {
-    display: flex;
-    gap: 8px;
-    flex-wrap: wrap;
-}
-.ptag {
-    background: var(--hntn-tone);
-    color: var(--hntn-ink);
-    font-size: 0.84rem;
-    font-weight: 600;
-    padding: 4px 10px;
-    border-radius: 4px;
-}
-
-/* 2. STANDARDS MATRIX */
-.standards-grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 24px;
-}
-.standard-card {
-    background: #ffffff;
-    border-radius: 12px;
-    padding: 28px 24px;
-    display: flex;
-    flex-direction: column;
-}
-.standard-header {
-    margin-bottom: 14px;
-}
-.standard-part {
-    font-size: 0.84rem;
-    font-weight: 700;
-    color: var(--hntn-accent);
-    margin-bottom: 4px;
-}
-.standard-name {
-    font-family: 'Plus Jakarta Sans', sans-serif;
-    font-size: 1.2rem;
-    font-weight: 700;
-    color: var(--hntn-ink);
-    letter-spacing: -0.02em;
-}
-.standard-desc {
-    font-size: 0.94rem;
     color: var(--hntn-ink-body);
     line-height: 1.6;
     margin: 0 0 24px 0;
-    flex: 1;
+    max-width: 50ch;
 }
-.standard-spec {
-    padding-top: 14px;
+
+.hntn-inline-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 700;
+    font-size: 0.98rem;
+    color: var(--hntn-ink);
+    text-decoration: underline;
+    text-decoration-color: var(--hntn-accent);
+    text-underline-offset: 0.28em;
+    text-decoration-thickness: 0.11em;
+    transition: color var(--t-hover) ease, text-decoration-color var(--t-hover) ease;
+}
+@media (hover: hover) and (pointer: fine) {
+    .hntn-inline-link:hover {
+        color: var(--hntn-accent);
+    }
+}
+
+/* Reveals & masked scroll lines (reduced-motion safe) */
+@media (prefers-reduced-motion: no-preference) {
+    html.js [data-reveal] {
+        opacity: 0;
+        transform: translateY(20px);
+        transition: opacity 700ms var(--ease-out), transform 850ms var(--ease-out);
+        transition-delay: calc(var(--ri, 0) * var(--stagger-item));
+    }
+    html.js [data-reveal].is-in {
+        opacity: 1;
+        transform: none;
+    }
+    html.js [data-lines] .line {
+        display: block;
+        overflow: clip;
+        padding-bottom: 0.14em;
+        margin-bottom: -0.14em;
+    }
+    html.js [data-lines] .line > span {
+        display: block;
+    }
+    html.js [data-lines].is-split .line > span {
+        transform: translateY(110%);
+    }
+    html.js [data-lines].is-split.is-in .line > span {
+        transform: none;
+        transition: transform 900ms var(--ease-expo) calc(var(--i, 0) * var(--stagger-line));
+    }
+}
+
+/* ========================================================
+   1. SCROLL SCENE 1: PIPELINE FLOW (DARK OBSIDIAN STAGE)
+   ======================================================== */
+.hntn-scene-pipeline {
+    background: var(--hntn-dark);
+    color: var(--hntn-dark-ink);
+}
+.hntn-scene-pipeline .scene-stage {
+    padding-top: 84px;
+    padding-bottom: 36px;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+}
+.hntn-pipeline-grid {
+    display: grid;
+    grid-template-columns: 5fr 7fr;
+    gap: clamp(28px, 4vw, 56px);
+    align-items: center;
+}
+.scene-step-count {
+    font-size: 0.96rem;
+    font-weight: 700;
+    color: #93c5fd;
+    margin: 0 0 20px 0;
+}
+.hntn-pipeline-steps {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.hntn-pipeline-step {
+    background: transparent;
+    border: none;
+    border-radius: 8px;
+    padding: 14px 16px;
+    text-align: left;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    color: #ffffff;
+    opacity: 0.48;
+    transition: opacity var(--t-ui) ease, background-color var(--t-ui) ease;
+}
+.hntn-pipeline-step.is-active {
+    opacity: 1;
+    background: var(--hntn-dark-surface);
+}
+@media (hover: hover) and (pointer: fine) {
+    .hntn-pipeline-step:hover {
+        opacity: 0.88;
+    }
+    .hntn-pipeline-step.is-active:hover {
+        opacity: 1;
+    }
+}
+.step-title {
+    font-family: var(--font-display);
+    font-size: 1.12rem;
+    font-weight: 700;
+    color: #ffffff;
+    line-height: 1.3;
+}
+.step-desc {
+    font-size: 0.94rem;
+    color: var(--hntn-dark-muted);
+    line-height: 1.5;
+}
+.hntn-pipeline-progress {
+    width: 100%;
+    height: 3px;
+    background: rgba(255, 255, 255, 0.16);
+    margin-top: 20px;
+    overflow: hidden;
+}
+.hntn-pipeline-progress-fill {
+    width: 100%;
+    height: 100%;
+    background: #60a5fa;
+    transform-origin: left center;
+    transform: scaleX(0.333);
+}
+.hntn-pipeline-visual-wrap {
+    width: 100%;
+}
+.hntn-pipeline-frame {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    background: var(--hntn-dark-surface);
+    overflow: clip;
+}
+.hntn-pipeline-shot {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    overflow: clip;
+}
+.hntn-pipeline-shot img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top center;
+}
+.hntn-pipeline-caption {
+    font-size: 0.94rem;
+    color: var(--hntn-dark-muted);
+    line-height: 1.5;
+    margin: 14px 0 0 0;
+    max-width: 64ch;
+}
+
+/* Finished composition for Pipeline (mobile / reduced motion / fallback) */
+.hntn-scene-pipeline.is-rest .scene-stage {
+    padding: 88px 0;
+    height: auto;
+}
+.hntn-scene-pipeline.is-rest .hntn-pipeline-grid {
+    grid-template-columns: 1fr;
+    gap: 32px;
+}
+.hntn-scene-pipeline.is-rest .hntn-pipeline-steps {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+}
+.hntn-scene-pipeline.is-rest .hntn-pipeline-step {
+    opacity: 1;
+    background: var(--hntn-dark-surface);
+    cursor: default;
+}
+.hntn-scene-pipeline.is-rest .hntn-pipeline-progress {
+    display: none;
+}
+.hntn-scene-pipeline.is-rest .hntn-pipeline-frame {
+    aspect-ratio: auto;
+    background: transparent;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+}
+.hntn-scene-pipeline.is-rest .hntn-pipeline-shot {
+    position: relative;
+    inset: auto;
+    height: auto;
+    aspect-ratio: 16 / 10;
+}
+
+/* ========================================================
+   2. GDPT 2018 FORMAT SPECIMEN (QUIET LIGHT CHAPTER)
+   ======================================================== */
+.hntn-format-section {
+    background: var(--hntn-ground);
+    padding: 120px 0;
+}
+.hntn-format-grid {
+    display: grid;
+    grid-template-columns: 5fr 7fr;
+    gap: clamp(28px, 4vw, 56px);
+    align-items: start;
+}
+.hntn-format-tabs {
     display: flex;
     flex-direction: column;
     gap: 8px;
+    margin-top: 28px;
 }
-.spec-row {
-    font-size: 0.88rem;
+.hntn-format-tab {
     display: flex;
-    flex-direction: column;
-    gap: 2px;
-}
-.spec-k {
-    color: var(--hntn-ink-muted);
-    font-weight: 500;
-}
-.spec-v {
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    padding: 16px 20px;
+    background: var(--hntn-tone);
     color: var(--hntn-ink);
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    text-align: left;
+    transition: transform var(--t-press) var(--ease-out), background-color var(--t-hover) ease, color var(--t-hover) ease;
+}
+.hntn-format-tab:active {
+    transform: scale(0.99);
+}
+.hntn-format-tab .tab-name {
+    font-family: var(--font-display);
+    font-size: 1rem;
     font-weight: 700;
 }
+.hntn-format-tab .tab-meta {
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--hntn-ink-muted);
+    white-space: nowrap;
+}
+.hntn-format-tab.is-active {
+    background: var(--hntn-accent);
+    color: #ffffff;
+}
+.hntn-format-tab.is-active .tab-meta {
+    color: #dbeafe;
+}
+@media (hover: hover) and (pointer: fine) {
+    .hntn-format-tab:not(.is-active):hover {
+        background: #e2e6ee;
+    }
+}
+.hntn-specimen-panel {
+    background: var(--hntn-tone);
+    padding: 20px;
+    border-radius: 12px;
+}
+.hntn-specimen-figure {
+    margin: 0 0 18px 0;
+    aspect-ratio: 16 / 10;
+    overflow: clip;
+    background: #ffffff;
+}
+.hntn-specimen-figure img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top center;
+    transition: opacity 180ms ease;
+}
+.hntn-specimen-figure img.is-swapping {
+    opacity: 0.25;
+}
+.hntn-specimen-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+.hntn-specimen-title {
+    font-family: var(--font-display);
+    font-size: 1.18rem;
+    font-weight: 700;
+    color: var(--hntn-ink);
+}
+.hntn-specimen-specs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+}
+.hntn-spec-col {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+.spec-k {
+    font-size: 0.86rem;
+    color: var(--hntn-ink-muted);
+    font-weight: 600;
+}
+.spec-v {
+    font-size: 0.95rem;
+    color: var(--hntn-ink);
+    font-weight: 600;
+    line-height: 1.45;
+}
 
-/* 3. CAPABILITIES MATRIX */
-.capabilities-matrix {
+/* ========================================================
+   3. SCROLL SCENE 2: EXAM REVEAL + INK-FILL CAPABILITIES
+   ======================================================== */
+.hntn-scene-exam {
+    background: var(--hntn-tone);
+    color: var(--hntn-ink);
+}
+.hntn-scene-exam .scene-stage {
+    padding-top: 84px;
+    padding-bottom: 36px;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+}
+.hntn-exam-stage-inner {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+.hntn-exam-header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 20px;
+    flex-wrap: wrap;
+}
+.hntn-exam-header .hntn-chapter-heading {
+    margin: 0;
+}
+.hntn-exam-count {
+    font-size: 0.96rem;
+    font-weight: 700;
+    color: var(--hntn-accent);
+    margin: 0;
+}
+.hntn-exam-frame {
+    position: relative;
+    width: min(100%, 960px);
+    aspect-ratio: 16 / 9;
+    max-height: 58svh;
+    margin-inline: auto;
+    overflow: clip;
+    background: #ffffff;
+}
+.hntn-exam-shot {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    overflow: clip;
+}
+.hntn-exam-shot img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top center;
+}
+.hntn-exam-caption {
+    font-size: 1rem;
+    color: var(--hntn-ink);
+    margin: 0 auto;
+    max-width: 64ch;
+    width: min(100%, 960px);
+    line-height: 1.5;
+}
+
+.hntn-scene-exam.is-rest .scene-stage {
+    padding: 88px 0;
+    height: auto;
+}
+.hntn-scene-exam.is-rest .hntn-exam-frame {
+    width: 100%;
+    max-height: none;
+    aspect-ratio: auto;
+    background: transparent;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+}
+.hntn-scene-exam.is-rest .hntn-exam-caption {
+    margin: 0;
+    width: auto;
+}
+.hntn-scene-exam.is-rest .hntn-exam-shot {
+    position: relative;
+    inset: auto;
+    height: auto;
+    aspect-ratio: 16 / 9;
+}
+
+.hntn-capabilities-band {
+    background: var(--hntn-ground);
+    padding: 104px 0;
+}
+.hntn-ink-statement {
+    font-family: var(--font-display);
+    font-size: clamp(1.35rem, 2.15vw, 2.05rem);
+    font-weight: 700;
+    line-height: 1.32;
+    letter-spacing: -0.025em;
+    color: var(--hntn-ink);
+    max-width: 44ch;
+    margin: 0 0 56px 0;
+}
+@supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+        .hntn-ink-statement.is-filling > span {
+            display: inline-block;
+            color: color-mix(in oklab, var(--hntn-ink) 45%, transparent);
+            animation: hntnInkFill linear both;
+            animation-timeline: view();
+            animation-range: cover 18% cover 46%;
+        }
+    }
+}
+@keyframes hntnInkFill {
+    to { color: var(--hntn-ink); }
+}
+
+.hntn-cap-grid {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
-    gap: 32px 40px;
+    gap: 36px 56px;
 }
-.capability-item {
+.hntn-cap-item {
     display: flex;
     flex-direction: column;
     gap: 8px;
 }
 .cap-title {
-    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-family: var(--font-display);
     font-size: 1.15rem;
     font-weight: 700;
     color: var(--hntn-ink);
     letter-spacing: -0.02em;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.cap-motif {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    background: var(--hntn-accent);
+    flex-shrink: 0;
 }
 .cap-text {
-    font-size: 0.98rem;
+    font-size: 1rem;
     color: var(--hntn-ink-body);
-    line-height: 1.65;
+    line-height: 1.62;
     margin: 0;
+    max-width: 56ch;
+}
+.hntn-cap-action {
+    margin-top: 40px;
 }
 
-/* 4. FAQ STACK */
-.editorial-faq-stack {
+/* ========================================================
+   4. FAQ (STICKY HEADING + FILLED TILE ACCORDION)
+   ======================================================== */
+.hntn-faq-section {
+    background: var(--hntn-ground);
+    padding: 96px 0 120px;
+}
+.hntn-faq-grid {
+    display: grid;
+    grid-template-columns: 4fr 8fr;
+    gap: clamp(28px, 4vw, 56px);
+    align-items: start;
+}
+.hntn-faq-sticky {
+    position: sticky;
+    top: 104px;
+}
+.hntn-faq-list {
     display: flex;
     flex-direction: column;
-    gap: 12px;
-    max-width: 900px;
+    gap: 10px;
 }
-.faq-row {
-    border-radius: 10px;
-    background: #ffffff;
-}
-.faq-trigger {
-    padding: 18px 22px;
-    font-weight: 700;
-    font-size: 1.02rem;
+.hntn-faq-tile {
+    background: var(--hntn-tone);
     color: var(--hntn-ink);
+    border-radius: 8px;
+    transition: background-color var(--t-ui) ease, color var(--t-ui) ease;
+}
+.hntn-faq-tile[open] {
+    background: var(--hntn-accent);
+    color: #ffffff;
+}
+.hntn-faq-trigger {
+    padding: 20px 24px;
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 1.05rem;
+    color: inherit;
     cursor: pointer;
     display: flex;
     align-items: center;
@@ -3414,141 +4064,380 @@ body.minimal-mode #publicLandingExtras {
     user-select: none;
     list-style: none;
 }
-.faq-trigger::-webkit-details-marker {
+.hntn-faq-trigger::-webkit-details-marker {
     display: none;
 }
-.faq-icon {
-    font-size: 1.25rem;
-    color: var(--hntn-ink-muted);
-    transition: transform 0.2s ease;
+.faq-plus {
+    position: relative;
+    width: 16px;
+    height: 16px;
     flex-shrink: 0;
 }
-.faq-row[open] .faq-icon {
-    transform: rotate(180deg);
-    color: var(--hntn-accent);
+.faq-plus::before,
+.faq-plus::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 0;
+    width: 16px;
+    height: 2.5px;
+    background: currentColor;
+    transform: translateY(-50%);
+    transition: transform var(--t-ui) var(--ease-out);
 }
-.faq-content {
-    padding: 0 22px 20px;
-    font-size: 0.96rem;
-    color: var(--hntn-ink-body);
-    line-height: 1.65;
-    padding-top: 14px;
+.faq-plus::after {
+    transform: translateY(-50%) rotate(90deg);
 }
-.faq-content p {
+.hntn-faq-tile[open] .faq-plus::after {
+    transform: translateY(-50%) rotate(0deg);
+}
+.hntn-faq-content {
+    padding: 0 24px 22px;
+    font-size: 0.98rem;
+    color: inherit;
+    line-height: 1.62;
+    max-width: 58ch;
+}
+.hntn-faq-content p {
     margin: 0;
 }
 .faq-link {
-    color: var(--hntn-accent);
-    font-weight: 600;
+    color: inherit;
+    font-weight: 700;
     text-decoration: underline;
+    text-underline-offset: 0.2em;
 }
 
-/* 5. CTA STAGE */
+/* ========================================================
+   5. CTA STAGE (FULL-BLEED COBALT CHAPTER + DATA-UI PANEL)
+   ======================================================== */
 .editorial-cta-stage {
-    background: var(--hntn-ink);
-    border-radius: 16px;
-    padding: 56px 40px;
+    background: var(--hntn-accent);
     color: #ffffff;
-    text-align: center;
+    padding: 108px 0;
+    width: 100%;
+    box-sizing: border-box;
 }
-.cta-stage-inner {
-    max-width: 720px;
-    margin: 0 auto;
+.hntn-cta-grid {
+    display: grid;
+    grid-template-columns: 6fr 6fr;
+    gap: clamp(28px, 4vw, 64px);
+    align-items: center;
 }
-.cta-stage-headline {
-    font-family: 'Plus Jakarta Sans', sans-serif;
-    font-size: clamp(1.8rem, 2.6vw, 2.2rem);
+.hntn-cta-heading {
+    font-family: var(--font-display);
+    font-size: clamp(2.15rem, 4.1vw, 3.65rem);
     font-weight: 800;
-    margin: 0 0 14px 0;
-    line-height: 1.2;
-    letter-spacing: -0.03em;
+    line-height: 1.06;
+    letter-spacing: -0.035em;
+    color: #ffffff;
+    margin: 0 0 18px 0;
 }
-.cta-stage-subline {
-    font-size: 1.05rem;
-    opacity: 0.85;
+.hntn-cta-lead {
+    font-size: 1.08rem;
+    color: #eff6ff;
     line-height: 1.6;
-    margin: 0 0 28px 0;
+    margin: 0;
+    max-width: 44ch;
 }
-.cta-stage-buttons {
-    display: flex;
-    gap: 14px;
-    justify-content: center;
-    flex-wrap: wrap;
-}
-.btn-cta-white {
+.hntn-cta-panel {
     background: #ffffff;
     color: var(--hntn-ink);
-    border: none;
-    padding: 12px 24px;
-    border-radius: 8px;
-    font-weight: 700;
-    font-size: 0.95rem;
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    transition: background 0.15s ease;
+    border-radius: 12px;
+    padding: 28px;
+    box-sizing: border-box;
 }
-.btn-cta-white:hover {
+.cta-panel-heading {
+    font-family: var(--font-display);
+    font-size: 1.2rem;
+    font-weight: 800;
+    color: var(--hntn-ink);
+    margin: 0 0 16px 0;
+}
+.cta-mode-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 18px;
+}
+.cta-mode-btn {
+    padding: 10px 14px;
     background: var(--hntn-tone);
-}
-.btn-cta-dark {
-    background: transparent;
-    color: #ffffff;
-    border: 1px solid rgba(255, 255, 255, 0.3);
-    padding: 12px 24px;
+    color: var(--hntn-ink);
+    border: none;
     border-radius: 8px;
     font-weight: 700;
-    font-size: 0.95rem;
+    font-size: 0.92rem;
+    cursor: pointer;
+    transition: background-color var(--t-hover) ease, color var(--t-hover) ease;
+}
+.cta-mode-btn.is-active {
+    background: var(--hntn-accent);
+    color: #ffffff;
+}
+.cta-join-form {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.cta-field-label {
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--hntn-ink);
+}
+.cta-input {
+    width: 100%;
+    height: 48px;
+    padding: 0 14px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    font-size: 0.96rem;
+    color: var(--hntn-ink);
+    background: #ffffff;
+    box-sizing: border-box;
+}
+.cta-input:focus {
+    outline: 2px solid var(--hntn-accent);
+    outline-offset: -2px;
+}
+.btn-cta-submit {
+    height: 48px;
+    width: 100%;
+    background: var(--hntn-ink);
+    color: #ffffff;
+    border: none;
+    border-radius: 8px;
+    font-weight: 700;
+    font-size: 0.96rem;
     cursor: pointer;
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 8px;
-    transition: border-color 0.15s ease, background 0.15s ease;
+    transition: transform var(--t-press) var(--ease-out), background-color var(--t-hover) ease;
 }
-.btn-cta-dark:hover {
-    border-color: #ffffff;
-    background: rgba(255, 255, 255, 0.1);
+.btn-cta-submit:active {
+    transform: scale(0.98);
+}
+@media (hover: hover) and (pointer: fine) {
+    .btn-cta-submit:hover {
+        background: var(--hntn-accent);
+    }
+}
+.cta-pane-links {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 14px;
+    flex-wrap: wrap;
+}
+.cta-text-btn {
+    background: transparent;
+    border: none;
+    padding: 4px 0;
+    color: var(--hntn-accent);
+    font-weight: 600;
+    font-size: 0.9rem;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    cursor: pointer;
+}
+.cta-teacher-desc {
+    font-size: 0.96rem;
+    color: var(--hntn-ink-body);
+    line-height: 1.55;
+    margin: 0 0 16px 0;
+}
+.cta-teacher-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.btn-cta-secondary {
+    height: 46px;
+    width: 100%;
+    background: var(--hntn-tone);
+    color: var(--hntn-ink);
+    border: none;
+    border-radius: 8px;
+    font-weight: 600;
+    font-size: 0.94rem;
+    cursor: pointer;
 }
 
+/* ========================================================
+   6. DESIGNED OBSIDIAN FOOTER
+   ======================================================== */
+#globalAppFooter.app-footer {
+    position: relative;
+    z-index: 2;
+    background: var(--hntn-dark);
+    color: var(--hntn-dark-ink);
+    padding: 64px 0 44px;
+    margin-top: 0;
+    border-top: none;
+    text-align: left;
+    font-size: 0.94rem;
+}
+.hntn-footer-top {
+    display: grid;
+    grid-template-columns: 5fr 3.5fr 3.5fr;
+    gap: 32px;
+    margin-bottom: 32px;
+}
+.hntn-footer-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+}
+.hntn-footer-brand img {
+    width: 30px;
+    height: 30px;
+    object-fit: contain;
+}
+.hntn-footer-brand strong {
+    font-family: var(--font-display);
+    font-size: 1.4rem;
+    font-weight: 800;
+    color: #ffffff;
+    letter-spacing: -0.025em;
+}
+.hntn-footer-about {
+    font-size: 0.94rem;
+    color: var(--hntn-dark-muted);
+    line-height: 1.55;
+    margin: 0 0 10px 0;
+    max-width: 42ch;
+}
+.hntn-footer-support {
+    font-size: 0.9rem;
+    color: #93c5fd;
+    margin: 0;
+}
+.hntn-footer-support a {
+    color: #93c5fd;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+}
+.hntn-footer-col-title {
+    font-family: var(--font-display);
+    font-size: 0.96rem;
+    font-weight: 700;
+    color: #ffffff;
+    margin: 0 0 12px 0;
+}
+.hntn-footer-links {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.hntn-footer-links a {
+    color: var(--hntn-dark-muted);
+    text-decoration: none;
+    font-size: 0.92rem;
+    transition: color var(--t-hover) ease;
+}
+@media (hover: hover) and (pointer: fine) {
+    .hntn-footer-links a:hover {
+        color: #ffffff;
+        text-decoration: underline;
+        text-underline-offset: 0.2em;
+    }
+}
+.hntn-footer-links a.footer-report-link {
+    color: #fca5a5;
+}
+.hntn-footer-trust {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    background: var(--hntn-dark-surface);
+    padding: 18px 20px;
+    border-radius: 12px;
+    margin-bottom: 24px;
+}
+.hntn-trust-cell strong {
+    display: block;
+    font-size: 0.92rem;
+    color: #ffffff;
+    margin-bottom: 4px;
+}
+.hntn-trust-cell span {
+    display: block;
+    font-size: 0.86rem;
+    color: var(--hntn-dark-muted);
+    line-height: 1.45;
+}
+.hntn-footer-legal {
+    display: grid;
+    grid-template-columns: 4fr 8fr;
+    gap: 24px;
+    align-items: start;
+    font-size: 0.85rem;
+    color: #cbd5e1;
+    line-height: 1.55;
+}
+.hntn-footer-legal p {
+    margin: 0;
+    max-width: 64ch;
+}
+
+/* ========================================================
+   RESPONSIVE BREAKPOINTS
+   ======================================================== */
 @media (max-width: 992px) {
-    .pipeline-grid,
-    .standards-grid {
+    .hntn-pipeline-grid,
+    .hntn-format-grid,
+    .hntn-faq-grid,
+    .hntn-cta-grid {
         grid-template-columns: 1fr;
     }
-    .capabilities-matrix {
+    .hntn-faq-sticky {
+        position: static;
+    }
+    .hntn-scene-pipeline.is-rest .hntn-pipeline-steps,
+    .hntn-scene-pipeline.is-rest .hntn-pipeline-frame,
+    .hntn-footer-top {
         grid-template-columns: 1fr;
+    }
+    .hntn-footer-trust {
+        grid-template-columns: repeat(2, 1fr);
+    }
+    .hntn-footer-legal {
+        grid-template-columns: 1fr;
+        gap: 12px;
     }
 }
 
-@media (max-width: 640px) {
-    .landing-extras-wrapper {
-        padding: 44px 16px 60px;
-    }
-    .editorial-section {
-        margin-bottom: 64px;
-    }
-    .editorial-headline {
-        font-size: 1.55rem;
-    }
-    .editorial-subline {
-        font-size: 0.95rem;
-        margin-bottom: 24px;
-    }
-    .pipeline-card,
-    .standard-card {
-        padding: 20px 18px;
+@media (max-width: 767px) {
+    .hntn-format-section,
+    .hntn-capabilities-band,
+    .hntn-faq-section {
+        padding: 64px 0;
     }
     .editorial-cta-stage {
-        padding: 36px 20px;
+        padding: 64px 0;
     }
-    .cta-stage-buttons {
-        flex-direction: column;
+    .hntn-chapter-heading {
+        font-size: clamp(1.65rem, 7.2vw, 2.1rem);
     }
-    .btn-cta-white,
-    .btn-cta-dark {
-        width: 100%;
-        justify-content: center;
+    .hntn-specimen-specs,
+    .hntn-cap-grid,
+    .hntn-scene-exam.is-rest .hntn-exam-frame,
+    .hntn-footer-trust {
+        grid-template-columns: 1fr;
+    }
+    .hntn-ink-statement {
+        font-size: 1.28rem;
+        margin-bottom: 36px;
+    }
+    .hntn-cta-heading {
+        font-size: clamp(1.85rem, 8vw, 2.35rem);
+    }
+    .hntn-cta-panel {
+        padding: 20px;
     }
 }
 </style>
@@ -4996,75 +5885,70 @@ body.minimal-mode #publicLandingExtras {
     </div>
 </div>
 
-<!-- FOOTER CHUNG TOÀN HỆ THỐNG (HIỂN THỊ CẢ KHI CHƯA ĐĂNG NHẬP CHO BOT GOOGLE & NGƯỜI DÙNG) -->
-<footer id="globalAppFooter" class="app-footer" style="text-align: center; padding: 48px 16px 36px; color: #64748b; font-size: 0.88rem; border-top: 1px solid #e2e8f0; margin-top: 48px; background: #ffffff;">
-    <div style="max-width: 1040px; margin: 0 auto;">
-        
-        <!-- HÀNG BẢO CHỨNG ĐỘ TIN CẬY & MINH BẠCH (TRUST SIGNALS) -->
-        <div class="footer-trust-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 32px; text-align: left; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px;">
-            <div style="display: flex; gap: 12px; align-items: flex-start;">
-                <i class="ri-shield-keyhole-line" style="font-size: 24px; color: #16a34a; flex-shrink: 0; margin-top: 2px;"></i>
-                <div>
-                    <strong style="color: #0f172a; font-size: 0.92rem; display: block;">Bảo mật SSL 256-bit</strong>
-                    <span style="font-size: 0.82rem; color: #64748b; line-height: 1.4; display: block;">Mã hóa đường truyền an toàn cho học sinh & giáo viên.</span>
+<!-- FOOTER CHUNG TOÀN HỆ THỐNG (CURTAIN FOOTER OBSIDIAN) -->
+<footer id="globalAppFooter" class="app-footer" data-chapter="dark">
+    <div class="hntn-container">
+        <div class="hntn-footer-top">
+            <div>
+                <div class="hntn-footer-brand">
+                    <img src="/logohocnhanhtn.png" alt="HocNhanhTN" width="30" height="30" loading="lazy">
+                    <strong>HocNhanhTN</strong>
                 </div>
+                <p class="hntn-footer-about">
+                    Hệ thống số hóa đề thi Word, PDF và phòng thi trực tuyến chuẩn GDPT 2018 dành cho học sinh và giáo viên phổ thông.
+                </p>
+                <p class="hntn-footer-support">
+                    Hỗ trợ kỹ thuật: <a href="mailto:kiet0905478167@gmail.com">kiet0905478167@gmail.com</a>
+                </p>
             </div>
-            <div style="display: flex; gap: 12px; align-items: flex-start;">
-                <i class="ri-lock-password-line" style="font-size: 24px; color: #2563eb; flex-shrink: 0; margin-top: 2px;"></i>
-                <div>
-                    <strong style="color: #0f172a; font-size: 0.92rem; display: block;">Bảo vệ quyền riêng tư</strong>
-                    <span style="font-size: 0.82rem; color: #64748b; line-height: 1.4; display: block;">Tuân thủ nghiêm ngặt chính sách bảo vệ dữ liệu học sinh.</span>
-                </div>
+
+            <div>
+                <div class="hntn-footer-col-title">Tài nguyên &amp; hướng dẫn</div>
+                <nav class="hntn-footer-links" aria-label="Tài nguyên và hướng dẫn">
+                    <a href="/huong-dan-tao-de">Hướng dẫn tạo đề</a>
+                    <a href="/cam-nang">Cẩm nang GDPT 2018</a>
+                    <a href="/about">Về chúng tôi</a>
+                    <a href="/contact">Liên hệ hỗ trợ</a>
+                </nav>
             </div>
-            <div style="display: flex; gap: 12px; align-items: flex-start;">
-                <i class="ri-gift-line" style="font-size: 24px; color: #d97706; flex-shrink: 0; margin-top: 2px;"></i>
-                <div>
-                    <strong style="color: #0f172a; font-size: 0.92rem; display: block;">100% phi lợi nhuận</strong>
-                    <span style="font-size: 0.82rem; color: #64748b; line-height: 1.4; display: block;">Dự án giáo dục cộng đồng miễn phí trọn đời toàn quốc.</span>
-                </div>
-            </div>
-            <div style="display: flex; gap: 12px; align-items: flex-start;">
-                <i class="ri-customer-service-2-line" style="font-size: 24px; color: #7c3aed; flex-shrink: 0; margin-top: 2px;"></i>
-                <div>
-                    <strong style="color: #0f172a; font-size: 0.92rem; display: block;">Hỗ trợ 24/7</strong>
-                    <span style="font-size: 0.82rem; color: #64748b; line-height: 1.4; display: block;">Email: kiet0905478167@gmail.com</span>
-                </div>
+
+            <div>
+                <div class="hntn-footer-col-title">Pháp lý &amp; quyền riêng tư</div>
+                <nav class="hntn-footer-links" aria-label="Liên kết chân trang pháp lý và chính sách">
+                    <a href="/privacy">Chính sách bảo mật (NĐ 13/2023/NĐ-CP)</a>
+                    <a href="/terms">Điều khoản sử dụng</a>
+                    <a href="javascript:void(0)" onclick="openLegalModal('privacy')">Quyền dữ liệu &amp; xóa dữ liệu</a>
+                    <a href="javascript:void(0)" onclick="window.openCookieSettings && window.openCookieSettings()">Cài đặt cookie</a>
+                    <a href="javascript:void(0)" onclick="openReportQuizModal()" class="footer-report-link">Báo cáo bản quyền / vi phạm</a>
+                </nav>
             </div>
         </div>
 
-        <div style="display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 8px;">
-            <img src="/logohocnhanhtn.png" alt="HocNhanhTN" style="width: 28px; height: 28px; border-radius: 6px; object-fit: contain; vertical-align: middle;">
-            <strong style="color: #0f172a; font-size: 1.1rem;">HocNhanhTN</strong>
+        <div class="hntn-footer-trust">
+            <div class="hntn-trust-cell">
+                <strong>Bảo mật SSL 256-bit</strong>
+                <span>Mã hóa toàn bộ đường truyền khi tạo đề và làm bài kiểm tra.</span>
+            </div>
+            <div class="hntn-trust-cell">
+                <strong>Bảo vệ quyền riêng tư</strong>
+                <span>Tuân thủ chính sách bảo vệ dữ liệu học sinh theo NĐ 13/2023/NĐ-CP.</span>
+            </div>
+            <div class="hntn-trust-cell">
+                <strong>Miễn phí 0 VNĐ trọn đời</strong>
+                <span>Dự án giáo dục cộng đồng phi lợi nhuận cho thầy cô và học sinh.</span>
+            </div>
+            <div class="hntn-trust-cell">
+                <strong>Hỗ trợ trong 24 giờ</strong>
+                <span>Tiếp nhận góp ý và xử lý kỹ thuật trực tiếp qua thư điện tử.</span>
+            </div>
         </div>
-        <p style="margin: 0 0 16px 0; color: #475569; font-weight: 500; font-size: 0.95rem;">Hệ thống học nhanh trắc nghiệm thông minh cho học sinh & giáo viên • Chuẩn GDPT 2018</p>
-        
-        <!-- LIÊN KẾT PHÁP LÝ & BẢO MẬT CHUẨN PHÁP LUẬT VIỆT NAM & GOOGLE ADSENSE -->
-        <nav aria-label="Liên kết chân trang pháp lý và chính sách" style="display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; margin-bottom: 14px; font-size: 0.88rem;">
-            <a href="/huong-dan-tao-de" style="color: #2563eb; text-decoration: none; font-weight: 700;"><i class="ri-sparkling-fill"></i> Hướng dẫn tạo đề</a>
-            <span style="color: #cbd5e1;">•</span>
-            <a href="/cam-nang" style="color: #2563eb; text-decoration: none; font-weight: 600;">Cẩm nang GDPT 2018</a>
-            <span style="color: #cbd5e1;">•</span>
-            <a href="/privacy" style="color: #2563eb; text-decoration: none; font-weight: 600;">Chính sách bảo mật (NĐ 13/2023/NĐ-CP)</a>
-            <span style="color: #cbd5e1;">•</span>
-            <a href="/terms" style="color: #2563eb; text-decoration: none; font-weight: 600;">Điều khoản sử dụng</a>
-            <span style="color: #cbd5e1;">•</span>
-            <a href="javascript:void(0)" onclick="openLegalModal('privacy')" style="color: #2563eb; text-decoration: none; font-weight: 600;">Quyền dữ liệu &amp; xóa dữ liệu</a>
-            <span style="color: #cbd5e1;">•</span>
-            <a href="javascript:void(0)" onclick="window.openCookieSettings && window.openCookieSettings()" style="color: #2563eb; text-decoration: none; font-weight: 600;"><i class="ri-settings-4-line"></i> Cài đặt Cookie</a>
-            <span style="color: #cbd5e1;">•</span>
-            <a href="javascript:void(0)" onclick="openReportQuizModal()" style="color: #dc2626; text-decoration: none; font-weight: 600;">Báo cáo bản quyền / vi phạm</a>
-            <span style="color: #cbd5e1;">•</span>
-            <a href="/about" style="color: #2563eb; text-decoration: none; font-weight: 600;">Về chúng tôi</a>
-            <span style="color: #cbd5e1;">•</span>
-            <a href="/contact" style="color: #2563eb; text-decoration: none; font-weight: 600;">Liên hệ hỗ trợ</a>
-        </nav>
 
-        <p style="margin: 0 0 6px 0; color: #64748b; font-size: 0.82rem; line-height: 1.6;">
-            &copy; 2026 HocNhanhTN. Dự án công nghệ giáo dục phi lợi nhuận hỗ trợ số hóa đề thi và ôn luyện trắc nghiệm cho học sinh THCS &amp; THPT trên toàn quốc.
-        </p>
-        <p style="margin: 0 auto; max-width: 860px; color: #94a3b8; font-size: 0.76rem; line-height: 1.55;">
-            <b>Tuyên bố miễn trừ pháp lý:</b> HocNhanhTN là nền tảng phần mềm giáo dục độc lập phục vụ cộng đồng, không trực thuộc và không đại diện cho Bộ Giáo dục và Đào tạo hay bất kỳ cơ quan quản lý nhà nước nào. Các đề thi trên hệ thống chỉ phục vụ mục đích ôn luyện, tham khảo. Vận hành tuân thủ Nghị định 13/2023/NĐ-CP về bảo vệ dữ liệu cá nhân, Điều 198b Luật Sở hữu trí tuệ 2022, Luật Bảo vệ bí mật nhà nước 2018 và Nghị định 147/2024/NĐ-CP.
-        </p>
+        <div class="hntn-footer-legal">
+            <p>&copy; 2026 HocNhanhTN. Dự án công nghệ giáo dục phi lợi nhuận hỗ trợ số hóa đề thi và ôn luyện trắc nghiệm cho học sinh THCS &amp; THPT trên toàn quốc.</p>
+            <p>
+                <strong>Tuyên bố miễn trừ pháp lý:</strong> HocNhanhTN là nền tảng phần mềm giáo dục độc lập phục vụ cộng đồng, không trực thuộc và không đại diện cho Bộ Giáo dục và Đào tạo hay bất kỳ cơ quan quản lý nhà nước nào. Các đề thi trên hệ thống chỉ phục vụ mục đích ôn luyện, tham khảo. Vận hành tuân thủ Nghị định 13/2023/NĐ-CP về bảo vệ dữ liệu cá nhân, Điều 198b Luật Sở hữu trí tuệ 2022, Luật Bảo vệ bí mật nhà nước 2018 và Nghị định 147/2024/NĐ-CP.
+            </p>
+        </div>
     </div>
 </footer>
 
@@ -5642,184 +6526,117 @@ body.minimal-mode #publicLandingExtras {
 
 <!-- Lucian UX/UI Prompt #225 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#225 -->
 <style>
-/* Lucian UX/UI Prompt theme tokens & Element #225: Cookie consent with a bite */
+/* Cookie consent strip (non-blocking bottom band, accessible contrast & >= 13.5px type) */
 :root {
-  --ux-page: #f8fafc;
-  --ux-surface: #ffffff;
-  --ux-surface-2: #f1f5f9;
-  --ux-surface-3: #e2e8f0;
-  --ux-ink: #0f172a;
-  --ux-ink-2: #475569;
-  --ux-ink-3: #64748b;
-  --ux-line: rgba(15, 23, 42, 0.08);
-  --ux-line-2: rgba(15, 23, 42, 0.16);
-  --ux-accent: #2563eb;
-  --ux-accent-2: #38bdf8;
-  --ux-accent-soft: rgba(37, 99, 235, 0.12);
+  --ux-page: #0f141d;
+  --ux-surface: #0f141d;
+  --ux-surface-2: #182131;
+  --ux-surface-3: #232c3d;
+  --ux-ink: #ffffff;
+  --ux-ink-2: #e2e8f0;
+  --ux-ink-3: #cbd5e1;
+  --ux-line: rgba(255, 255, 255, 0.14);
+  --ux-line-2: rgba(255, 255, 255, 0.24);
+  --ux-accent: #1d4ed8;
+  --ux-accent-2: #60a5fa;
+  --ux-accent-soft: rgba(29, 78, 216, 0.18);
   --ux-accent-ink: #ffffff;
-  --ux-mint: #10b981;
+  --ux-mint: #60a5fa;
   --ux-warn: #f59e0b;
   --ux-danger: #ef4444;
   --ux-shadow-strong: rgba(15, 23, 42, 0.22);
 }
 .ux, .ux *, .ux *::before, .ux *::after { box-sizing: border-box; }
-.ux { font-family: inherit; color: var(--ux-ink); -webkit-font-smoothing: antialiased; letter-spacing: -0.01em; -webkit-tap-highlight-color: transparent; word-break: keep-all; overflow-wrap: break-word; }
+.ux { font-family: inherit; color: var(--ux-ink); -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; word-break: keep-all; overflow-wrap: break-word; }
 :where(.ux) :is(button, input, textarea, select) { font: inherit; color: inherit; }
 :where(.ux) button { cursor: pointer; }
-.ux :focus-visible { outline: 2px solid var(--ux-accent); outline-offset: 3px; }
+.ux :focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
 .ux [hidden] { display: none !important; }
 
-/* Scoped styles for Element #225 */
 .u225 {
-  position: fixed;
-  left: 20px;
-  bottom: 20px;
-  width: 350px;
-  max-width: calc(100vw - 36px);
-  z-index: 9999999 !important;
-  pointer-events: none;
+  position: relative;
+  width: 100%;
+  background: var(--ux-surface);
   color: var(--ux-ink);
-}
-@media (max-width: 480px) {
-  .u225 {
-    left: 12px;
-    bottom: 12px;
-    width: calc(100vw - 24px);
-  }
-}
-.u225.is-on {
-  pointer-events: auto !important;
+  z-index: 2;
 }
 .u225.is-fab {
-  width: 46px !important;
-  height: 46px !important;
-  pointer-events: auto !important;
-}
-.u225.is-fab .u225-bn {
-  pointer-events: none !important;
-  visibility: hidden !important;
+  display: none !important;
 }
 .u225-bn {
-  pointer-events: auto !important;
-  position: relative;
-  padding: 16px;
-  border-radius: 22px;
-  background: var(--ux-surface);
-  box-shadow: 0 0 0 1px var(--ux-line), 0 24px 48px -12px var(--ux-shadow-strong);
-  transform: translateY(140%);
-  transition: transform .5s cubic-bezier(.3, 1.25, .5, 1);
-  visibility: visible;
-}
-.u225.is-on .u225-bn {
-  transform: none;
-  visibility: visible !important;
-  pointer-events: auto !important;
-}
-.u225.is-done .u225-bn {
-  transform: translateY(140%);
-  transition: transform .45s cubic-bezier(.5, 0, .75, 0) .55s;
-  pointer-events: none !important;
+  width: 100%;
+  max-width: var(--hntn-max, 1320px);
+  margin: 0 auto;
+  padding: 18px var(--hntn-pad, 24px);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
 }
 .u225-tp {
   display: flex;
   gap: 12px;
   align-items: center;
+  flex: 1 1 320px;
 }
-.u225-ck {
-  position: relative;
-  flex: none;
-  width: 44px;
-  height: 44px;
-}
-.u225-ck svg {
-  width: 44px;
-  height: 44px;
-  overflow: visible;
-  pointer-events: none;
-}
-.u225-bt circle.b {
-  transform-box: fill-box;
-  transform-origin: center;
-  transform: scale(0);
-  transition: transform .25s cubic-bezier(.3, 1.6, .5, 1);
-}
-.u225.is-bite .u225-bt circle.b {
-  transform: none;
-}
-.u225-cr {
-  position: absolute;
-  right: 2px;
-  top: 4px;
-  width: 4px;
-  height: 4px;
-  border-radius: 1px;
-  background: #B45309;
-  opacity: 0;
-}
-.u225.is-bite .u225-cr {
-  animation: u225-cr .7s ease-in forwards;
-}
-.u225-cr:nth-of-type(2) {
-  right: 8px;
-  width: 3px;
-  height: 3px;
-  animation-delay: .05s !important;
-}
-.u225-cr:nth-of-type(3) {
-  right: -2px;
-  top: 9px;
-  width: 3px;
-  height: 3px;
-  animation-delay: .1s !important;
-}
-@keyframes u225-cr {
-  0% { opacity: 1; transform: translate(0, 0) rotate(0); }
-  100% { opacity: 0; transform: translate(6px, 34px) rotate(160deg); }
+.u225-ck,
+.u225-fab {
+  display: none !important;
 }
 .u225-tx b {
-  display: block;
-  font-size: 13.5px;
-  font-weight: 800;
-  color: var(--ux-ink);
+  display: inline;
+  font-size: 14px;
+  font-weight: 700;
+  color: #ffffff;
+  margin-right: 6px;
 }
 .u225-tx span {
-  display: block;
-  margin-top: 3px;
-  font-size: 11px;
-  line-height: 1.45;
-  font-weight: 500;
-  color: var(--ux-ink-3);
+  display: inline;
+  font-size: 14px;
+  line-height: 1.5;
+  font-weight: 400;
+  color: var(--ux-ink-2);
+}
+.u225-tx a {
+  color: #93c5fd !important;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  font-weight: 600;
 }
 .u225-ex {
-  display: grid;
-  grid-template-rows: 0fr;
-  transition: grid-template-rows .45s cubic-bezier(.3, 1, .4, 1);
-}
-.u225-ex > div {
-  min-height: 0;
-  overflow: hidden;
+  width: 100%;
+  display: none;
 }
 .u225.is-x .u225-ex {
-  grid-template-rows: 1fr;
+  display: block;
+}
+.u225-ls {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  padding-top: 8px;
+}
+@media (max-width: 768px) {
+  .u225-ls {
+    grid-template-columns: 1fr;
+  }
 }
 .u225-rw {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 9px 6px;
-  border-bottom: 1px solid var(--ux-line);
-  user-select: none;
+  gap: 12px;
+  padding: 12px 14px;
+  background: var(--ux-surface-2);
   border-radius: 8px;
-  transition: background 0.15s ease;
+  user-select: none;
+  transition: background-color 0.15s ease;
 }
 .u225-rw.is-clickable {
   cursor: pointer;
 }
 .u225-rw.is-clickable:hover {
-  background: var(--ux-surface-2);
-}
-.u225-rw:first-child {
-  margin-top: 10px;
+  background: var(--ux-surface-3);
 }
 .u225-rw div {
   flex: 1;
@@ -5827,93 +6644,89 @@ body.minimal-mode #publicLandingExtras {
 }
 .u225-rw b {
   display: block;
-  font-size: 11.5px;
-  font-weight: 700;
-  color: var(--ux-ink);
+  font-size: 14px;
+  font-weight: 600;
+  color: #ffffff;
 }
 .u225-rw small {
   display: block;
-  font-size: 10px;
-  line-height: 1.35;
-  font-weight: 500;
+  font-size: 13.5px;
+  line-height: 1.45;
+  font-weight: 400;
   color: var(--ux-ink-3);
 }
 .u225-rw em {
   font-style: normal;
-  font-size: 10px;
-  font-weight: 700;
-  color: var(--ux-mint);
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #93c5fd;
   margin-right: 4px;
+  white-space: nowrap;
 }
 .u225-sw {
   position: relative;
   flex: none;
-  width: 36px;
-  height: 22px;
+  width: 40px;
+  height: 24px;
   border: 0;
-  border-radius: 11px;
-  background: var(--ux-surface-3);
+  border-radius: 12px;
+  background: #334155;
   cursor: pointer;
-  transition: background .2s;
-  pointer-events: auto !important;
+  transition: background-color .2s;
 }
 .u225-sw::after {
   content: "";
   position: absolute;
   left: 3px;
   top: 3px;
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   border-radius: 50%;
-  background: #fff;
-  box-shadow: 0 1px 3px rgba(0,0,0,.25);
-  transition: transform .25s cubic-bezier(.3, 1.5, .5, 1);
+  background: #ffffff;
+  transition: transform .2s var(--ease-out, ease-out);
 }
 .u225-sw[aria-checked="true"] {
-  background: #10B981 !important;
+  background: var(--ux-accent) !important;
 }
 .u225-sw[aria-checked="true"]::after {
-  transform: translateX(14px);
+  transform: translateX(16px);
 }
 .u225-sw:disabled {
-  opacity: .65;
+  opacity: .75;
   cursor: not-allowed;
-  pointer-events: none;
 }
 .u225-bs {
   display: flex;
-  gap: 6px;
-  margin-top: 12px;
+  gap: 10px;
+  flex-shrink: 0;
 }
 .u225-bs button {
-  flex: 1;
-  height: 38px;
+  min-height: 42px;
+  padding: 0 18px;
   border: 0;
-  border-radius: 11px;
+  border-radius: 8px;
   font: inherit;
-  font-size: 12px;
-  font-weight: 700;
+  font-size: 14px;
+  font-weight: 600;
   cursor: pointer;
-  transition: all .15s ease;
-  pointer-events: auto !important;
+  transition: transform 0.14s ease-out, background-color 0.16s ease;
 }
 .u225-bs button:active {
   transform: scale(0.97);
 }
 .u225-set, .u225-sv {
-  background: var(--ux-surface-2);
-  color: var(--ux-ink);
-  box-shadow: inset 0 0 0 1px var(--ux-line);
+  background: var(--ux-surface-3);
+  color: #ffffff;
 }
 .u225-set:hover, .u225-sv:hover {
-  background: var(--ux-surface-3);
+  background: #334155;
 }
 .u225-all {
   background: var(--ux-accent);
   color: #ffffff;
 }
 .u225-all:hover {
-  background: #1d4ed8;
+  background: #1e40af;
 }
 .u225-sv {
   display: none;
@@ -5922,52 +6735,12 @@ body.minimal-mode #publicLandingExtras {
   display: none;
 }
 .u225.is-x .u225-sv {
-  display: block;
-}
-.u225-fab {
-  pointer-events: auto !important;
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  width: 46px;
-  height: 46px;
-  border: 0;
-  border-radius: 50%;
-  background: var(--ux-surface);
-  box-shadow: 0 0 0 1px var(--ux-line), 0 10px 24px -6px var(--ux-shadow-strong);
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-  transform: scale(0);
-  transition: transform .4s cubic-bezier(.3, 1.7, .5, 1);
-  z-index: 10;
-}
-.u225-fab:hover {
-  transform: scale(1.1);
-}
-.u225.is-fab .u225-fab {
-  transform: none;
-}
-.u225-fab svg {
-  width: 28px;
-  height: 28px;
-  pointer-events: none;
-}
-.u225 button:focus-visible {
-  outline: 2px solid var(--ux-accent);
-  outline-offset: 2px;
-}
-@media (prefers-reduced-motion: reduce) {
-  .u225-bn, .u225.is-done .u225-bn, .u225-ex, .u225-fab, .u225-bt circle.b {
-    transition: none;
-  }
-  .u225.is-bite .u225-cr {
-    animation: none;
-  }
+  display: inline-flex;
+  align-items: center;
 }
 </style>
-<div class="ux u225" id="pdpdConsentBanner" style="display: none;">
-  <div class="u225-bn" role="dialog" aria-label="Cookie consent">
+<div class="ux u225" id="pdpdConsentBanner" data-ui style="display: none;">
+  <div class="u225-bn" role="region" aria-label="Tùy chọn cookie và quyền riêng tư">
     <div class="u225-tp">
       <span class="u225-ck" aria-hidden="true"></span>
       <div class="u225-tx">
@@ -6145,6 +6918,7 @@ body.minimal-mode #publicLandingExtras {
     if (fab) fab.tabIndex = -1;
     root.classList.add('is-on');
     expand(true);
+    try { root.scrollIntoView({ behavior: 'smooth', block: 'end' }); } catch (e) {}
     setTimeout(function () {
       if (S[1]) S[1].focus({ preventScroll: true });
     }, 300);
@@ -6597,5 +7371,10 @@ body.minimal-mode #publicLandingExtras {
 </script>
 <script src="/hc-select.js?v=20261113_ui_v2"></script>
 <script src="/script.js?v=20261117_submissions_v1"></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/ScrollTrigger.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/lenis@1.3.26/dist/lenis.min.js" defer></script>
+<script src="/scenes/stage.js?v=20261128_taste_v1" defer></script>
+<script src="/scenes/landing-scenes.js?v=20261128_taste_v1" defer></script>
 </body>
 </html>
