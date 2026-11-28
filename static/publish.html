@@ -292,12 +292,13 @@ body {
 
 /* HERO SUMMARY BANNER */
 .pub-hero-banner {
-    background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 100%);
-    border-radius: var(--pub-radius);
+    background: #ffffff;
+    border: 1px solid var(--pub-border);
+    border-radius: 12px;
     padding: 20px;
-    color: #ffffff;
+    color: var(--pub-text-main);
     margin-bottom: 20px;
-    box-shadow: 0 10px 20px -5px rgba(37, 99, 235, 0.25);
+    box-shadow: var(--pub-shadow-sm);
     display: flex;
     flex-direction: column;
     gap: 16px;
@@ -305,8 +306,8 @@ body {
 
 @media (min-width: 768px) {
     .pub-hero-banner {
-        padding: 26px 30px;
-        gap: 20px;
+        padding: 20px 24px;
+        gap: 16px;
     }
 }
 
@@ -327,36 +328,38 @@ body {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding: 3px 10px;
-    background: rgba(255, 255, 255, 0.2);
-    border-radius: 20px;
+    padding: 3px 8px;
+    background: #f1f5f9;
+    color: #475569;
+    border-radius: 6px;
     font-size: 0.76rem;
-    font-weight: 600;
-    backdrop-filter: blur(8px);
+    font-weight: 500;
     margin-bottom: 8px;
 }
 
 .hero-main-title {
     font-size: 1.35rem;
-    font-weight: 800;
+    font-weight: 600;
     line-height: 1.3;
+    color: #111827;
     margin-bottom: 6px;
     word-break: break-word;
 }
 
 @media (min-width: 768px) {
     .hero-main-title {
-        font-size: 1.6rem;
+        font-size: 1.5rem;
     }
 }
 
 .hero-subtitle {
     font-size: 0.84rem;
-    color: #bfdbfe;
+    color: #64748b;
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 12px;
     flex-wrap: wrap;
+    font-variant-numeric: tabular-nums;
 }
 
 /* STATS METRIC CARDS */
@@ -366,41 +369,47 @@ body {
     gap: 10px;
 }
 
-@media (min-width: 640px) {
+@media (min-width: 768px) {
     .stats-cards-grid {
-        grid-template-columns: repeat(4, 1fr);
+        grid-template-columns: repeat(5, 1fr);
         gap: 12px;
     }
 }
 
 .stat-card {
-    background: rgba(255, 255, 255, 0.12);
-    border: 1px solid rgba(255, 255, 255, 0.2);
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
     border-radius: 10px;
-    padding: 10px 12px;
-    backdrop-filter: blur(8px);
-    transition: all 0.2s ease;
+    padding: 12px 14px;
+    transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1), border-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
     cursor: pointer;
     user-select: none;
 }
 
+@media (max-width: 767px) {
+    .stats-cards-grid .stat-card:first-child {
+        grid-column: span 2;
+    }
+}
+
 .stat-card:hover, .stat-card:active {
-    background: rgba(255, 255, 255, 0.22);
+    background: #ffffff;
+    border-color: #cbd5e1;
 }
 
 .stat-card.active {
-    background: #ffffff;
+    background: #eff6ff;
+    border-color: #1d4ed8;
     color: var(--pub-text-main);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
 }
 
 .stat-card.active .stat-card-title {
-    color: var(--pub-text-muted);
+    color: #1d4ed8;
 }
 
 .stat-card.active .stat-card-desc {
-    color: #2563eb;
-    font-weight: 600;
+    color: #1d4ed8;
+    font-weight: 500;
 }
 
 .stat-card-header {
@@ -411,27 +420,28 @@ body {
 }
 
 .stat-card-title {
-    font-size: 0.74rem;
-    font-weight: 700;
-    color: #dbeafe;
-    text-transform: uppercase;
+    font-size: 0.78rem;
+    font-weight: 500;
+    color: #64748b;
 }
 
 .stat-card-icon {
-    font-size: 1.1rem;
-    opacity: 0.9;
+    font-size: 1rem;
+    color: #94a3b8;
 }
 
 .stat-card-val {
     font-size: 1.5rem;
-    font-weight: 800;
+    font-weight: 600;
     line-height: 1.1;
+    color: #111827;
+    font-variant-numeric: tabular-nums;
 }
 
 .stat-card-desc {
-    font-size: 0.7rem;
-    color: #bfdbfe;
-    margin-top: 2px;
+    font-size: 0.74rem;
+    color: #64748b;
+    margin-top: 4px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -455,15 +465,15 @@ body {
 .pub-card {
     background: var(--pub-surface);
     border: 1px solid var(--pub-border);
-    border-radius: var(--pub-radius);
+    border-radius: 12px;
     padding: 18px;
-    box-shadow: var(--pub-shadow-sm);
-    margin-bottom: 20px;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+    margin-bottom: 16px;
 }
 
 @media (min-width: 768px) {
     .pub-card {
-        padding: 22px;
+        padding: 20px;
     }
 }
 
@@ -477,17 +487,17 @@ body {
 }
 
 .pub-card-title {
-    font-size: 1.05rem;
-    font-weight: 800;
-    color: var(--pub-text-main);
+    font-size: 1rem;
+    font-weight: 600;
+    color: #111827;
     display: flex;
     align-items: center;
     gap: 8px;
 }
 
 .pub-card-title i {
-    color: var(--pub-primary);
-    font-size: 1.2rem;
+    color: #64748b;
+    font-size: 1.1rem;
 }
 
 .pub-badge-tag {
@@ -866,13 +876,12 @@ input[type="checkbox"]:checked + .switch-toggle::after {
 }
 
 .btn-sidebar-primary {
-    background: var(--pub-primary);
+    background: #1d4ed8;
     color: #ffffff;
-    box-shadow: 0 4px 6px -1px rgba(37, 99, 235, 0.25);
 }
 
 .btn-sidebar-primary:hover {
-    background: var(--pub-primary-hover);
+    background: #1e40af;
 }
 
 .btn-sidebar-outline {
@@ -1137,9 +1146,9 @@ input[type="checkbox"]:checked + .switch-toggle::after {
                     </div>
                     <h1 class="hero-main-title" id="heroExamTitle">Tùy chọn xuất bản đề thi</h1>
                     <div class="hero-subtitle">
-                        <span><i class="ri-fingerprint-line"></i> Mã đề: <code id="lblQuizId" style="background: rgba(0,0,0,0.25); padding: 2px 7px; border-radius: 4px; font-weight: 700;">TẠO MỚI</code></span>
+                        <span><i class="ri-fingerprint-line"></i> Mã đề: <code id="lblQuizId" style="background: #f1f5f9; color: #111827; padding: 2px 7px; border-radius: 4px; font-weight: 600; border: 1px solid #e2e8f0;">Tạo mới</code></span>
                         <span><i class="ri-calendar-line"></i> <span id="lblCreatedAt">Hôm nay</span></span>
-                        <span><i class="ri-user-star-line"></i> Chuẩn GDPT 2018</span>
+                        <span><i class="ri-book-2-line"></i> Chuẩn GDPT 2018</span>
                     </div>
                 </div>
             </div>
@@ -1148,7 +1157,7 @@ input[type="checkbox"]:checked + .switch-toggle::after {
             <div class="stats-cards-grid">
                 <div class="stat-card active" onclick="filterQuestionCategory('all')">
                     <div class="stat-card-header">
-                        <span class="stat-card-title">TỔNG SỐ CÂU</span>
+                        <span class="stat-card-title">Tổng số câu</span>
                         <i class="ri-questionnaire-line stat-card-icon"></i>
                     </div>
                     <div class="stat-card-val" id="valTotalQ">0</div>
@@ -1157,26 +1166,26 @@ input[type="checkbox"]:checked + .switch-toggle::after {
 
                 <div class="stat-card" onclick="filterQuestionCategory('mcq')">
                     <div class="stat-card-header">
-                        <span class="stat-card-title">TRẮC NGHIỆM</span>
-                        <i class="ri-checkbox-multiple-line stat-card-icon" style="color: #93c5fd;"></i>
+                        <span class="stat-card-title">Trắc nghiệm</span>
+                        <i class="ri-checkbox-multiple-line stat-card-icon"></i>
                     </div>
                     <div class="stat-card-val" id="valMcqQ">0</div>
-                    <div class="stat-card-desc">Nhiều lựa chọn (A,B,C,D)</div>
+                    <div class="stat-card-desc">Nhiều lựa chọn (A, B, C, D)</div>
                 </div>
 
                 <div class="stat-card" onclick="filterQuestionCategory('true_false')">
                     <div class="stat-card-header">
-                        <span class="stat-card-title">ĐÚNG / SAI</span>
-                        <i class="ri-check-double-line stat-card-icon" style="color: #6ee7b7;"></i>
+                        <span class="stat-card-title">Đúng / sai</span>
+                        <i class="ri-check-double-line stat-card-icon"></i>
                     </div>
                     <div class="stat-card-val" id="valTfQ">0</div>
-                    <div class="stat-card-desc">4 ý a,b,c,d GDPT 2018</div>
+                    <div class="stat-card-desc">4 ý a, b, c, d GDPT 2018</div>
                 </div>
 
                 <div class="stat-card" onclick="filterQuestionCategory('short_answer')">
                     <div class="stat-card-header">
-                        <span class="stat-card-title">TRẢ LỜI NGẮN</span>
-                        <i class="ri-edit-line stat-card-icon" style="color: #fde68a;"></i>
+                        <span class="stat-card-title">Trả lời ngắn</span>
+                        <i class="ri-edit-line stat-card-icon"></i>
                     </div>
                     <div class="stat-card-val" id="valSaQ">0</div>
                     <div class="stat-card-desc">Điền số / đáp số</div>
@@ -1184,8 +1193,8 @@ input[type="checkbox"]:checked + .switch-toggle::after {
 
                 <div class="stat-card" onclick="filterQuestionCategory('essay')">
                     <div class="stat-card-header">
-                        <span class="stat-card-title">TỰ LUẬN</span>
-                        <i class="ri-file-text-line stat-card-icon" style="color: #d8b4fe;"></i>
+                        <span class="stat-card-title">Tự luận</span>
+                        <i class="ri-file-text-line stat-card-icon"></i>
                     </div>
                     <div class="stat-card-val" id="valEssayQ">0</div>
                     <div class="stat-card-desc">Tự luận / tự luận tự chấm</div>
@@ -1202,10 +1211,10 @@ input[type="checkbox"]:checked + .switch-toggle::after {
                 <!-- 1. CẤU HÌNH CƠ BẢN (ĐANG CÓ SẴN) -->
                 <div class="pub-card">
                     <div class="pub-card-header">
-                        <h2 class="pub-card-title">
-                            <i class="ri-settings-3-line"></i> 1. Cấu hình cơ bản
+                        <h2 class="pub-card-title" style="font-weight: 600;">
+                            <i class="ri-settings-3-line" style="color: #64748b;"></i> 1. Cấu hình cơ bản
                         </h2>
-                        <span class="pub-badge-tag">Thiết yếu</span>
+                        <span class="pub-badge-tag">Cơ bản</span>
                     </div>
 
                     <!-- Tên bài thi -->
@@ -1217,7 +1226,7 @@ input[type="checkbox"]:checked + .switch-toggle::after {
                     <!-- Lời dặn / Ghi chú -->
                     <div class="form-group">
                         <label class="form-label" for="txtQuizDescription">Lời dặn của giáo viên / hướng dẫn làm bài</label>
-                        <textarea id="txtQuizDescription" class="form-textarea" rows="2" placeholder="VD: học sinh không được sử dụng tài liệu, chuẩn bị sẵn giấy nháp và máy tính cầm tay..."></textarea>
+                        <textarea id="txtQuizDescription" class="form-textarea" rows="2" placeholder="VD: Học sinh không được sử dụng tài liệu, chuẩn bị sẵn giấy nháp và máy tính cầm tay"></textarea>
                     </div>
 
                     <!-- Hình thức thi (Radio Cards) -->
@@ -1270,7 +1279,7 @@ input[type="checkbox"]:checked + .switch-toggle::after {
                     <div class="form-group" style="margin-top: 14px;">
                         <label class="form-label" for="txtQuizPassword">Mật khẩu vào phòng thi (tùy chọn)</label>
                         <div style="position: relative;">
-                            <input type="text" id="txtQuizPassword" class="form-input" placeholder="Để trống nếu cho phép học sinh vào tự do...">
+                            <input type="text" id="txtQuizPassword" class="form-input" placeholder="Để trống nếu cho phép học sinh vào tự do">
                             <span style="position: absolute; right: 12px; top: 11px; color: #94a3b8; font-size: 0.9rem;"><i class="ri-lock-line"></i></span>
                         </div>
                         <small style="color: var(--pub-text-muted); font-size: 0.76rem; display: block; margin-top: 4px;">Chỉ những học sinh có mật khẩu này mới có thể bắt đầu làm bài.</small>
@@ -1551,8 +1560,8 @@ input[type="checkbox"]:checked + .switch-toggle::after {
                             </div>
 
                             <!-- Chú thích hỗ trợ dưới chân -->
-                            <div id="publishScoringHelperNote" style="margin-top: 10px; padding: 8px 12px; background: #ffffff; border: 1px dashed #cbd5e1; border-radius: 8px; font-size: 0.78rem; color: #475569; display: flex; align-items: center; gap: 6px;">
-                                <i class="ri-sparkling-fill" style="color: #2563eb; font-size: 0.9rem;"></i>
+                            <div id="publishScoringHelperNote" style="margin-top: 10px; padding: 8px 12px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 0.78rem; color: #475569; display: flex; align-items: center; gap: 6px;">
+                                <i class="ri-information-line" style="color: #64748b; font-size: 0.9rem;"></i>
                                 <span id="publishScoringHelperText">Điểm số tự động chia đều theo số câu để tổng bài thi đạt đúng <b>10.0 điểm</b>.</span>
                             </div>
                         </div>
@@ -1566,10 +1575,10 @@ input[type="checkbox"]:checked + .switch-toggle::after {
             <div class="pub-sidebar-col">
                 
                 <!-- HỘP HÀNH ĐỘNG XUẤT BẢN CHÍNH -->
-                <div class="pub-card" style="border-top: 4px solid var(--pub-primary);">
+                <div class="pub-card">
                     <div class="action-box">
                         <button type="button" class="btn-sidebar-action btn-sidebar-primary" id="btnSidebarPublish" onclick="saveAndPublishExam()">
-                            <i class="ri-send-plane-fill"></i> Hoàn tất &amp; xuất bản ngay
+                            <i class="ri-send-plane-fill"></i> Xuất bản đề thi
                         </button>
 
                         <button type="button" class="btn-sidebar-action btn-sidebar-outline" onclick="previewExamOnline()">
@@ -1660,7 +1669,7 @@ input[type="checkbox"]:checked + .switch-toggle::after {
             <div class="success-icon-wrap">
                 <i class="ri-checkbox-circle-fill"></i>
             </div>
-            <h2 style="font-size: 1.3rem; font-weight: 800; color: #0f172a; margin-bottom: 6px;">Xuất bản đề thi thành công!</h2>
+            <h2 style="font-size: 1.25rem; font-weight: 600; color: #111827; margin-bottom: 6px;">Đã xuất bản đề thi</h2>
             <p style="font-size: 0.86rem; color: #64748b; margin-bottom: 16px;">
                 Đề thi đã được số hóa và sẵn sàng. Bạn có thể gửi link hoặc mã QR dưới đây cho học sinh vào làm bài ngay.
             </p>

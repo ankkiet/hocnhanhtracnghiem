@@ -3638,7 +3638,7 @@ function joinQuizByCode(preferredInputId) {
 
 function toggleTrashView() {
     isShowingTrash = !isShowingTrash;
-    document.getElementById('btnToggleTrash').innerText = isShowingTrash ? "🔙 Quay lại danh sách" : "🗑️ Xem thùng rác";
+    document.getElementById('btnToggleTrash').innerText = isShowingTrash ? "Quay lại danh sách" : "Xem thùng rác";
     loadTeacherQuizzes();
 }
 
@@ -3760,21 +3760,21 @@ function renderFilteredQuizzes() {
                         <i class="ri-barcode-line"></i> Mã đề
                     </button>
                     <button class="btn-azota-sub" onclick="editQuiz('${q.id}')" title="Chỉnh sửa câu hỏi trong Studio">
-                        <i class="ri-edit-line"></i> Sửa
+                        <i class="ri-edit-line"></i> Sửa đề
                     </button>
-                    <button class="btn-azota-sub" style="color: #4f46e5; border-color: #c7d2fe; background: #eef2ff; font-weight: 600;" onclick="editPublishSettings('${q.id}')" title="Cài đặt & sửa xuất bản đề thi (thời gian, mật khẩu, giám sát...)">
-                        <i class="ri-settings-4-line"></i> Sửa xuất bản
+                    <button class="btn-azota-sub" onclick="editPublishSettings('${q.id}')" title="Cài đặt & sửa xuất bản đề thi">
+                        <i class="ri-settings-4-line"></i> Xuất bản
                     </button>
                     <button class="btn-azota-sub" onclick="exportQuizDocx('${q.id}', '${(q.title || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'")}')" title="Tải file Word (.docx)">
                         <i class="ri-file-word-2-line"></i> Word
                     </button>
-                    <button class="btn-azota-sub" style="font-weight: 600; color: #0284c7; border-color: #bae6fd; background: #f0f9ff;" onclick="openQuizStats('${q.id}', '${(q.title || '').replace(/'/g, "\\'")}')" title="Thống kê điểm thi & chi tiết bài làm học sinh">
-                        <i class="ri-bar-chart-box-line"></i> Thống kê điểm
+                    <button class="btn-azota-sub" onclick="openQuizStats('${q.id}', '${(q.title || '').replace(/'/g, "\\'")}')" title="Thống kê điểm thi & chi tiết bài làm học sinh">
+                        <i class="ri-bar-chart-box-line"></i> Thống kê
                     </button>
                     <button class="btn-azota-sub" onclick="toggleQuizStatus('${q.id}', '${toggleAction}')" title="Khóa/mở đề">
                         ${toggleIcon}
                     </button>
-                    <button class="btn-azota-sub" style="color: #ef4444;" onclick="handleQuizAction('${q.id}', 'trash')" title="Chuyển vào thùng rác">
+                    <button class="btn-azota-sub" style="color: #dc2626;" onclick="handleQuizAction('${q.id}', 'trash')" title="Chuyển vào thùng rác">
                         <i class="ri-delete-bin-line"></i>
                     </button>
                 </div>
@@ -3791,7 +3791,7 @@ function renderFilteredQuizzes() {
                     <span class="quiz-meta-item"><i class="${modeIcon}"></i> ${modeText}</span>
                     <span class="quiz-meta-item"><i class="ri-hashtag"></i> ${q.question_count || 0} câu</span>
                     <span class="quiz-meta-item"><i class="ri-time-line"></i> ${timeText}</span>
-                    <span class="quiz-meta-item" title="Tổng số lượt làm bài (kể cả học sinh đăng nhập và tự do)"><i class="ri-group-line" style="color: #0284c7;"></i> <span style="font-weight: 600; color: #0f172a;" id="subs_count_${q.id}">${q.total_submissions ?? q.submission_count ?? 0}</span> lượt làm</span>
+                    <span class="quiz-meta-item" title="Tổng số lượt làm bài"><i class="ri-group-line"></i> <span style="font-weight: 600; color: #111827;" id="subs_count_${q.id}">${q.total_submissions ?? q.submission_count ?? 0}</span> lượt làm</span>
                     ${dateText ? `<span class="quiz-meta-item" title="Ngày cập nhật / xuất bản"><i class="ri-calendar-line"></i> ${dateText}</span>` : ''}
                 </div>
                 <div class="quiz-card-actions">
@@ -3882,8 +3882,399 @@ async function syncLocalCompletedQuizzesToCloud() {
     }
 }
 
+let currentStudentTab = 'history';
+let pendingExamQuizId = null;
+
+function updateStudentProfileUI() {
+    if (!authToken || authRole !== 'student') return;
+
+    const sName = authName || localStorage.getItem('auth_name') || 'Học sinh';
+    const sClass = authClass || localStorage.getItem('auth_class') || '';
+    const sSchool = localStorage.getItem('auth_school') || '';
+    const sPhone = localStorage.getItem('auth_phone') || '';
+    const sEmail = localStorage.getItem('auth_email') || '';
+
+    // Header greeting & avatar
+    const greetingEl = document.getElementById('studentGreetingName');
+    if (greetingEl) greetingEl.innerText = sName;
+
+    const avatarEl = document.getElementById('studentHeroAvatar');
+    if (avatarEl) avatarEl.innerText = sName.charAt(0).toUpperCase();
+
+    // Chips
+    const schoolEl = document.getElementById('studentDisplaySchool');
+    if (schoolEl) schoolEl.innerText = sSchool || 'Chưa cập nhật trường';
+
+    const classEl = document.getElementById('studentDisplayClass');
+    if (classEl) classEl.innerText = sClass || 'Chưa cập nhật lớp';
+
+    const phoneEl = document.getElementById('studentDisplayPhone');
+    if (phoneEl) phoneEl.innerText = sPhone || 'Chưa cập nhật SĐT';
+
+    const emailEl = document.getElementById('studentDisplayEmail');
+    if (emailEl) emailEl.innerText = sEmail || (sName ? `${sName.toLowerCase().replace(/[^a-z0-9]/g, '')}@hocnhanhtn.vn` : 'hocsinh@hocnhanhtn.vn');
+
+    // Account tab details
+    const accName = document.getElementById('accValName');
+    if (accName) accName.innerText = sName;
+
+    const accClass = document.getElementById('accValClass');
+    if (accClass) accClass.innerText = sClass || 'Chưa cập nhật';
+
+    const accSchool = document.getElementById('accValSchool');
+    if (accSchool) accSchool.innerText = sSchool || 'Chưa cập nhật';
+
+    const accPhone = document.getElementById('accValPhone');
+    if (accPhone) accPhone.innerText = sPhone || 'Chưa cập nhật';
+
+    const accEmail = document.getElementById('accValEmail');
+    if (accEmail) accEmail.innerText = sEmail || 'hocsinh@hocnhanhtn.vn';
+
+    // Đồng bộ thông tin từ server nếu chưa từng fetch
+    if (!window._hasFetchedStudentProfile && authToken) {
+        window._hasFetchedStudentProfile = true;
+        fetchStudentProfileFromApi();
+    }
+}
+window.updateStudentProfileUI = updateStudentProfileUI;
+
+async function fetchStudentProfileFromApi() {
+    if (!authToken) return;
+    try {
+        const res = await fetch(`${API_BASE_URL}/api/auth/me?token=${encodeURIComponent(authToken)}`);
+        const data = await res.json();
+        if (res.ok && data.status === 'success') {
+            if (data.full_name) {
+                authName = data.full_name;
+                localStorage.setItem('auth_name', data.full_name);
+            }
+            if (data.class_name) {
+                authClass = data.class_name;
+                localStorage.setItem('auth_class', data.class_name);
+            }
+            if (data.school) {
+                localStorage.setItem('auth_school', data.school);
+            }
+            if (data.phone) {
+                localStorage.setItem('auth_phone', data.phone);
+            }
+            if (data.email) {
+                localStorage.setItem('auth_email', data.email);
+            }
+
+            const sName = data.full_name || authName;
+            const sClass = data.class_name || authClass;
+            const sSchool = data.school || '';
+            const sPhone = data.phone || '';
+            const sEmail = data.email || '';
+
+            const greetingEl = document.getElementById('studentGreetingName');
+            if (greetingEl) greetingEl.innerText = sName;
+            const avatarEl = document.getElementById('studentHeroAvatar');
+            if (avatarEl) avatarEl.innerText = sName.charAt(0).toUpperCase();
+
+            const schoolEl = document.getElementById('studentDisplaySchool');
+            if (schoolEl) schoolEl.innerText = sSchool || 'Chưa cập nhật trường';
+            const classEl = document.getElementById('studentDisplayClass');
+            if (classEl) classEl.innerText = sClass || 'Chưa cập nhật lớp';
+            const phoneEl = document.getElementById('studentDisplayPhone');
+            if (phoneEl) phoneEl.innerText = sPhone || 'Chưa cập nhật SĐT';
+            const emailEl = document.getElementById('studentDisplayEmail');
+            if (emailEl) emailEl.innerText = sEmail || 'hocsinh@hocnhanhtn.vn';
+
+            const accName = document.getElementById('accValName');
+            if (accName) accName.innerText = sName;
+            const accClass = document.getElementById('accValClass');
+            if (accClass) accClass.innerText = sClass || 'Chưa cập nhật';
+            const accSchool = document.getElementById('accValSchool');
+            if (accSchool) accSchool.innerText = sSchool || 'Chưa cập nhật';
+            const accPhone = document.getElementById('accValPhone');
+            if (accPhone) accPhone.innerText = sPhone || 'Chưa cập nhật';
+            const accEmail = document.getElementById('accValEmail');
+            if (accEmail) accEmail.innerText = sEmail || 'hocsinh@hocnhanhtn.vn';
+        }
+    } catch(err) {
+        console.warn("Không thể đồng bộ hồ sơ học sinh:", err);
+    }
+}
+
+function switchStudentTab(tab) {
+    currentStudentTab = tab;
+    const tabs = ['history', 'practice', 'account'];
+    tabs.forEach(t => {
+        const btn = document.getElementById(`tabBtn${t.charAt(0).toUpperCase() + t.slice(1)}`);
+        const pane = document.getElementById(`studentTabSection${t.charAt(0).toUpperCase() + t.slice(1)}`);
+        if (btn) {
+            if (t === tab) btn.classList.add('active');
+            else btn.classList.remove('active');
+        }
+        if (pane) {
+            pane.style.display = (t === tab) ? 'block' : 'none';
+        }
+    });
+}
+window.switchStudentTab = switchStudentTab;
+
+function openStudentEditProfileModal() {
+    const modal = document.getElementById('studentEditProfileModal');
+    if (!modal) return;
+    const inputName = document.getElementById('editStudentFullName');
+    const inputClass = document.getElementById('editStudentClass');
+    const inputSchool = document.getElementById('editStudentSchool');
+    const inputPhone = document.getElementById('editStudentPhone');
+
+    if (inputName) inputName.value = authName || localStorage.getItem('auth_name') || '';
+    if (inputClass) inputClass.value = authClass || localStorage.getItem('auth_class') || '';
+    if (inputSchool) inputSchool.value = localStorage.getItem('auth_school') || '';
+    if (inputPhone) inputPhone.value = localStorage.getItem('auth_phone') || '';
+
+    modal.style.display = 'flex';
+    document.body.style.overflow = 'hidden';
+}
+window.openStudentEditProfileModal = openStudentEditProfileModal;
+
+function closeStudentEditProfileModal() {
+    const modal = document.getElementById('studentEditProfileModal');
+    if (modal) modal.style.display = 'none';
+    document.body.style.overflow = '';
+}
+window.closeStudentEditProfileModal = closeStudentEditProfileModal;
+
+async function saveStudentProfile() {
+    if (!authToken) {
+        showToast("Bạn cần đăng nhập để thực hiện tính năng này.", "warning");
+        return;
+    }
+    const inputName = document.getElementById('editStudentFullName');
+    const inputClass = document.getElementById('editStudentClass');
+    const inputSchool = document.getElementById('editStudentSchool');
+    const inputPhone = document.getElementById('editStudentPhone');
+    const saveBtn = document.getElementById('btnSaveStudentProfile');
+
+    const newName = inputName ? inputName.value.trim() : '';
+    const newClass = inputClass ? inputClass.value.trim() : '';
+    const newSchool = inputSchool ? inputSchool.value.trim() : '';
+    const newPhone = inputPhone ? inputPhone.value.trim() : '';
+
+    if (!newName) {
+        showToast("Vui lòng nhập họ và tên của bạn.", "warning");
+        if (inputName) inputName.focus();
+        return;
+    }
+
+    if (saveBtn) {
+        saveBtn.disabled = true;
+        saveBtn.innerHTML = '<i class="ri-loader-4-line ri-spin"></i> Đang lưu...';
+    }
+
+    try {
+        const res = await fetch(`${API_BASE_URL}/api/auth/update_profile`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                token: authToken,
+                full_name: newName,
+                class_name: newClass,
+                school: newSchool,
+                phone: newPhone
+            })
+        });
+        const data = await res.json();
+        if (res.ok && data.status === 'success') {
+            if (data.token) {
+                authToken = data.token;
+                localStorage.setItem('auth_token', data.token);
+            }
+            authName = data.full_name || newName;
+            authClass = data.class_name || newClass;
+            localStorage.setItem('auth_name', authName);
+            localStorage.setItem('auth_class', authClass);
+            localStorage.setItem('auth_school', newSchool);
+            localStorage.setItem('auth_phone', newPhone);
+
+            updateNavbarUser(authName, authRole);
+            updateStudentProfileUI();
+            closeStudentEditProfileModal();
+            showToast("Đã cập nhật thông tin hồ sơ thành công!", "success");
+        } else {
+            showToast(data.detail || data.message || "Không thể cập nhật hồ sơ", "error");
+        }
+    } catch(err) {
+        console.error("Lỗi cập nhật hồ sơ học sinh:", err);
+        showToast("Lỗi kết nối khi cập nhật hồ sơ.", "error");
+    } finally {
+        if (saveBtn) {
+            saveBtn.disabled = false;
+            saveBtn.innerHTML = '<i class="ri-save-line"></i> Lưu thay đổi';
+        }
+    }
+}
+window.saveStudentProfile = saveStudentProfile;
+
+async function pasteQuickJoinCode() {
+    const input = document.getElementById('joinQuizCode');
+    if (!input) return;
+    try {
+        if (navigator.clipboard && navigator.clipboard.readText) {
+            const clipText = await navigator.clipboard.readText();
+            if (clipText && clipText.trim()) {
+                input.value = clipText.trim();
+                input.focus();
+                showToast("Đã dán mã/link phòng thi!", "info");
+                return;
+            }
+        }
+    } catch(e) {
+        console.warn("Không thể truy cập clipboard:", e);
+    }
+    input.focus();
+    input.select();
+    showToast("Vui lòng dán mã bằng phím Ctrl+V", "info");
+}
+window.pasteQuickJoinCode = pasteQuickJoinCode;
+
+function checkPendingStudentExam() {
+    const notice = document.getElementById('studentResumeNotice');
+    const textEl = document.getElementById('studentResumeText');
+    if (!notice) return;
+
+    pendingExamQuizId = null;
+    try {
+        for (let i = 0; i < localStorage.length; i++) {
+            const key = localStorage.key(i);
+            if (key && key.startsWith('quiz_progress_')) {
+                const raw = localStorage.getItem(key);
+                if (raw) {
+                    const prog = JSON.parse(raw);
+                    const qId = key.replace('quiz_progress_', '');
+                    if (prog && prog.startedAt && !prog.completed) {
+                        const elapsedMins = Math.floor((Date.now() - prog.startedAt) / 60000);
+                        if (elapsedMins < 1440) {
+                            pendingExamQuizId = qId;
+                            if (textEl) {
+                                textEl.innerText = `Đề thi mã #${qId} đang làm dở dang (${elapsedMins > 0 ? elapsedMins + ' phút trước' : 'vừa mới bắt đầu'}).`;
+                            }
+                            notice.style.display = 'flex';
+                            return;
+                        }
+                    }
+                }
+            }
+        }
+    } catch(e) {
+        console.warn("Lỗi kiểm tra bài làm dở dang:", e);
+    }
+    notice.style.display = 'none';
+}
+window.checkPendingStudentExam = checkPendingStudentExam;
+
+function resumePendingStudentExam() {
+    if (pendingExamQuizId) {
+        window.location.href = `/thi/${encodeURIComponent(pendingExamQuizId)}`;
+    }
+}
+window.resumePendingStudentExam = resumePendingStudentExam;
+
+function startPracticeExam(subject) {
+    if (typeof startDemoQuiz === 'function') {
+        startDemoQuiz();
+    } else {
+        window.location.href = '/thi';
+    }
+}
+window.startPracticeExam = startPracticeExam;
+
+function printStudentExamSummary(historyId) {
+    const item = rawStudentHistory.find(x => x.id === historyId);
+    if (!item) {
+        showToast("Không tìm thấy thông tin bài thi để in.", "warning");
+        return;
+    }
+    const qTitle = item.quiz_title || `Đề thi #${item.quiz_id}`;
+    const scaledScore = computeScaledScore10(item.score, item, 1).toFixed(1);
+    const totalQ = item.total_questions || 1;
+    const timeStr = formatTime(item.time_elapsed || 0);
+    const dateStr = formatHistoryDateTime(item.submitted_at || item.timestamp);
+    const sName = authName || localStorage.getItem('auth_name') || 'Thí sinh';
+    const sClass = authClass || localStorage.getItem('auth_class') || '--';
+    const sSchool = localStorage.getItem('auth_school') || 'Hệ thống HocNhanhTN';
+
+    let rating = 'Cần cố gắng';
+    if (parseFloat(scaledScore) >= 9.0) rating = 'Xuất sắc';
+    else if (parseFloat(scaledScore) >= 8.0) rating = 'Giỏi';
+    else if (parseFloat(scaledScore) >= 6.5) rating = 'Khá';
+    else if (parseFloat(scaledScore) >= 5.0) rating = 'Đạt';
+
+    const printWin = window.open('', '_blank', 'width=800,height=700');
+    if (!printWin) {
+        showToast("Vui lòng cho phép popup để mở phiếu báo điểm.", "warning");
+        return;
+    }
+    printWin.document.write(`
+        <!DOCTYPE html>
+        <html lang="vi">
+        <head>
+            <meta charset="utf-8">
+            <title>Phiếu báo kết quả bài thi - ${escapeHtml(sName)}</title>
+            <style>
+                body { font-family: 'Segoe UI', Tahoma, Arial, sans-serif; margin: 40px; color: #1e293b; line-height: 1.6; }
+                .cert-box { border: 2.5px solid #2563eb; border-radius: 16px; padding: 36px; max-width: 680px; margin: 0 auto; box-shadow: 0 4px 16px rgba(0,0,0,0.06); }
+                .cert-header { text-align: center; border-bottom: 2px dashed #cbd5e1; padding-bottom: 18px; margin-bottom: 22px; }
+                .cert-header h1 { color: #1e40af; margin: 0 0 6px 0; font-size: 1.6rem; }
+                .cert-header p { margin: 0; color: #64748b; font-size: 0.95rem; }
+                .score-hero { text-align: center; margin: 20px 0; padding: 20px; background: #eff6ff; border-radius: 12px; }
+                .score-num { font-size: 3.2rem; font-weight: 900; color: #1d4ed8; line-height: 1; }
+                .score-sub { font-size: 1.1rem; color: #1e40af; font-weight: 700; margin-top: 6px; }
+                .info-table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+                .info-table td { padding: 10px 14px; border-bottom: 1px solid #e2e8f0; font-size: 0.95rem; }
+                .info-table td.lbl { color: #64748b; font-weight: 600; width: 40%; }
+                .info-table td.val { color: #0f172a; font-weight: 700; }
+                .footer { text-align: center; margin-top: 30px; font-size: 0.85rem; color: #94a3b8; }
+                @media print { body { margin: 0; } .cert-box { border: none; box-shadow: none; padding: 20px; } }
+            </style>
+        </head>
+        <body>
+            <div class="cert-box">
+                <div class="cert-header">
+                    <h1>PHIẾU BÁO KẾT QUẢ THI TRỰC TUYẾN</h1>
+                    <p>Hệ thống học nhanh trắc nghiệm HocNhanhTN</p>
+                </div>
+                <div class="score-hero">
+                    <div class="score-num">${scaledScore}</div>
+                    <div class="score-sub">Điểm quy đổi thang 10 &bull; Xếp loại: ${rating}</div>
+                </div>
+                <table class="info-table">
+                    <tr><td class="lbl">Họ và tên thí sinh:</td><td class="val">${escapeHtml(sName)}</td></tr>
+                    <tr><td class="lbl">Lớp học:</td><td class="val">${escapeHtml(sClass)}</td></tr>
+                    <tr><td class="lbl">Trường học:</td><td class="val">${escapeHtml(sSchool)}</td></tr>
+                    <tr><td class="lbl">Tên đề thi:</td><td class="val">${escapeHtml(qTitle)}</td></tr>
+                    <tr><td class="lbl">Mã phòng thi:</td><td class="val">${escapeHtml(item.quiz_id)}</td></tr>
+                    <tr><td class="lbl">Kết quả số câu đúng:</td><td class="val">${item.score} / ${totalQ} câu</td></tr>
+                    <tr><td class="lbl">Thời gian làm bài:</td><td class="val">${timeStr}</td></tr>
+                    <tr><td class="lbl">Thời điểm nộp bài:</td><td class="val">${dateStr}</td></tr>
+                </table>
+                <div class="footer">
+                    <p>Xác thực tự động bởi nền tảng kiểm tra trực tuyến HocNhanhTN &bull; ${new Date().toLocaleDateString('vi-VN')}</p>
+                </div>
+            </div>
+            <script>
+                window.onload = function() { window.print(); };
+            <\/script>
+        </body>
+        </html>
+    `);
+    printWin.document.close();
+}
+window.printStudentExamSummary = printStudentExamSummary;
+
+window.clearLocalStudentData = clearLocalPersonalDataPdpd;
+window.openDeleteAccountModal = requestDeleteMyAccountPdpd;
+
 async function loadStudentHistory(forceRefresh = false) {
     if (!authToken || authRole !== 'student') return;
+    
+    updateStudentProfileUI();
+    checkPendingStudentExam();
     
     const greetingEl = document.getElementById('studentGreetingName');
     if (greetingEl) greetingEl.innerText = authName || 'Học sinh';
@@ -4005,6 +4396,7 @@ function updateStudentHistoryKPIs() {
     let highCount = 0;
     let passCount = 0;
     let lowCount = 0;
+    let totalSeconds = 0;
 
     rawStudentHistory.forEach(item => {
         const scaled = computeScaledScore10(item.score, item, 1);
@@ -4015,6 +4407,8 @@ function updateStudentHistoryKPIs() {
         if (scaled >= 8.0) highCount++;
         else if (scaled >= 5.0) passCount++;
         else lowCount++;
+
+        totalSeconds += Number(item.time_elapsed) || 0;
     });
 
     const displayTotal = studentHistoryTotal > totalLoaded ? `${totalLoaded}/${studentHistoryTotal}` : String(totalLoaded);
@@ -4032,15 +4426,94 @@ function updateStudentHistoryKPIs() {
     if (elMax) elMax.innerText = maxScaledStr;
     if (elRate) elRate.innerText = passedRate;
 
+    // Cập nhật nhãn phụ chuyên sâu
+    const elTotalTime = document.getElementById('statStudentTotalTime');
+    if (elTotalTime) {
+        if (totalSeconds > 0) {
+            const mins = Math.round(totalSeconds / 60);
+            if (mins >= 60) {
+                const h = Math.floor(mins / 60);
+                const m = mins % 60;
+                elTotalTime.innerText = `${h} giờ ${m} phút ôn luyện`;
+            } else {
+                elTotalTime.innerText = `${Math.max(1, mins)} phút ôn luyện`;
+            }
+        } else {
+            elTotalTime.innerText = totalLoaded > 0 ? 'Đã hoàn thành' : '0 phút ôn luyện';
+        }
+    }
+
+    const elRating = document.getElementById('statStudentAcademicRating');
+    if (elRating) {
+        if (totalLoaded > 0) {
+            const avgNum = sumScaled / totalLoaded;
+            if (avgNum >= 9.0) elRating.innerText = 'Xuất sắc 🌟';
+            else if (avgNum >= 8.0) elRating.innerText = 'Học lực giỏi 🏆';
+            else if (avgNum >= 6.5) elRating.innerText = 'Học lực khá 📈';
+            else if (avgNum >= 5.0) elRating.innerText = 'Đạt chuẩn 📚';
+            else elRating.innerText = 'Cần cố gắng 💪';
+        } else {
+            elRating.innerText = '--';
+        }
+    }
+
+    const elHighCount = document.getElementById('statStudentHighCount');
+    if (elHighCount) {
+        elHighCount.innerText = `${highCount} lần đạt điểm giỏi`;
+    }
+
+    // Huy hiệu thành tích học sinh trên header
+    const academicBadge = document.getElementById('studentAcademicBadge');
+    if (academicBadge) {
+        if (totalLoaded >= 10 && (sumScaled / totalLoaded) >= 8.0) {
+            academicBadge.innerHTML = '<i class="ri-medal-fill" style="color:#eab308;"></i> Thủ khoa ôn luyện';
+        } else if (totalLoaded >= 5) {
+            academicBadge.innerHTML = '<i class="ri-award-fill" style="color:#10b981;"></i> Kiên trì luyện đề';
+        } else if (totalLoaded > 0) {
+            academicBadge.innerHTML = '<i class="ri-user-star-line"></i> Tích cực học tập';
+        } else {
+            academicBadge.innerHTML = '<i class="ri-user-smile-line"></i> Thành viên mới';
+        }
+    }
+
     // Cập nhật tab số lượng
     const elAll = document.getElementById('filterCountStudentAll');
     const elHigh = document.getElementById('filterCountStudentHigh');
     const elPass = document.getElementById('filterCountStudentPass');
     const elLow = document.getElementById('filterCountStudentLow');
+    const elTabCount = document.getElementById('tabBadgeHistoryCount');
     if (elAll) elAll.innerText = displayTotal;
     if (elHigh) elHigh.innerText = highCount;
     if (elPass) elPass.innerText = passCount;
     if (elLow) elLow.innerText = lowCount;
+    if (elTabCount) elTabCount.innerText = String(totalLoaded);
+
+    // Cập nhật thanh phân bổ kết quả học tập
+    const distBox = document.getElementById('studentDistributionBox');
+    if (distBox) {
+        if (totalLoaded > 0) {
+            distBox.style.display = 'block';
+            const pctHigh = Math.round((highCount / totalLoaded) * 100);
+            const pctPass = Math.round((passCount / totalLoaded) * 100);
+            const pctLow = Math.max(0, 100 - pctHigh - pctPass);
+
+            const bHigh = document.getElementById('distBarHigh');
+            const bPass = document.getElementById('distBarPass');
+            const bLow = document.getElementById('distBarLow');
+            if (bHigh) bHigh.style.width = pctHigh + '%';
+            if (bPass) bPass.style.width = pctPass + '%';
+            if (bLow) bLow.style.width = pctLow + '%';
+
+            const lHigh = document.getElementById('legHighPct');
+            const lPass = document.getElementById('legPassPct');
+            const lLow = document.getElementById('legLowPct');
+            if (lHigh) lHigh.innerText = pctHigh + '%';
+            if (lPass) lPass.innerText = pctPass + '%';
+            if (lLow) lLow.innerText = pctLow + '%';
+        } else {
+            distBox.style.display = 'none';
+        }
+    }
 }
 
 function setStudentHistoryFilter(filter) {
@@ -4199,8 +4672,17 @@ function renderStudentHistoryList() {
         const scaledNum = parseFloat(scaledScore);
 
         let badgeClass = 'medium';
-        if (scaledNum >= 8.0) badgeClass = 'high';
-        else if (scaledNum < 5.0) badgeClass = 'low';
+        let ratingLabel = 'Đạt chuẩn';
+        if (scaledNum >= 9.0) {
+            badgeClass = 'high';
+            ratingLabel = 'Xuất sắc';
+        } else if (scaledNum >= 8.0) {
+            badgeClass = 'high';
+            ratingLabel = 'Giỏi';
+        } else if (scaledNum < 5.0) {
+            badgeClass = 'low';
+            ratingLabel = 'Cần cố gắng';
+        }
 
         const title = escapeHtml(item.quiz_title || `Đề thi #${item.quiz_id}`);
         const dateStr = formatHistoryDateTime(item.submitted_at || item.timestamp);
@@ -4222,6 +4704,9 @@ function renderStudentHistoryList() {
                             <span style="background: #f1f5f9; padding: 2px 7px; border-radius: 6px; font-weight: 700; color: #475569; font-size: 0.8rem; border: 1px solid #e2e8f0;">
                                 <i class="ri-hashtag"></i> ${escapeHtml(item.quiz_id)}
                             </span>
+                            <span class="student-badge-level" style="font-size: 0.75rem; padding: 1px 8px; border-radius: 999px;">
+                                ${ratingLabel}
+                            </span>
                             <span><i class="ri-checkbox-circle-line" style="color: #10b981;"></i> Đạt: <b>${scoreFraction}</b></span>
                             <span><i class="ri-timer-line" style="color: #0284c7;"></i> Làm trong: <b>${timeStr}</b></span>
                             <span><i class="ri-calendar-line"></i> Nộp lúc: ${dateStr}</span>
@@ -4230,13 +4715,16 @@ function renderStudentHistoryList() {
                 </div>
                 <div class="student-history-actions">
                     <button class="btn-history-action btn-history-review" onclick="openStudentHistoryReview('${item.id}')" title="Xem lại bài làm và lời giải">
-                        <i class="ri-file-list-3-line"></i> <span>Xem lại bài làm</span>
+                        <i class="ri-file-list-3-line"></i> <span>Xem bài làm</span>
                     </button>
                     <button class="btn-history-action btn-history-retry" onclick="retakeHistoryQuiz('${escapeHtml(item.quiz_id)}')" title="Làm lại đề thi này">
-                        <i class="ri-refresh-line"></i> <span>Làm lại đề</span>
+                        <i class="ri-refresh-line"></i> <span>Làm lại</span>
+                    </button>
+                    <button class="btn-history-action btn-history-print" onclick="printStudentExamSummary('${item.id}')" title="In phiếu báo kết quả bài thi này">
+                        <i class="ri-printer-line"></i> <span>In kết quả</span>
                     </button>
                     <button class="btn-history-action btn-history-delete" onclick="deleteStudentHistoryItem('${item.id}')" title="Xóa bài thi này khỏi lịch sử">
-                        <i class="ri-delete-bin-line"></i>
+                        <i class="ri-delete-bin-line"></i> <span>Xóa</span>
                     </button>
                 </div>
             </div>
@@ -6451,9 +6939,74 @@ async function changeAdminPassword() {
     }
 }
 
+function formatFileSizeCompact(bytes) {
+    if (!bytes || bytes < 1024) return `${bytes || 0} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function handleUploadFileSelection(file, fromDrop) {
+    const fileInput = document.getElementById('fileInput');
+    const dropzone = document.getElementById('uploadDropzone');
+    const emptyState = document.getElementById('dropzoneEmptyState');
+    const fileState = document.getElementById('dropzoneFileState');
+    const nameLabel = document.getElementById('fileInputNameLabel');
+    const sizeLabel = document.getElementById('fileInputSizeLabel');
+    const fileIcon = document.getElementById('dropzoneFileIcon');
+
+    if (!file) {
+        if (dropzone) dropzone.classList.remove('has-file');
+        if (emptyState) emptyState.style.display = 'flex';
+        if (fileState) fileState.style.display = 'none';
+        return;
+    }
+
+    if (fromDrop && fileInput && typeof DataTransfer !== 'undefined') {
+        try {
+            const dt = new DataTransfer();
+            dt.items.add(file);
+            fileInput.files = dt.files;
+        } catch (e) {}
+    }
+
+    const ext = (file.name || '').split('.').pop().toLowerCase();
+    let iconClass = 'ri-file-text-line';
+    let iconColor = '#1d4ed8';
+    if (ext === 'docx' || ext === 'doc') {
+        iconClass = 'ri-file-word-2-line';
+        iconColor = '#1d4ed8';
+    } else if (ext === 'pdf') {
+        iconClass = 'ri-file-pdf-2-line';
+        iconColor = '#dc2626';
+    } else if (['png', 'jpg', 'jpeg', 'webp'].includes(ext)) {
+        iconClass = 'ri-image-line';
+        iconColor = '#475569';
+    }
+
+    if (fileIcon) {
+        fileIcon.innerHTML = `<i class="${iconClass}"></i>`;
+        fileIcon.style.color = iconColor;
+    }
+    if (nameLabel) nameLabel.textContent = file.name || 'Tệp đã chọn';
+    if (sizeLabel) sizeLabel.textContent = `${formatFileSizeCompact(file.size)} • Sẵn sàng bóc tách`;
+    if (dropzone) dropzone.classList.add('has-file');
+    if (emptyState) emptyState.style.display = 'none';
+    if (fileState) fileState.style.display = 'flex';
+}
+
+function clearUploadFileSelection(event) {
+    if (event) {
+        event.preventDefault();
+        event.stopPropagation();
+    }
+    const fileInput = document.getElementById('fileInput');
+    if (fileInput) fileInput.value = '';
+    handleUploadFileSelection(null, false);
+}
+
 async function uploadFile() {
     const fileInput = document.getElementById('fileInput');
-    if (!fileInput.files[0]) { alert("Vui lòng chọn file .docx hoặc .pdf!"); return; }
+    if (!fileInput.files[0]) { alert("Vui lòng chọn tệp Word, PDF hoặc ảnh trước khi bóc tách."); return; }
     
     const file = fileInput.files[0];
     const selectedFileName = file.name || "";
@@ -6477,7 +7030,7 @@ async function uploadFile() {
         loadingOverlay.style.display = 'flex';
         progressBar.style.width = '35%';
         progressText.innerText = '35%';
-        statusText.innerText = '⚙️ Đang gửi file lên máy chủ và mở Studio...';
+        statusText.innerText = 'Đang gửi tệp lên máy chủ và mở Studio...';
     }
 
     try {

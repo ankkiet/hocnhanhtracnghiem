@@ -49,7 +49,7 @@
     --exp-font-ui: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     --exp-font-paper: 'Times New Roman', Times, serif;
 
-    --sidebar-width: 410px;
+    --sidebar-width: 340px;
 }
 
 * {
@@ -208,44 +208,41 @@ body {
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    padding: 9px 18px;
-    background: linear-gradient(135deg, #1d4ed8, #2563eb);
+    height: 36px;
+    padding: 0 14px;
+    background: #1d4ed8;
     color: #ffffff;
     border: none;
-    border-radius: 10px;
-    font-size: 0.9rem;
-    font-weight: 600;
+    border-radius: 8px;
+    font-size: 0.875rem;
+    font-weight: 500;
     cursor: pointer;
-    box-shadow: 0 4px 8px -1px rgba(37, 99, 235, 0.3);
-    transition: all 0.2s ease;
+    transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .btn-action-docx:hover {
-    background: linear-gradient(135deg, #1e40af, #1d4ed8);
-    transform: translateY(-1px);
-    box-shadow: 0 6px 12px -2px rgba(37, 99, 235, 0.4);
+    background: #1e40af;
 }
 
 .btn-action-pdf {
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    padding: 9px 18px;
-    background: linear-gradient(135deg, #dc2626, #ef4444);
-    color: #ffffff;
-    border: none;
-    border-radius: 10px;
-    font-size: 0.9rem;
-    font-weight: 600;
+    height: 36px;
+    padding: 0 14px;
+    background: #ffffff;
+    color: #111827;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    font-size: 0.875rem;
+    font-weight: 500;
     cursor: pointer;
-    box-shadow: 0 4px 8px -1px rgba(220, 38, 38, 0.25);
-    transition: all 0.2s ease;
+    transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1), border-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .btn-action-pdf:hover {
-    background: linear-gradient(135deg, #b91c1c, #dc2626);
-    transform: translateY(-1px);
-    box-shadow: 0 6px 12px -2px rgba(220, 38, 38, 0.35);
+    background: #f8fafc;
+    border-color: #94a3b8;
 }
 
 /* ================= MAIN CONTAINER ================= */
@@ -306,17 +303,15 @@ body {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    font-size: 0.82rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    color: #475569;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: #111827;
     margin-bottom: 10px;
 }
 
 .config-label i {
     font-size: 1rem;
-    color: var(--exp-primary);
+    color: #64748b;
 }
 
 /* Radio Cards (2 columns) */
@@ -1429,11 +1424,11 @@ input:disabled + .slider-ui {
 
         <div class="export-navbar-right">
             <button type="button" class="btn-action-pdf" id="btnPrintPdf" title="In trực tiếp hoặc lưu dưới dạng PDF chuẩn">
-                <i class="ri-printer-line"></i> Xuất PDF / in ngay
+                <i class="ri-printer-line"></i> Xuất PDF / in
             </button>
             <div class="btn-docx-wrapper" id="btnDocxWrapper">
                 <button type="button" class="btn-action-docx" id="btnDownloadDocx" title="Tải file Microsoft Word .docx">
-                    <i class="ri-file-word-2-line"></i> Tải file Word (.docx)
+                    <i class="ri-file-word-2-line"></i> Tải Word (.docx)
                 </button>
                 <div class="docx-dropdown-menu" id="docxDropdownMenu" style="display: none;">
                     <button type="button" class="docx-menu-item" id="menuDownloadBundle">
@@ -1472,12 +1467,12 @@ input:disabled + .slider-ui {
                         <label class="radio-card active" id="cardAudienceTeacher">
                             <input type="radio" name="targetAudience" value="teacher" checked>
                             <span class="radio-card-title"><i class="ri-user-star-line"></i> Giáo viên</span>
-                            <span class="radio-card-desc">Có đáp án đỏ, bảng đáp án và lời giải.</span>
+                            <span class="radio-card-desc">Có đáp án đỏ, bảng đáp án và lời giải</span>
                         </label>
                         <label class="radio-card" id="cardAudienceStudent">
                             <input type="radio" name="targetAudience" value="student">
                             <span class="radio-card-title"><i class="ri-graduation-cap-line"></i> Học sinh</span>
-                            <span class="radio-card-desc">Đề sạch làm bài, không hiện đáp án.</span>
+                            <span class="radio-card-desc">Đề sạch làm bài, không hiện đáp án</span>
                         </label>
                     </div>
                 </div>
@@ -1491,13 +1486,13 @@ input:disabled + .slider-ui {
                     <div class="radio-cards-grid">
                         <label class="radio-card active" id="cardLayoutCompact">
                             <input type="radio" name="layoutMode" value="compact" checked>
-                            <span class="radio-card-title"><i class="ri-leaf-line" style="color: #16a34a;"></i> Tiết kiệm giấy</span>
-                            <span class="radio-card-desc">Lề hẹp 1.4cm, chữ 10.5pt, giảm trang in.</span>
+                            <span class="radio-card-title"><i class="ri-leaf-line"></i> Tiết kiệm giấy</span>
+                            <span class="radio-card-desc">Lề hẹp 1.4cm, chữ 10.5pt, giảm trang in</span>
                         </label>
                         <label class="radio-card" id="cardLayoutStandard">
                             <input type="radio" name="layoutMode" value="standard">
-                            <span class="radio-card-title"><i class="ri-layout-masonry-line" style="color: #2563eb;"></i> Tiêu chuẩn</span>
-                            <span class="radio-card-desc">Lề 2.0cm, chữ 11pt, giãn dòng 1.2.</span>
+                            <span class="radio-card-title"><i class="ri-layout-masonry-line"></i> Tiêu chuẩn</span>
+                            <span class="radio-card-desc">Lề 2.0cm, chữ 11pt, giãn dòng 1.2</span>
                         </label>
                     </div>
                 </div>

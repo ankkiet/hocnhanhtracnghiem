@@ -286,9 +286,9 @@
     <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap">
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
     <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap"></noscript>
-    <link rel="preload" as="style" href="/style.css?v=20261117_submissions_v1">
-    <link rel="stylesheet" href="/style.css?v=20261117_submissions_v1" media="print" onload="this.media='all'">
-    <noscript><link rel="stylesheet" href="/style.css?v=20261117_submissions_v1"></noscript>
+    <link rel="preload" as="style" href="/style.css?v=20261126_unslop_v2">
+    <link rel="stylesheet" href="/style.css?v=20261126_unslop_v2" media="print" onload="this.media='all'">
+    <noscript><link rel="stylesheet" href="/style.css?v=20261126_unslop_v2"></noscript>
     <link rel="preload" as="style" href="https://cdn.jsdelivr.net/npm/remixicon@4.5.0/fonts/remixicon.css">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/remixicon@4.5.0/fonts/remixicon.css" media="print" onload="this.media='all'">
     <noscript><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/remixicon@4.5.0/fonts/remixicon.css"></noscript>
@@ -3556,57 +3556,57 @@ body.minimal-mode #publicLandingExtras {
 <!-- Màn hình Quản trị viên (Admin) -->
 <div id="adminContainer" class="container" style="display:none; max-width: 900px; margin-top: 5vh;">
     <div class="navbar">
-        <h2 style="color: var(--danger); margin: 0;">🛡️ Bảng điều khiển quản trị viên</h2>
+        <h2 style="color: #111827; margin: 0; font-weight: 600; display: flex; align-items: center; gap: 8px;"><i class="ri-shield-user-line" style="color: #dc2626;"></i> Bảng điều khiển quản trị viên</h2>
         <button class="btn-outline" onclick="logout()">Đăng xuất</button>
     </div>
     <div class="card">
-        <p style="font-weight: 600; margin-top: 0; font-size: 1.1rem;">Cấu hình đa khóa Gemini API (tránh quá tải):</p>
+        <p style="font-weight: 600; margin-top: 0; font-size: 1.05rem;">Cấu hình đa khóa Gemini API (tránh quá tải)</p>
         <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 15px;">
-            <input type="password" id="newApiKeyInput" placeholder="Nhập 1 Gemini API key mới..." style="flex: 1; min-width: 200px;">
+            <input type="password" id="newApiKeyInput" placeholder="Nhập Gemini API key mới" style="flex: 1; min-width: 200px;">
             <button class="btn-primary" onclick="addApiKey()">Thêm key</button>
         </div>
         <div id="apiKeyList" style="display: flex; flex-direction: column; gap: 8px;"></div>
-        <p style="font-size: 0.9rem; color: var(--text-muted); margin-top: 15px;">Hệ thống sẽ tự động dùng key tiếp theo nếu key trước đó bị lỗi hoặc quá tải (lỗi 429/503).</p>
+        <p style="font-size: 0.9rem; color: var(--text-muted); margin-top: 15px;">Hệ thống tự động chuyển sang key tiếp theo nếu key trước đó gặp lỗi 429 hoặc 503.</p>
     </div>
 
     <!-- CARD THEO DÕI QUOTA & CHI PHÍ GEMINI -->
     <div class="card" id="adminGeminiAnalyticsCard">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 8px;">
-            <p style="font-weight: 700; margin: 0; font-size: 1.15rem; color: #1e293b; display: flex; align-items: center; gap: 8px;">
-                <i class="ri-dashboard-2-line" style="color: #2563eb;"></i> Giám sát quota & chi phí Gemini AI
+            <p style="font-weight: 600; margin: 0; font-size: 1.1rem; color: #111827; display: flex; align-items: center; gap: 8px;">
+                <i class="ri-dashboard-2-line" style="color: #64748b;"></i> Giám sát quota &amp; chi phí Gemini AI
             </p>
-            <button class="btn-outline" style="padding: 4px 12px; font-size: 0.85rem; border-color: #2563eb; color: #2563eb;" onclick="loadAdminGeminiStats()">
+            <button class="btn-outline" style="padding: 6px 12px; font-size: 0.85rem;" onclick="loadAdminGeminiStats()">
                 <i class="ri-refresh-line"></i> Làm mới dữ liệu
             </button>
         </div>
 
         <!-- 4 KPI Cards -->
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 20px;">
-            <div style="background: #eff6ff; border: 1px solid #bfdbfe; padding: 14px; border-radius: 10px;">
-                <div style="font-size: 0.82rem; font-weight: 600; color: #1e40af; margin-bottom: 4px;">LƯỢT GỌI HÔM NAY</div>
-                <div id="statCallsToday" style="font-size: 1.5rem; font-weight: 800; color: #1d4ed8;">0</div>
-                <div id="statAllTimeCalls" style="font-size: 0.75rem; color: #60a5fa; margin-top: 4px;">Tổng lịch sử: 0 lượt</div>
+            <div style="background: #f8fafc; border: 1px solid #e2e8f0; padding: 14px; border-radius: 10px;">
+                <div style="font-size: 0.8rem; font-weight: 500; color: #64748b; margin-bottom: 4px;">Lượt gọi hôm nay</div>
+                <div id="statCallsToday" style="font-size: 1.5rem; font-weight: 600; color: #111827; font-variant-numeric: tabular-nums;">0</div>
+                <div id="statAllTimeCalls" style="font-size: 0.78rem; color: #64748b; margin-top: 4px; font-variant-numeric: tabular-nums;">Tổng lịch sử: 0 lượt</div>
             </div>
-            <div style="background: #f0fdf4; border: 1px solid #bbf7d0; padding: 14px; border-radius: 10px;">
-                <div style="font-size: 0.82rem; font-weight: 600; color: #166534; margin-bottom: 4px;">TỶ LỆ THÀNH CÔNG</div>
-                <div id="statSuccessRate" style="font-size: 1.5rem; font-weight: 800; color: #15803d;">100%</div>
-                <div id="statSuccessCount" style="font-size: 0.75rem; color: #4ade80; margin-top: 4px;">0 lượt thành công</div>
+            <div style="background: #f8fafc; border: 1px solid #e2e8f0; padding: 14px; border-radius: 10px;">
+                <div style="font-size: 0.8rem; font-weight: 500; color: #64748b; margin-bottom: 4px;">Tỷ lệ thành công</div>
+                <div id="statSuccessRate" style="font-size: 1.5rem; font-weight: 600; color: #16a34a; font-variant-numeric: tabular-nums;">100%</div>
+                <div id="statSuccessCount" style="font-size: 0.78rem; color: #64748b; margin-top: 4px; font-variant-numeric: tabular-nums;">0 lượt thành công</div>
             </div>
-            <div style="background: #fef2f2; border: 1px solid #fecaca; padding: 14px; border-radius: 10px;">
-                <div style="font-size: 0.82rem; font-weight: 600; color: #991b1b; margin-bottom: 4px;">LỖI QUOTA 429 HÔM NAY</div>
-                <div id="statErrors429" style="font-size: 1.5rem; font-weight: 800; color: #dc2626;">0</div>
-                <div id="statWarningKeys" style="font-size: 0.75rem; color: #f87171; margin-top: 4px;">0 key quá tải</div>
+            <div style="background: #f8fafc; border: 1px solid #e2e8f0; padding: 14px; border-radius: 10px;">
+                <div style="font-size: 0.8rem; font-weight: 500; color: #64748b; margin-bottom: 4px;">Lỗi quota 429 hôm nay</div>
+                <div id="statErrors429" style="font-size: 1.5rem; font-weight: 600; color: #dc2626; font-variant-numeric: tabular-nums;">0</div>
+                <div id="statWarningKeys" style="font-size: 0.78rem; color: #64748b; margin-top: 4px; font-variant-numeric: tabular-nums;">0 key quá tải</div>
             </div>
-            <div style="background: #faf5ff; border: 1px solid #e9d5ff; padding: 14px; border-radius: 10px;">
-                <div style="font-size: 0.82rem; font-weight: 600; color: #6b21a8; margin-bottom: 4px;">ƯỚC TÍNH CHI PHÍ</div>
-                <div id="statCostToday" style="font-size: 1.35rem; font-weight: 800; color: #7e22ce;">$0.00</div>
-                <div id="statCostVnd" style="font-size: 0.75rem; color: #a855f7; margin-top: 4px;">0 VNĐ (Free Tier)</div>
+            <div style="background: #f8fafc; border: 1px solid #e2e8f0; padding: 14px; border-radius: 10px;">
+                <div style="font-size: 0.8rem; font-weight: 500; color: #64748b; margin-bottom: 4px;">Ước tính chi phí</div>
+                <div id="statCostToday" style="font-size: 1.5rem; font-weight: 600; color: #111827; font-variant-numeric: tabular-nums;">$0.00</div>
+                <div id="statCostVnd" style="font-size: 0.78rem; color: #64748b; margin-top: 4px; font-variant-numeric: tabular-nums;">0 VNĐ (Free Tier)</div>
             </div>
         </div>
 
         <!-- BẢNG TÌNH TRẠNG CÁC API KEY -->
         <div style="margin-bottom: 20px;">
-            <p style="font-weight: 600; font-size: 0.95rem; color: #334155; margin-bottom: 8px;">🔑 Tình trạng chi tiết từng API key (nhận diện key sắp hết quota):</p>
+            <p style="font-weight: 600; font-size: 0.95rem; color: #334155; margin-bottom: 8px; display: flex; align-items: center; gap: 6px;"><i class="ri-key-2-line" style="color: #64748b;"></i> Tình trạng chi tiết từng API key (nhận diện key sắp hết quota)</p>
             <div style="overflow-x: auto; border: 1px solid #e2e8f0; border-radius: 8px;">
                 <table style="width: 100%; border-collapse: collapse; font-size: 0.88rem; text-align: left;">
                     <thead>
@@ -3629,7 +3629,7 @@ body.minimal-mode #publicLandingExtras {
 
         <!-- BẢNG LỊCH SỬ LỖI THEO NGÀY -->
         <div>
-            <p style="font-weight: 600; font-size: 0.95rem; color: #334155; margin-bottom: 8px;">📅 Lịch sử số lượt gọi & lỗi theo ngày (14 ngày qua):</p>
+            <p style="font-weight: 600; font-size: 0.95rem; color: #334155; margin-bottom: 8px; display: flex; align-items: center; gap: 6px;"><i class="ri-calendar-line" style="color: #64748b;"></i> Lịch sử số lượt gọi &amp; lỗi theo ngày (14 ngày qua)</p>
             <div style="overflow-x: auto; border: 1px solid #e2e8f0; border-radius: 8px;">
                 <table style="width: 100%; border-collapse: collapse; font-size: 0.88rem; text-align: left;">
                     <thead>
@@ -3651,21 +3651,21 @@ body.minimal-mode #publicLandingExtras {
     </div>
 
     <div class="card">
-        <p style="font-weight: 600; margin-top: 0; font-size: 1.1rem; display: flex; align-items: center; gap: 8px;">
+        <p style="font-weight: 600; margin-top: 0; font-size: 1.05rem; display: flex; align-items: center; gap: 8px;">
             <svg viewBox="0 0 24 24" width="20" height="20">
                 <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
                 <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
                 <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/>
                 <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/>
             </svg>
-            Cấu hình đăng nhập Google (OAuth 2.0 Client ID):
+            Cấu hình đăng nhập Google (OAuth 2.0 Client ID)
         </p>
         <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 10px;">
-            <input type="text" id="adminGoogleClientId" placeholder="Nhập Google OAuth Client ID (.apps.googleusercontent.com)..." style="flex: 1; min-width: 250px;">
+            <input type="text" id="adminGoogleClientId" placeholder="Nhập Google OAuth Client ID (.apps.googleusercontent.com)" style="flex: 1; min-width: 250px;">
             <button class="btn-primary" onclick="saveAdminGoogleClientId()">Lưu Client ID</button>
         </div>
         <p style="font-size: 0.85rem; color: var(--text-muted); margin: 0;">
-            👑 Quản trị viên tối cao: <strong style="color: var(--danger);">kiet0905478167@gmail.com</strong> (luôn có toàn quyền quản trị).
+            Quản trị viên hệ thống: <strong style="color: #111827;">kiet0905478167@gmail.com</strong> (luôn có toàn quyền quản trị).
         </p>
     </div>
 
@@ -3733,8 +3733,8 @@ body.minimal-mode #publicLandingExtras {
         <div style="width: 76px; height: 76px; border-radius: 50%; background: #ffffff; border: 2.5px solid #e0f2fe; box-shadow: 0 4px 16px rgba(2, 132, 199, 0.2); overflow: hidden; display: flex; align-items: center; justify-content: center; margin: 0 auto 16px auto; padding: 6px; box-sizing: border-box;">
             <img src="/logohocnhanhtn.png" alt="HocNhanhTN" style="width: 100%; height: 100%; object-fit: contain;">
         </div>
-        <h2 style="color: var(--azota-primary); margin-top:0; font-size: 1.6rem;">Chào mừng bạn đến với HocNhanhTN!</h2>
-        <p style="font-size: 1.02rem; color: #64748b; margin-bottom: 20px;" id="welcomeMsgText">Hệ thống học nhanh trắc nghiệm cho học sinh & giáo viên. Vui lòng nhập họ tên hoặc bấm "Bắt đầu" để làm bài.</p>
+        <h2 style="color: #111827; margin-top:0; font-size: 1.45rem; font-weight: 600;">Sẵn sàng làm bài thi</h2>
+        <p style="font-size: 0.98rem; color: #64748b; margin-bottom: 20px;" id="welcomeMsgText">Hệ thống học nhanh trắc nghiệm cho học sinh &amp; giáo viên. Vui lòng nhập họ tên hoặc bấm "Bắt đầu" để làm bài.</p>
         
         <!-- Banner Lịch mở / đóng ca thi -->
         <div id="examTimeWindowNotice" style="display: none; max-width: 480px; margin: 0 auto 16px auto; border-radius: 12px; padding: 12px 16px; text-align: left; line-height: 1.5; font-size: 0.9rem;"></div>
@@ -3916,142 +3916,509 @@ body.minimal-mode #publicLandingExtras {
         <button id="btnShuffle" class="btn-primary" onclick="shuffleQuiz()" style="display: none;"><i class="ri-shuffle-line"></i> Trộn đề</button>
     </div>
 
-    <!-- Bảng điều khiển Học sinh: Vào thi & Lịch sử làm bài -->
+    <!-- Bảng điều khiển học sinh: Vào thi & góc học tập chuyên sâu -->
     <div id="studentDashboard" class="student-dashboard-card" style="display:none; margin-top: 10px;">
         
-        <!-- Header: Lời chào và Ô nhập mã đề thi nhanh -->
-        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; margin-bottom: 22px;">
-            <div style="display: flex; align-items: center; gap: 14px;">
-                <div style="width: 52px; height: 52px; border-radius: 14px; background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%); color: #1d4ed8; display: flex; align-items: center; justify-content: center; font-size: 1.8rem; flex-shrink: 0; box-shadow: 0 2px 8px rgba(37,99,235,0.15);">
-                    <i class="ri-graduation-cap-fill"></i>
+        <!-- 1. Thẻ hồ sơ học sinh & tương tác -->
+        <div class="student-profile-hero">
+            <div class="student-profile-main">
+                <div class="student-avatar-wrap">
+                    <div class="student-avatar-circle" id="studentHeroAvatar">H</div>
+                    <span class="student-status-indicator" title="Tài khoản đang hoạt động"></span>
                 </div>
-                <div>
-                    <h2 style="color: var(--azota-primary); margin: 0; font-size: 1.45rem; font-weight: 800; display: flex; align-items: center; gap: 8px;">
-                        <span>Góc học tập &amp; lịch sử làm bài</span>
-                    </h2>
-                    <p style="color: #64748b; font-size: 0.92rem; margin: 3px 0 0 0;">
-                        Xin chào <b id="studentGreetingName" style="color: #0f172a;">học sinh</b>! Dưới đây là bảng điểm và lịch sử các bài thi bạn đã hoàn thành (lưu trữ trong 30 ngày gần nhất).
-                    </p>
-                </div>
-            </div>
-            
-            <!-- Hộp nhập mã đề thi nhanh -->
-            <div style="display: flex; gap: 8px; flex-grow: 1; max-width: 440px; min-width: 280px; align-items: center;">
-                <div style="position: relative; flex: 1;">
-                    <i class="ri-key-2-line" style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: #94a3b8; font-size: 1.1rem;"></i>
-                    <input type="text" id="joinQuizCode" placeholder="Nhập mã đề (VD: AAA-111) hoặc link..." onkeydown="if(event.key==='Enter'){event.preventDefault();joinQuizByCode('joinQuizCode');}" style="width: 100%; margin: 0; padding: 10px 14px 10px 36px; border-radius: 8px; border: 1.5px solid #cbd5e1; font-size: 0.95rem; box-sizing: border-box;">
-                </div>
-                <button class="btn-primary" onclick="joinQuizByCode('joinQuizCode')" style="white-space: nowrap; border-radius: 8px; padding: 10px 18px; font-weight: 700; background: #1976d2; margin: 0; height: 42px;">
-                    <i class="ri-arrow-right-line"></i> Vào thi
-                </button>
-            </div>
-        </div>
-
-        <!-- Stats Strip: Thống kê thành tích học sinh -->
-        <div class="azota-stats-strip">
-            <div class="azota-stat-box">
-                <div class="val" id="statStudentTotalTests" style="color: #2563eb;">0</div>
-                <div class="lbl">Bài thi đã làm</div>
-            </div>
-            <div class="azota-stat-box">
-                <div class="val" id="statStudentAvgScore" style="color: #0284c7;">--</div>
-                <div class="lbl">Điểm trung bình (thang 10)</div>
-            </div>
-            <div class="azota-stat-box">
-                <div class="val" id="statStudentMaxScore" style="color: #10b981;">--</div>
-                <div class="lbl">Điểm cao nhất</div>
-            </div>
-            <div class="azota-stat-box">
-                <div class="val" id="statStudentPassedRate" style="color: #8b5cf6;">--%</div>
-                <div class="lbl">Tỷ lệ đạt (≥ 5.0đ)</div>
-            </div>
-        </div>
-
-        <!-- Toolbar: Search + Filter Tabs -->
-        <div class="azota-toolbar" style="margin-top: 18px;">
-            <div class="azota-search-box">
-                <i class="ri-search-line"></i>
-                <input type="text" id="studentHistorySearchInput" class="azota-search-input" placeholder="Tìm kiếm bài thi theo tên hoặc mã đề..." oninput="filterStudentHistory()">
-            </div>
-            <div class="azota-filter-tabs">
-                <button class="azota-tab-btn active" data-filter="all" onclick="setStudentHistoryFilter('all')">
-                    Tất cả (<span id="filterCountStudentAll">0</span>)
-                </button>
-                <button class="azota-tab-btn" data-filter="high" onclick="setStudentHistoryFilter('high')">
-                    Giỏi (≥ 8.0) (<span id="filterCountStudentHigh">0</span>)
-                </button>
-                <button class="azota-tab-btn" data-filter="pass" onclick="setStudentHistoryFilter('pass')">
-                    Đạt (5.0 - 7.9) (<span id="filterCountStudentPass">0</span>)
-                </button>
-                <button class="azota-tab-btn" data-filter="low" onclick="setStudentHistoryFilter('low')">
-                    Cần cố gắng (&lt; 5.0) (<span id="filterCountStudentLow">0</span>)
-                </button>
-            </div>
-            <div class="azota-sort-control">
-                <div class="azota-sort-pill" title="Sắp xếp danh sách bài thi">
-                    <i class="ri-arrow-up-down-line azota-sort-icon"></i>
-                    <span class="azota-sort-label">Sắp xếp:</span>
-                    <div class="azota-sort-select-wrapper">
-                        <select id="studentHistorySortSelect" class="azota-sort-select" onchange="renderStudentHistoryList()" aria-label="Sắp xếp danh sách bài thi đã làm">
-                            <option value="date_desc" selected>Mới làm gần nhất</option>
-                            <option value="date_asc">Cũ nhất trước</option>
-                            <option value="score_desc">Điểm cao nhất</option>
-                            <option value="score_asc">Điểm thấp nhất</option>
-                        </select>
-                        <i class="ri-arrow-down-s-line azota-sort-chevron"></i>
+                <div class="student-profile-text">
+                    <div class="student-profile-name-row">
+                        <h2 class="student-profile-name" id="studentGreetingName">Học sinh</h2>
+                        <span class="student-badge-role"><i class="ri-graduation-cap-line"></i> Học sinh</span>
+                        <span class="student-badge-level" id="studentAcademicBadge"><i class="ri-award-line"></i> Thành viên tích cực</span>
+                    </div>
+                    <div class="student-meta-chips">
+                        <span class="student-meta-chip" id="chipSchoolWrap" title="Trường học">
+                            <i class="ri-building-4-line"></i> <span id="studentDisplaySchool">Chưa cập nhật trường</span>
+                        </span>
+                        <span class="student-meta-chip" id="chipClassWrap" title="Lớp học">
+                            <i class="ri-team-line"></i> <span id="studentDisplayClass">Chưa cập nhật lớp</span>
+                        </span>
+                        <span class="student-meta-chip" id="chipPhoneWrap" title="Số điện thoại liên hệ">
+                            <i class="ri-phone-line"></i> <span id="studentDisplayPhone">Chưa cập nhật SĐT</span>
+                        </span>
+                        <span class="student-meta-chip" id="chipEmailWrap" title="Email tài khoản">
+                            <i class="ri-mail-line"></i> <span id="studentDisplayEmail">hocsinh@hocnhanhtn.vn</span>
+                        </span>
                     </div>
                 </div>
             </div>
-            <button class="btn-outline" onclick="loadStudentHistory(true)" style="padding: 8px 14px; font-size: 0.88rem; border-radius: 8px; margin: 0; background: white;" title="Tải lại lịch sử">
-                <i class="ri-refresh-line"></i> Làm mới
+            <div class="student-profile-actions">
+                <button type="button" class="btn-student-edit-profile" onclick="openStudentEditProfileModal()" title="Cập nhật họ tên, lớp, trường học">
+                    <i class="ri-edit-line"></i> <span>Chỉnh sửa thông tin</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- 2. Hộp vào phòng thi nhanh -->
+        <div class="student-quick-join-bar">
+            <div class="quick-join-desc">
+                <div class="quick-join-icon"><i class="ri-key-2-line"></i></div>
+                <div>
+                    <strong style="color: #0f172a; font-size: 0.98rem; display: block;">Vào phòng thi trực tuyến</strong>
+                    <span style="color: #64748b; font-size: 0.85rem;">Nhập mã phòng thi (VD: AAA-111) hoặc dán link phòng thi do thầy cô gửi</span>
+                </div>
+            </div>
+            <div class="quick-join-input-group">
+                <div class="quick-join-input-wrap">
+                    <i class="ri-links-line quick-join-prefix-icon"></i>
+                    <input type="text" id="joinQuizCode" class="input quick-join-input" placeholder="Nhập mã đề hoặc dán link phòng thi..." onkeydown="if(event.key==='Enter'){event.preventDefault();joinQuizByCode('joinQuizCode');}">
+                    <button type="button" class="quick-join-paste-btn" onclick="pasteQuickJoinCode()" title="Dán nhanh từ bộ nhớ tạm">
+                        <i class="ri-clipboard-line"></i> <span>Dán</span>
+                    </button>
+                </div>
+                <button class="btn-primary quick-join-submit-btn" onclick="joinQuizByCode('joinQuizCode')">
+                    <i class="ri-arrow-right-line"></i> <span>Vào thi</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- 3. Banner cảnh báo bài thi dở dang (Nếu có) -->
+        <div id="studentResumeNotice" class="student-resume-banner" style="display:none;">
+            <div style="display:flex; align-items:center; gap:12px;">
+                <div style="width:38px; height:38px; border-radius:10px; background:#fef3c7; color:#d97706; display:flex; align-items:center; justify-content:center; font-size:1.3rem; flex-shrink:0;">
+                    <i class="ri-timer-flash-line"></i>
+                </div>
+                <div>
+                    <strong style="color:#92400e; font-size:0.94rem;">Bạn có bài thi đang làm dở dang!</strong>
+                    <p id="studentResumeText" style="margin:2px 0 0 0; color:#b45309; font-size:0.85rem;">Hệ thống ghi nhận bài thi chưa nộp được lưu tạm thời gian và câu trả lời trên thiết bị này.</p>
+                </div>
+            </div>
+            <button type="button" id="btnStudentResumeExam" class="btn-student-resume" onclick="resumePendingStudentExam()">
+                <i class="ri-play-circle-line"></i> Tiếp tục làm bài
             </button>
         </div>
 
-        <!-- Container danh sách lịch sử bài thi -->
-        <div id="studentHistoryList" style="margin-top: 16px;"></div>
+        <!-- 4. Thanh chuyển tab tính năng học sinh -->
+        <div class="student-main-tabs">
+            <button type="button" class="student-main-tab active" id="tabBtnHistory" onclick="switchStudentTab('history')">
+                <i class="ri-history-line"></i> <span>Lịch sử &amp; bảng điểm</span>
+                <span class="student-tab-counter" id="tabBadgeHistoryCount">0</span>
+            </button>
+            <button type="button" class="student-main-tab" id="tabBtnPractice" onclick="switchStudentTab('practice')">
+                <i class="ri-compass-3-line"></i> <span>Kho đề ôn luyện GDPT 2018</span>
+                <span class="student-tab-badge-new">Mới</span>
+            </button>
+            <button type="button" class="student-main-tab" id="tabBtnAccount" onclick="switchStudentTab('account')">
+                <i class="ri-shield-user-line"></i> <span>Hồ sơ &amp; bảo mật</span>
+            </button>
+        </div>
 
+        <!-- ================= PANE 1: LỊCH SỬ & BẢNG ĐIỂM ================= -->
+        <div id="studentTabSectionHistory" class="student-tab-pane active">
+            <!-- Stats Strip: Thống kê thành tích học sinh -->
+            <div class="azota-stats-strip">
+                <div class="azota-stat-box">
+                    <div class="val" id="statStudentTotalTests" style="color: #2563eb;">0</div>
+                    <div class="lbl">Bài thi đã làm</div>
+                    <div class="sub-lbl" id="statStudentTotalTime" style="font-size: 0.75rem; color: #64748b; margin-top: 2px;">0 phút ôn luyện</div>
+                </div>
+                <div class="azota-stat-box">
+                    <div class="val" id="statStudentAvgScore" style="color: #0284c7;">--</div>
+                    <div class="lbl">Điểm trung bình (thang 10)</div>
+                    <div class="sub-lbl" id="statStudentAcademicRating" style="font-size: 0.75rem; color: #0284c7; font-weight: 700; margin-top: 2px;">--</div>
+                </div>
+                <div class="azota-stat-box">
+                    <div class="val" id="statStudentMaxScore" style="color: #10b981;">--</div>
+                    <div class="lbl">Điểm cao nhất</div>
+                    <div class="sub-lbl" id="statStudentHighCount" style="font-size: 0.75rem; color: #10b981; font-weight: 700; margin-top: 2px;">0 lần đạt điểm giỏi</div>
+                </div>
+                <div class="azota-stat-box">
+                    <div class="val" id="statStudentPassedRate" style="color: #8b5cf6;">--%</div>
+                    <div class="lbl">Tỷ lệ đạt (≥ 5.0 điểm)</div>
+                    <div class="sub-lbl" id="statStudentPassSub" style="font-size: 0.75rem; color: #8b5cf6; margin-top: 2px;">Tiến độ đạt chuẩn</div>
+                </div>
+            </div>
+
+            <!-- Performance Distribution Mini Bar (Thanh phân bổ kết quả học tập) -->
+            <div id="studentDistributionBox" class="student-distribution-box" style="margin-top: 14px; display: none;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 0.85rem;">
+                    <span style="font-weight: 700; color: #334155; display: flex; align-items: center; gap: 6px;">
+                        <i class="ri-bar-chart-horizontal-line" style="color: #2563eb;"></i> Phân bổ kết quả bài thi
+                    </span>
+                    <span id="studentDistributionHint" style="color: #64748b; font-size: 0.8rem;">Dựa trên các bài thi đã làm</span>
+                </div>
+                <div class="student-dist-bar-track">
+                    <div id="distBarHigh" class="student-dist-segment seg-high" style="width: 0%;" title="Giỏi (≥ 8.0)"></div>
+                    <div id="distBarPass" class="student-dist-segment seg-pass" style="width: 0%;" title="Đạt (5.0 - 7.9)"></div>
+                    <div id="distBarLow" class="student-dist-segment seg-low" style="width: 0%;" title="Cần cố gắng (< 5.0)"></div>
+                </div>
+                <div class="student-dist-legend">
+                    <span class="legend-item"><span class="dot dot-high"></span> Giỏi (≥ 8.0): <b id="legHighPct">0%</b></span>
+                    <span class="legend-item"><span class="dot dot-pass"></span> Đạt (5.0 - 7.9): <b id="legPassPct">0%</b></span>
+                    <span class="legend-item"><span class="dot dot-low"></span> Cần cố gắng (&lt; 5.0): <b id="legLowPct">0%</b></span>
+                </div>
+            </div>
+
+            <!-- Toolbar: Search + Filter Tabs -->
+            <div class="azota-toolbar" style="margin-top: 18px;">
+                <div class="azota-search-box">
+                    <i class="ri-search-line"></i>
+                    <input type="text" id="studentHistorySearchInput" class="azota-search-input" placeholder="Tìm kiếm bài thi theo tên hoặc mã đề..." oninput="filterStudentHistory()">
+                </div>
+                <div class="azota-filter-tabs">
+                    <button class="azota-tab-btn active" data-filter="all" onclick="setStudentHistoryFilter('all')">
+                        Tất cả (<span id="filterCountStudentAll">0</span>)
+                    </button>
+                    <button class="azota-tab-btn" data-filter="high" onclick="setStudentHistoryFilter('high')">
+                        Giỏi (≥ 8.0) (<span id="filterCountStudentHigh">0</span>)
+                    </button>
+                    <button class="azota-tab-btn" data-filter="pass" onclick="setStudentHistoryFilter('pass')">
+                        Đạt (5.0 - 7.9) (<span id="filterCountStudentPass">0</span>)
+                    </button>
+                    <button class="azota-tab-btn" data-filter="low" onclick="setStudentHistoryFilter('low')">
+                        Cần cố gắng (&lt; 5.0) (<span id="filterCountStudentLow">0</span>)
+                    </button>
+                </div>
+                <div class="azota-toolbar-sub-row">
+                    <div class="azota-sort-control">
+                        <div class="azota-sort-pill" title="Sắp xếp danh sách bài thi">
+                            <i class="ri-arrow-up-down-line azota-sort-icon"></i>
+                            <span class="azota-sort-label">Sắp xếp:</span>
+                            <div class="azota-sort-select-wrapper">
+                                <select id="studentHistorySortSelect" class="azota-sort-select" onchange="renderStudentHistoryList()" aria-label="Sắp xếp danh sách bài thi đã làm">
+                                    <option value="date_desc" selected>Mới làm gần nhất</option>
+                                    <option value="date_asc">Cũ nhất trước</option>
+                                    <option value="score_desc">Điểm cao nhất</option>
+                                    <option value="score_asc">Điểm thấp nhất</option>
+                                </select>
+                                <i class="ri-arrow-down-s-line azota-sort-chevron"></i>
+                            </div>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-outline azota-btn-refresh-history" onclick="loadStudentHistory(true)" title="Tải lại danh sách lịch sử bài thi">
+                        <i class="ri-refresh-line"></i> <span>Làm mới</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Container danh sách lịch sử bài thi -->
+            <div id="studentHistoryList" style="margin-top: 16px;"></div>
+        </div>
+
+        <!-- ================= PANE 2: KHO ĐỀ ÔN LUYỆN GDPT 2018 ================= -->
+        <div id="studentTabSectionPractice" class="student-tab-pane" style="display:none; margin-top: 16px;">
+            <div class="practice-library-banner">
+                <div style="display: flex; align-items: center; gap: 14px;">
+                    <div style="width: 48px; height: 48px; border-radius: 12px; background: #e0f2fe; color: #0284c7; display: flex; align-items: center; justify-content: center; font-size: 1.6rem; flex-shrink: 0;">
+                        <i class="ri-sparkling-2-line"></i>
+                    </div>
+                    <div>
+                        <h3 style="margin: 0; font-size: 1.15rem; color: #0f172a; font-weight: 700;">Kho đề thi ôn luyện chuẩn cấu trúc GDPT 2018</h3>
+                        <p style="margin: 3px 0 0 0; font-size: 0.88rem; color: #64748b;">Trọn bộ đề thi thử chất lượng cao gồm 3 phần: Trắc nghiệm 4 lựa chọn, đúng/sai 4 ý và trả lời ngắn có chấm điểm tự động.</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="practice-grid">
+                <!-- Card 1: Toán học -->
+                <div class="practice-card">
+                    <div class="practice-card-header">
+                        <span class="practice-subject-tag subject-math"><i class="ri-function-line"></i> Toán học</span>
+                        <span class="practice-format-tag">Chuẩn GDPT 2018</span>
+                    </div>
+                    <h4 class="practice-card-title">Đề thi thử tốt nghiệp THPT - Môn Toán học</h4>
+                    <p class="practice-card-desc">Cấu trúc chuẩn 3 phần: 12 câu trắc nghiệm nhiều phương án, 4 câu đúng/sai và 6 câu trả lời ngắn kèm lời giải chi tiết.</p>
+                    <div class="practice-card-meta">
+                        <span><i class="ri-questionnaire-line"></i> 22 câu (34 ý hỏi)</span>
+                        <span><i class="ri-timer-line"></i> 90 phút</span>
+                        <span><i class="ri-user-smile-line"></i> Miễn phí</span>
+                    </div>
+                    <button type="button" class="btn-primary practice-card-btn" onclick="startPracticeExam('math')">
+                        <i class="ri-play-fill"></i> Bắt đầu thi thử
+                    </button>
+                </div>
+
+                <!-- Card 2: Vật lý -->
+                <div class="practice-card">
+                    <div class="practice-card-header">
+                        <span class="practice-subject-tag subject-physics"><i class="ri-flashlight-line"></i> Vật lý</span>
+                        <span class="practice-format-tag">Đề ôn luyện</span>
+                    </div>
+                    <h4 class="practice-card-title">Đề luyện thi THPT - Môn Vật lý chuyên đề</h4>
+                    <p class="practice-card-desc">Rèn luyện kỹ năng giải nhanh trắc nghiệm đúng/sai và trắc nghiệm 4 phương án phần Dao động cơ và Sóng điện từ.</p>
+                    <div class="practice-card-meta">
+                        <span><i class="ri-questionnaire-line"></i> 28 câu hỏi</span>
+                        <span><i class="ri-timer-line"></i> 50 phút</span>
+                        <span><i class="ri-user-smile-line"></i> Miễn phí</span>
+                    </div>
+                    <button type="button" class="btn-primary practice-card-btn" onclick="startPracticeExam('physics')">
+                        <i class="ri-play-fill"></i> Bắt đầu thi thử
+                    </button>
+                </div>
+
+                <!-- Card 3: Hóa học -->
+                <div class="practice-card">
+                    <div class="practice-card-header">
+                        <span class="practice-subject-tag subject-chemistry"><i class="ri-test-tube-line"></i> Hóa học</span>
+                        <span class="practice-format-tag">Trắc nghiệm &amp; thực hành</span>
+                    </div>
+                    <h4 class="practice-card-title">Đề ôn tập tổng hợp - Môn Hóa học THPT</h4>
+                    <p class="practice-card-desc">Tập trung các câu hỏi bản chất hóa học, bài toán thực tiễn và câu trắc nghiệm đúng/sai theo định hướng đổi mới.</p>
+                    <div class="practice-card-meta">
+                        <span><i class="ri-questionnaire-line"></i> 28 câu hỏi</span>
+                        <span><i class="ri-timer-line"></i> 50 phút</span>
+                        <span><i class="ri-user-smile-line"></i> Miễn phí</span>
+                    </div>
+                    <button type="button" class="btn-primary practice-card-btn" onclick="startPracticeExam('chemistry')">
+                        <i class="ri-play-fill"></i> Bắt đầu thi thử
+                    </button>
+                </div>
+
+                <!-- Card 4: Sinh học -->
+                <div class="practice-card">
+                    <div class="practice-card-header">
+                        <span class="practice-subject-tag subject-biology"><i class="ri-plant-line"></i> Sinh học</span>
+                        <span class="practice-format-tag">Phản xạ nhanh</span>
+                    </div>
+                    <h4 class="practice-card-title">Đề luyện thi môn Sinh học - Di truyền &amp; sinh thái</h4>
+                    <p class="practice-card-desc">Phân loại học sinh giỏi với các câu hỏi phả hệ, phân tích bảng số liệu thực nghiệm và đồ thị sinh học chuyên sâu.</p>
+                    <div class="practice-card-meta">
+                        <span><i class="ri-questionnaire-line"></i> 28 câu hỏi</span>
+                        <span><i class="ri-timer-line"></i> 50 phút</span>
+                        <span><i class="ri-user-smile-line"></i> Miễn phí</span>
+                    </div>
+                    <button type="button" class="btn-primary practice-card-btn" onclick="startPracticeExam('biology')">
+                        <i class="ri-play-fill"></i> Bắt đầu thi thử
+                    </button>
+                </div>
+
+                <!-- Card 5: Lịch sử & Địa lý -->
+                <div class="practice-card">
+                    <div class="practice-card-header">
+                        <span class="practice-subject-tag subject-social"><i class="ri-earth-line"></i> Khoa học xã hội</span>
+                        <span class="practice-format-tag">Chuẩn GDPT 2018</span>
+                    </div>
+                    <h4 class="practice-card-title">Đề ôn thi Lịch sử &amp; Địa lý - Phát triển năng lực</h4>
+                    <p class="practice-card-desc">Hệ thống câu hỏi đọc tư liệu lịch sử, khai thác bản đồ, biểu đồ địa lý và câu hỏi trắc nghiệm đúng/sai hiện đại.</p>
+                    <div class="practice-card-meta">
+                        <span><i class="ri-questionnaire-line"></i> 28 câu hỏi</span>
+                        <span><i class="ri-timer-line"></i> 50 phút</span>
+                        <span><i class="ri-user-smile-line"></i> Miễn phí</span>
+                    </div>
+                    <button type="button" class="btn-primary practice-card-btn" onclick="startPracticeExam('social')">
+                        <i class="ri-play-fill"></i> Bắt đầu thi thử
+                    </button>
+                </div>
+
+                <!-- Card 6: Đề thi trải nghiệm tổng hợp -->
+                <div class="practice-card highlight-card">
+                    <div class="practice-card-header">
+                        <span class="practice-subject-tag subject-special"><i class="ri-vip-crown-line"></i> Đề mẫu trải nghiệm</span>
+                        <span class="practice-format-tag" style="background: #fef3c7; color: #b45309;">Đặc biệt</span>
+                    </div>
+                    <h4 class="practice-card-title">Bộ đề kiểm tra nhanh năng lực tư duy</h4>
+                    <p class="practice-card-desc">Trải nghiệm phòng thi trực tuyến của HocNhanhTN với đầy đủ 3 phần câu hỏi, đồng hồ đếm ngược và bảng xếp hạng.</p>
+                    <div class="practice-card-meta">
+                        <span><i class="ri-questionnaire-line"></i> Đầy đủ 3 phần</span>
+                        <span><i class="ri-timer-line"></i> 15 phút</span>
+                        <span><i class="ri-user-smile-line"></i> Chấm điểm tức thì</span>
+                    </div>
+                    <button type="button" class="btn-primary practice-card-btn" onclick="startDemoQuiz()">
+                        <i class="ri-sparkling-line"></i> Trải nghiệm ngay
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ================= PANE 3: HỒ SƠ & BẢO MẬT TÀI KHOẢN ================= -->
+        <div id="studentTabSectionAccount" class="student-tab-pane" style="display:none; margin-top: 16px;">
+            <div class="student-account-grid">
+                <!-- Thẻ thông tin cá nhân chi tiết -->
+                <div class="student-account-card">
+                    <div class="student-account-card-header">
+                        <div class="account-card-icon" style="background:#eff6ff; color:#2563eb;"><i class="ri-user-smile-line"></i></div>
+                        <div>
+                            <h4 style="margin:0; font-size:1.05rem; color:#0f172a; font-weight:700;">Hồ sơ thí sinh</h4>
+                            <span style="font-size:0.83rem; color:#64748b;">Thông tin hiển thị khi vào phòng thi và trong bảng điểm</span>
+                        </div>
+                    </div>
+                    <div class="student-profile-info-rows">
+                        <div class="info-row">
+                            <span class="info-lbl">Họ và tên:</span>
+                            <span class="info-val" id="accValName">--</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-lbl">Vai trò tài khoản:</span>
+                            <span class="info-val"><span class="badge-sub-pill">👨‍🎓 Học sinh</span></span>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-lbl">Lớp học:</span>
+                            <span class="info-val" id="accValClass">Chưa cập nhật</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-lbl">Trường học:</span>
+                            <span class="info-val" id="accValSchool">Chưa cập nhật</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-lbl">Số điện thoại:</span>
+                            <span class="info-val" id="accValPhone">Chưa cập nhật</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-lbl">Tên đăng nhập / Email:</span>
+                            <span class="info-val" id="accValEmail">--</span>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-primary" onclick="openStudentEditProfileModal()" style="margin-top:16px; width:100%; padding:10px; border-radius:8px; font-weight:700; background:#2563eb;">
+                        <i class="ri-edit-line"></i> Cập nhật thông tin hồ sơ
+                    </button>
+                </div>
+
+                <!-- Thẻ bảo mật & quyền dữ liệu cá nhân (NĐ 13/2023/NĐ-CP) -->
+                <div class="student-account-card">
+                    <div class="student-account-card-header">
+                        <div class="account-card-icon" style="background:#ecfdf5; color:#059669;"><i class="ri-shield-check-line"></i></div>
+                        <div>
+                            <h4 style="margin:0; font-size:1.05rem; color:#0f172a; font-weight:700;">Bảo mật &amp; quyền riêng tư</h4>
+                            <span style="font-size:0.83rem; color:#64748b;">Cam kết bảo vệ dữ liệu theo Nghị định 13/2023/NĐ-CP</span>
+                        </div>
+                    </div>
+                    <div style="font-size: 0.88rem; color: #475569; line-height: 1.6; margin-bottom: 16px;">
+                        <p style="margin: 0 0 10px 0;">
+                            HocNhanhTN cam kết bảo vệ toàn vẹn thông tin học sinh, lịch sử thi và điểm số. Dữ liệu cá nhân chỉ dùng cho mục đích học tập và báo cáo thành tích đến giáo viên phụ trách.
+                        </p>
+                        <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; margin-bottom: 14px;">
+                            <div style="display: flex; align-items: center; gap: 8px; color: #15803d; font-weight: 600; margin-bottom: 4px;">
+                                <i class="ri-lock-2-line"></i> Mã hóa an toàn JWT &amp; SSL
+                            </div>
+                            <span style="font-size: 0.82rem; color: #64748b;">Phiên đăng nhập được mã hóa an toàn, không lưu mật khẩu dạng rõ.</span>
+                        </div>
+                    </div>
+                    <div style="display: flex; flex-direction: column; gap: 10px;">
+                        <button type="button" class="btn-outline" onclick="clearLocalStudentData()" style="padding: 10px; border-radius: 8px; font-weight: 600; color: #475569; background: white; text-align: left; display: flex; align-items: center; justify-content: space-between;">
+                            <span><i class="ri-brush-line" style="color: #64748b; margin-right: 6px;"></i> Xóa bộ nhớ tạm trên thiết bị này</span>
+                            <i class="ri-arrow-right-s-line"></i>
+                        </button>
+                        <button type="button" class="btn-outline" onclick="openDeleteAccountModal()" style="padding: 10px; border-radius: 8px; font-weight: 600; color: #dc2626; border-color: #fecaca; background: #fff5f5; text-align: left; display: flex; align-items: center; justify-content: space-between;">
+                            <span><i class="ri-user-unfollow-line" style="color: #dc2626; margin-right: 6px;"></i> Yêu cầu xóa tài khoản vĩnh viễn</span>
+                            <i class="ri-arrow-right-s-line"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Modal Chỉnh sửa thông tin học sinh -->
+    <div id="studentEditProfileModal" class="student-profile-modal-backdrop" style="display: none;" onclick="if(event.target===this) closeStudentEditProfileModal()">
+        <div class="student-profile-modal-box">
+            <div class="modal-header" style="padding: 18px 22px; border-bottom: 1px solid #e2e8f0; display: flex; align-items: center; justify-content: space-between;">
+                <div style="display: flex; align-items: center; gap: 12px;">
+                    <div style="width: 40px; height: 40px; border-radius: 10px; background: #eff6ff; color: #2563eb; display: flex; align-items: center; justify-content: center; font-size: 1.3rem;">
+                        <i class="ri-user-settings-line"></i>
+                    </div>
+                    <div>
+                        <h3 style="margin: 0; font-size: 1.15rem; font-weight: 700; color: #0f172a;">Chỉnh sửa thông tin cá nhân</h3>
+                        <p style="margin: 2px 0 0 0; font-size: 0.82rem; color: #64748b;">Hệ thống tự động điền họ tên &amp; lớp khi bạn vào phòng thi</p>
+                    </div>
+                </div>
+                <button type="button" class="btn-close-modal" onclick="closeStudentEditProfileModal()" style="background: none; border: none; font-size: 1.4rem; color: #94a3b8; cursor: pointer; padding: 4px; border-radius: 6px;" title="Đóng">
+                    <i class="ri-close-line"></i>
+                </button>
+            </div>
+            <form onsubmit="event.preventDefault(); saveStudentProfile();" style="padding: 22px;">
+                <div style="margin-bottom: 16px;">
+                    <label style="display: block; font-weight: 600; font-size: 0.88rem; color: #334155; margin-bottom: 6px;">Họ và tên học sinh <span style="color: #ef4444;">*</span></label>
+                    <input type="text" id="editStudentFullName" class="input student-modal-input" required placeholder="Ví dụ: Nguyễn Văn An" style="width: 100%; height: 42px; padding: 0 14px; border-radius: 8px; border: 1.5px solid #cbd5e1; font-size: 0.95rem; box-sizing: border-box; margin: 0;">
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px;">
+                    <div>
+                        <label style="display: block; font-weight: 600; font-size: 0.88rem; color: #334155; margin-bottom: 6px;">Lớp học</label>
+                        <input type="text" id="editStudentClass" class="input student-modal-input" placeholder="Ví dụ: 12A1" style="width: 100%; height: 42px; padding: 0 14px; border-radius: 8px; border: 1.5px solid #cbd5e1; font-size: 0.95rem; box-sizing: border-box; margin: 0;">
+                    </div>
+                    <div>
+                        <label style="display: block; font-weight: 600; font-size: 0.88rem; color: #334155; margin-bottom: 6px;">Số điện thoại</label>
+                        <input type="tel" id="editStudentPhone" class="input student-modal-input" placeholder="Ví dụ: 0912345678" style="width: 100%; height: 42px; padding: 0 14px; border-radius: 8px; border: 1.5px solid #cbd5e1; font-size: 0.95rem; box-sizing: border-box; margin: 0;">
+                    </div>
+                </div>
+                <div style="margin-bottom: 22px;">
+                    <label style="display: block; font-weight: 600; font-size: 0.88rem; color: #334155; margin-bottom: 6px;">Trường học</label>
+                    <input type="text" id="editStudentSchool" class="input student-modal-input" placeholder="Ví dụ: THPT Chuyên Hà Nội - Amsterdam" style="width: 100%; height: 42px; padding: 0 14px; border-radius: 8px; border: 1.5px solid #cbd5e1; font-size: 0.95rem; box-sizing: border-box; margin: 0;">
+                </div>
+                <div class="student-profile-modal-actions">
+                    <button type="button" class="btn-outline btn-student-modal-cancel" onclick="closeStudentEditProfileModal()">Hủy bỏ</button>
+                    <button type="submit" id="btnSaveStudentProfile" class="btn-primary btn-student-modal-save">
+                        <i class="ri-save-line"></i> <span>Lưu thay đổi</span>
+                    </button>
+                </div>
+            </form>
+        </div>
     </div>
 
     <!-- CREATION HUB (3 BENTO CARDS) -->
     <div id="creationHub" class="azota-creation-grid" style="display:none;">
         <!-- Banner Hướng dẫn tạo đề -->
-        <div style="grid-column: 1 / -1; background: linear-gradient(135deg, #eff6ff 0%, #f0fdf4 100%); border: 1.5px solid #bfdbfe; border-radius: 12px; padding: 14px 18px; display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; box-shadow: 0 2px 8px rgba(37,99,235,0.06);">
-            <div style="display: flex; align-items: center; gap: 10px;">
-                <div style="width: 36px; height: 36px; border-radius: 8px; background: #dbeafe; color: #2563eb; display: flex; align-items: center; justify-content: center; font-size: 1.25rem; flex-shrink: 0;">
-                    <i class="ri-book-open-fill"></i>
+        <div style="grid-column: 1 / -1; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px 20px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;">
+            <div style="display: flex; align-items: center; gap: 12px;">
+                <div style="width: 36px; height: 36px; border-radius: 8px; background: #f1f5f9; color: #475569; display: flex; align-items: center; justify-content: center; font-size: 1.15rem; flex-shrink: 0;">
+                    <i class="ri-book-open-line"></i>
                 </div>
                 <div>
-                    <div style="font-weight: 700; color: #1e3a8a; font-size: 0.95rem;">Cẩm nang tạo &amp; số hóa đề thi chuẩn GDPT 2018 (có ảnh chụp minh họa)</div>
-                    <div style="color: #475569; font-size: 0.85rem;">Hướng dẫn chi tiết trắc nghiệm 4 ĐA, đúng/sai, trả lời ngắn, đề tổng hợp và cách sửa các lỗi thường gặp.</div>
+                    <div style="font-weight: 600; color: #111827; font-size: 0.95rem;">Cẩm nang tạo &amp; số hóa đề thi chuẩn GDPT 2018</div>
+                    <div style="color: #64748b; font-size: 0.85rem;">Hướng dẫn chi tiết trắc nghiệm 4 lựa chọn, đúng/sai, trả lời ngắn, đề tổng hợp và cách xử lý lỗi thường gặp.</div>
                 </div>
             </div>
-            <a href="/huong-dan-tao-de" target="_blank" style="display: inline-flex; align-items: center; gap: 6px; background: #2563eb; color: #ffffff; padding: 8px 16px; border-radius: 8px; font-weight: 700; font-size: 0.88rem; text-decoration: none; white-space: nowrap; transition: background 0.2s ease;">
+            <a href="/huong-dan-tao-de" target="_blank" style="display: inline-flex; align-items: center; gap: 6px; background: #ffffff; color: #1d4ed8; padding: 8px 16px; border: 1px solid #cbd5e1; border-radius: 8px; font-weight: 500; font-size: 0.88rem; text-decoration: none; white-space: nowrap;">
                 <i class="ri-external-link-line"></i> Xem hướng dẫn
             </a>
         </div>
 
         <!-- Card 1: Upload Word / PDF / Ảnh Scan -->
         <div class="azota-create-card" id="uploadBox">
-            <div class="card-icon-wrap blue">
-                <i class="ri-file-word-2-line"></i>
+            <div>
+                <div class="card-icon-wrap blue">
+                    <i class="ri-file-word-2-line"></i>
+                </div>
+                <div class="card-title">Tải lên Word, PDF hoặc ảnh chụp</div>
+                <div class="card-desc">Bóc tách tự động từ tài liệu Word (.docx), PDF (kể cả PDF scan) và ảnh chụp (.png, .jpg) chuẩn GDPT 2018.</div>
+
+                <label for="fileInput" id="uploadDropzone" class="azota-dropzone"
+                    ondragover="event.preventDefault(); this.classList.add('is-dragover');"
+                    ondragleave="this.classList.remove('is-dragover');"
+                    ondrop="event.preventDefault(); this.classList.remove('is-dragover'); if (event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files.length && typeof handleUploadFileSelection === 'function') { handleUploadFileSelection(event.dataTransfer.files[0], true); }">
+                    <div id="dropzoneEmptyState" class="azota-dropzone-empty">
+                        <div class="azota-dropzone-icon">
+                            <i class="ri-upload-cloud-2-line"></i>
+                        </div>
+                        <div class="azota-dropzone-text">
+                            <span class="dropzone-main">Kéo thả tệp vào đây hoặc <b>chọn từ máy</b></span>
+                            <span class="dropzone-sub">Hỗ trợ Word (.docx), PDF, PNG, JPG</span>
+                        </div>
+                    </div>
+                    <div id="dropzoneFileState" class="azota-dropzone-selected" style="display: none;">
+                        <div class="azota-dropzone-file-icon" id="dropzoneFileIcon">
+                            <i class="ri-file-text-line"></i>
+                        </div>
+                        <div class="azota-dropzone-file-meta">
+                            <span id="fileInputNameLabel" class="azota-dropzone-file-name"></span>
+                            <span id="fileInputSizeLabel" class="azota-dropzone-file-size"></span>
+                        </div>
+                        <button type="button" class="azota-dropzone-clear" onclick="if (typeof clearUploadFileSelection === 'function') clearUploadFileSelection(event);" title="Bỏ chọn tệp" aria-label="Bỏ chọn tệp">
+                            <i class="ri-close-line"></i>
+                        </button>
+                    </div>
+                </label>
+                <input type="file" id="fileInput" accept=".docx,.pdf,.png,.jpg,.jpeg,.webp" style="position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none;" onchange="if (typeof handleUploadFileSelection === 'function') handleUploadFileSelection(this.files && this.files[0] ? this.files[0] : null, false);">
+
+                <label style="display: flex; align-items: center; justify-content: flex-start; gap: 8px; margin-bottom: 16px; font-size: 0.88rem; cursor: pointer; color: #334155; font-weight: 500; background: #f8fafc; padding: 10px 12px; border-radius: 8px; border: 1px solid #e2e8f0; width: 100%; box-sizing: border-box;">
+                    <input type="checkbox" id="useAIToggle" style="width: 16px; height: 16px; margin: 0; cursor: pointer; accent-color: #1d4ed8;">
+                    <span>Dùng AI bóc tách công thức &amp; hình ảnh</span>
+                </label>
             </div>
-            <div class="card-title">Tải lên Word / PDF scan / ảnh chụp</div>
-            <div class="card-desc">Bóc tách tự động từ tài liệu Word (.docx), PDF (.pdf, kể cả PDF scan) và ảnh chụp (.png, .jpg) chuẩn GDPT 2018.</div>
-            
-            <input type="file" id="fileInput" accept=".docx,.pdf,.png,.jpg,.jpeg,.webp" style="margin-bottom: 14px; width: 100%;">
-            
-            <label style="display: flex; align-items: center; justify-content: center; margin-bottom: 16px; font-size: 0.9rem; cursor: pointer; color: #1e40af; font-weight: 600; background: #eff6ff; padding: 10px 14px; border-radius: 8px; border: 1px solid #bfdbfe; width: 100%; box-sizing: border-box;">
-                <input type="checkbox" id="useAIToggle" style="width: 18px; height: 18px; margin: 0 8px 0 0; cursor: pointer;">
-                <i class="ri-sparkling-fill" style="color: #2563eb; margin-right: 6px;"></i> Dùng AI bóc tách siêu chuẩn
-            </label>
-            
+
             <div class="card-footer">
-                <button class="btn-primary" style="width: 100%; border-radius: 8px; font-weight: 700; padding: 12px; background: #1976d2;" onclick="uploadFile()">
+                <button class="btn-primary" style="width: 100%; border-radius: 8px; font-weight: 500; height: 42px; padding: 0 16px; background: #1d4ed8;" onclick="uploadFile()">
                     <i class="ri-cpu-line"></i> Bóc tách tài liệu
                 </button>
-                <div style="margin-top: 10px; text-align: center;">
-                    <a href="/api/download-sample-docx" download="DE_THI_MAU_CHUAN_HocNhanhTN.docx" style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 0.85rem; color: #0369a1; text-decoration: none; font-weight: 600; padding: 7px 12px; border-radius: 6px; background: #f0f9ff; border: 1px dashed #38bdf8; width: 100%; box-sizing: border-box; transition: all 0.2s ease;">
-                        <i class="ri-file-word-line" style="font-size: 1.1rem; color: #0284c7;"></i> Tải file Word mẫu chuẩn (tránh lỗi nhận diện)
+                <div style="margin-top: 8px; text-align: center;">
+                    <a href="/api/download-sample-docx" download="DE_THI_MAU_CHUAN_HocNhanhTN.docx" style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 0.84rem; color: #475569; text-decoration: none; font-weight: 500; height: 36px; padding: 0 12px; border-radius: 8px; background: #ffffff; border: 1px solid #e2e8f0; width: 100%; box-sizing: border-box;">
+                        <i class="ri-download-2-line"></i> Tải file Word mẫu chuẩn
                     </a>
                 </div>
             </div>
@@ -4059,50 +4426,54 @@ body.minimal-mode #publicLandingExtras {
 
         <!-- Card 2: Sinh đề AI -->
         <div class="azota-create-card" id="aiGenerateBox">
-            <div class="card-icon-wrap purple">
-                <i class="ri-sparkling-fill"></i>
-            </div>
-            <div class="card-title">Sinh đề thông minh AI</div>
-            <div class="card-desc">Nhập chủ đề hoặc dán văn bản bài học, AI sẽ tự động tạo bộ câu hỏi trắc nghiệm chất lượng.</div>
-            
-            <textarea id="aiGenPrompt" placeholder="VD: Lịch sử Việt Nam thời Lý, hoặc dán đoạn văn đọc hiểu..." style="min-height: 60px; margin-bottom: 10px; resize: vertical; border-radius: 8px; border: 1.5px solid #cbd5e1; padding: 10px; width: 100%; box-sizing: border-box; font-family: inherit;"></textarea>
-            
-            <div style="display: flex; gap: 10px; margin-bottom: 14px;">
-                <div style="flex: 1; text-align: left;">
-                    <label style="font-size: 0.8rem; font-weight: 700; color: #475569;">Số câu:</label>
-                    <input type="number" id="aiGenCount" value="5" min="1" max="50" style="margin-top: 3px; padding: 8px; border-radius: 6px; border: 1px solid #cbd5e1; width: 100%; box-sizing: border-box;">
+            <div>
+                <div class="card-icon-wrap purple">
+                    <i class="ri-sparkling-line"></i>
                 </div>
-                <div style="flex: 1; text-align: left;">
-                    <label style="font-size: 0.8rem; font-weight: 700; color: #475569;">Độ khó:</label>
-                    <select id="aiGenDiff" style="width: 100%; padding: 8px; margin-top: 3px; border: 1px solid #cbd5e1; border-radius: 6px; font-family: inherit; box-sizing: border-box;">
-                        <option value="Dễ">Dễ</option>
-                        <option value="Trung bình" selected>Trung bình</option>
-                        <option value="Khó">Khó</option>
-                    </select>
+                <div class="card-title">Sinh đề bằng AI</div>
+                <div class="card-desc">Nhập chủ đề hoặc dán văn bản bài học để tạo bộ câu hỏi trắc nghiệm theo cấu trúc mong muốn.</div>
+
+                <textarea id="aiGenPrompt" placeholder="VD: Lịch sử Việt Nam thời Lý hoặc dán đoạn văn đọc hiểu" style="min-height: 76px; margin-top: 0; margin-bottom: 12px; resize: vertical; border-radius: 8px; border: 1px solid #cbd5e1; padding: 10px 12px; width: 100%; box-sizing: border-box; font-family: inherit; font-size: 0.9rem;"></textarea>
+
+                <div style="display: flex; gap: 12px; margin-bottom: 16px;">
+                    <div style="flex: 1; text-align: left;">
+                        <label style="font-size: 0.82rem; font-weight: 500; color: #475569;">Số câu</label>
+                        <input type="number" id="aiGenCount" value="5" min="1" max="50" style="margin-top: 4px; padding: 8px 10px; height: 38px; border-radius: 8px; border: 1px solid #cbd5e1; width: 100%; box-sizing: border-box; font-variant-numeric: tabular-nums;">
+                    </div>
+                    <div style="flex: 1; text-align: left;">
+                        <label style="font-size: 0.82rem; font-weight: 500; color: #475569;">Độ khó</label>
+                        <select id="aiGenDiff" style="width: 100%; padding: 8px 10px; height: 38px; margin-top: 4px; border: 1px solid #cbd5e1; border-radius: 8px; font-family: inherit; box-sizing: border-box; background: #ffffff;">
+                            <option value="Dễ">Dễ</option>
+                            <option value="Trung bình" selected>Trung bình</option>
+                            <option value="Khó">Khó</option>
+                        </select>
+                    </div>
                 </div>
             </div>
-            
+
             <div class="card-footer">
-                <button class="btn-primary" style="background: #9333ea; width: 100%; border-radius: 8px; font-weight: 700; padding: 12px;" onclick="generateQuizWithAI()">
+                <button class="btn-primary" style="background: #1d4ed8; width: 100%; border-radius: 8px; font-weight: 500; height: 42px; padding: 0 16px;" onclick="generateQuizWithAI()">
                     <i class="ri-magic-line"></i> Tạo đề bằng AI
                 </button>
             </div>
         </div>
 
         <!-- Card 3: Studio Soạn thảo độc lập -->
-        <div class="azota-create-card" id="studioQuickBox" style="background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);">
-            <div class="card-icon-wrap emerald">
-                <i class="ri-edit-2-line"></i>
-            </div>
-            <div class="card-title">Studio soạn thảo 2 màn hình</div>
-            <div class="card-desc">Gõ hoặc dán đề trực tiếp, tự động tô màu cú pháp, xem trước giao diện học sinh thời gian thực.</div>
-            
-            <div style="background: #ecfdf5; border: 1px dashed #6ee7b7; border-radius: 8px; padding: 12px; margin-bottom: 20px; font-size: 0.85rem; color: #065f46; text-align: left;">
-                <i class="ri-lightbulb-line" style="color: #059669; font-weight: bold;"></i> <b>Tính năng Studio:</b> Hỗ trợ công thức toán LaTeX, chèn hình ảnh, tự động sửa lỗi và đổi đáp án 1-click.
+        <div class="azota-create-card" id="studioQuickBox">
+            <div>
+                <div class="card-icon-wrap emerald">
+                    <i class="ri-edit-2-line"></i>
+                </div>
+                <div class="card-title">Studio soạn thảo 2 màn hình</div>
+                <div class="card-desc">Gõ hoặc dán đề trực tiếp, tự động nhận diện cấu trúc và xem trước giao diện học sinh theo thời gian thực.</div>
+
+                <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px 14px; margin-bottom: 16px; font-size: 0.85rem; color: #475569; text-align: left; line-height: 1.5;">
+                    Hỗ trợ soạn thảo công thức LaTeX, chèn ảnh trực tiếp, tự động chuẩn hóa định dạng và chọn đáp án đúng chỉ với một chạm.
+                </div>
             </div>
 
             <div class="card-footer">
-                <button class="btn-outline" onclick="openStudioNewQuiz()" style="width: 100%; border-radius: 8px; font-weight: 700; padding: 12px; border-color: #059669; color: #059669; background: white;">
+                <button class="btn-outline" onclick="openStudioNewQuiz()" style="width: 100%; border-radius: 8px; font-weight: 500; height: 42px; padding: 0 16px; border: 1px solid #cbd5e1; color: #111827; background: #ffffff;">
                     <i class="ri-external-link-line"></i> Mở Studio soạn thảo
                 </button>
             </div>
@@ -4110,22 +4481,22 @@ body.minimal-mode #publicLandingExtras {
     </div>
 
     <!-- TEACHER DASHBOARD -->
-    <div id="teacherDashboard" class="card" style="display:none; margin-top: 10px; padding: 24px; border-radius: 14px; border: 1px solid var(--azota-border); box-shadow: var(--azota-shadow);">
-        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; margin-bottom: 20px;">
+    <div id="teacherDashboard" class="card" style="display:none; margin-top: 12px; padding: 24px; border-radius: 12px; border: 1px solid var(--azota-border);">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; margin-bottom: 20px;">
             <div>
-                <h2 style="color: var(--azota-primary); margin: 0; font-size: 1.5rem; font-weight: 800; display: flex; align-items: center; gap: 8px;">
-                    <i class="ri-book-read-line"></i> Danh sách đề thi của tôi
+                <h2 style="color: #111827; margin: 0; font-size: 1.35rem; font-weight: 600; display: flex; align-items: center; gap: 8px;">
+                    Danh sách đề thi của tôi
                 </h2>
-                <p style="color: #64748b; font-size: 0.92rem; margin: 4px 0 0 0;">Quản lý, chia sẻ link làm bài, theo dõi tiến độ thi và xuất bản đề kiểm tra.</p>
+                <p style="color: #64748b; font-size: 0.9rem; margin: 4px 0 0 0;">Quản lý, chia sẻ liên kết làm bài, theo dõi tiến độ và xuất bản đề kiểm tra.</p>
             </div>
-            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-                <button class="btn-primary" onclick="showCreateView()" style="border-radius: 8px; padding: 10px 18px; font-weight: 700; background: #1976d2; margin: 0;">
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                <button class="btn-primary" onclick="showCreateView()" style="border-radius: 8px; padding: 8px 16px; height: 38px; font-weight: 500; font-size: 0.88rem; background: #1d4ed8; margin: 0;">
                     <i class="ri-add-line"></i> Tạo đề mới
                 </button>
-                <button class="btn-outline" onclick="openStudioNewQuiz()" style="border-radius: 8px; padding: 10px 18px; font-weight: 700; margin: 0;">
+                <button class="btn-outline" onclick="openStudioNewQuiz()" style="border-radius: 8px; padding: 8px 14px; height: 38px; font-weight: 500; font-size: 0.88rem; border: 1px solid #e2e8f0; color: #334155; background: #ffffff; margin: 0;">
                     <i class="ri-code-box-line"></i> Soạn trong Studio
                 </button>
-                <a href="/huong-dan-tao-de" target="_blank" class="btn-outline" style="border-radius: 8px; padding: 10px 18px; font-weight: 700; margin: 0; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; color: #1e40af; border-color: #bfdbfe; background: #eff6ff;">
+                <a href="/huong-dan-tao-de" target="_blank" class="btn-outline" style="border-radius: 8px; padding: 8px 14px; height: 38px; font-weight: 500; font-size: 0.88rem; margin: 0; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; color: #475569; border: 1px solid #e2e8f0; background: #ffffff; box-sizing: border-box;">
                     <i class="ri-book-open-line"></i> Hướng dẫn tạo đề
                 </a>
             </div>
@@ -4138,15 +4509,15 @@ body.minimal-mode #publicLandingExtras {
                 <div class="lbl">Tổng số đề thi</div>
             </div>
             <div class="azota-stat-box">
-                <div class="val" id="statOpenQuizzes" style="color: #10b981;">0</div>
+                <div class="val" id="statOpenQuizzes">0</div>
                 <div class="lbl">Đang mở cho học sinh</div>
             </div>
             <div class="azota-stat-box">
-                <div class="val" id="statLockedQuizzes" style="color: #ef4444;">0</div>
+                <div class="val" id="statLockedQuizzes">0</div>
                 <div class="lbl">Đang tạm khóa</div>
             </div>
             <div class="azota-stat-box">
-                <div class="val" id="statTotalQuestions" style="color: #8b5cf6;">0</div>
+                <div class="val" id="statTotalQuestions">0</div>
                 <div class="lbl">Tổng số câu hỏi</div>
             </div>
         </div>
@@ -4155,21 +4526,21 @@ body.minimal-mode #publicLandingExtras {
         <div class="azota-toolbar">
             <div class="azota-search-box">
                 <i class="ri-search-line"></i>
-                <input type="text" id="quizSearchInput" class="azota-search-input" placeholder="Tìm kiếm đề thi theo tên hoặc mã đề..." oninput="filterTeacherQuizzes()">
+                <input type="text" id="quizSearchInput" class="azota-search-input" placeholder="Tìm tên hoặc mã đề" oninput="filterTeacherQuizzes()">
             </div>
             <div class="azota-toolbar-actions">
                 <div class="azota-filter-tabs">
                     <button class="azota-tab-btn active" data-filter="all" onclick="setQuizFilter('all')">
-                        Tất cả (<span id="filterCountAll">0</span>)
+                        Tất cả <span id="filterCountAll">0</span>
                     </button>
                     <button class="azota-tab-btn" data-filter="published" onclick="setQuizFilter('published')">
-                        Đang mở (<span id="filterCountPublished">0</span>)
+                        Đang mở <span id="filterCountPublished">0</span>
                     </button>
                     <button class="azota-tab-btn" data-filter="unpublished" onclick="setQuizFilter('unpublished')">
-                        Đã khóa (<span id="filterCountLocked">0</span>)
+                        Đã khóa <span id="filterCountLocked">0</span>
                     </button>
                     <button class="azota-tab-btn" data-filter="trashed" onclick="setQuizFilter('trashed')">
-                        Thùng rác (<span id="filterCountTrash">0</span>)
+                        Thùng rác <span id="filterCountTrash">0</span>
                     </button>
                 </div>
                 <div class="azota-sort-control">
@@ -4199,73 +4570,72 @@ body.minimal-mode #publicLandingExtras {
     </div>
 
     <!-- Bảng Thống kê Điểm thi & Quản lý Kết quả Học sinh (Kết hợp Điểm & Giám sát) -->
-    <div id="quizStatsDashboard" class="card azota-stats-dashboard" style="display:none; margin-top: 20px; border-radius: 16px; border: 1px solid var(--border); box-shadow: var(--shadow-md); background: #ffffff; padding: 24px;">
+    <div id="quizStatsDashboard" class="card azota-stats-dashboard" style="display:none; margin-top: 20px; border-radius: 12px; border: 1px solid var(--border); background: #ffffff; padding: 24px;">
         <!-- Header -->
-        <div class="stats-dash-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid var(--border);">
-            <div style="display: flex; align-items: center; gap: 14px;">
-                <div style="width: 48px; height: 48px; background: #eff6ff; border-radius: 12px; display: flex; align-items: center; justify-content: center; color: var(--primary); font-size: 1.5rem; flex-shrink: 0;">
-                    <i class="ri-bar-chart-grouped-fill"></i>
+        <div class="stats-dash-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid var(--border);">
+            <div style="display: flex; align-items: center; gap: 12px;">
+                <div style="width: 44px; height: 44px; background: #f1f5f9; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: #475569; font-size: 1.35rem; flex-shrink: 0;">
+                    <i class="ri-bar-chart-grouped-line"></i>
                 </div>
                 <div>
-                    <h2 id="quizStatsTitle" style="color: var(--text-dark); margin: 0; font-size: 1.3rem; font-weight: 800; line-height: 1.3;">Thống kê điểm thi</h2>
-                    <div style="display: flex; align-items: center; gap: 12px; margin-top: 4px; font-size: 0.85rem; color: var(--text-muted); flex-wrap: wrap;">
+                    <h2 id="quizStatsTitle" style="color: #111827; margin: 0; font-size: 1.25rem; font-weight: 600; line-height: 1.3;">Thống kê điểm thi</h2>
+                    <div style="display: flex; align-items: center; gap: 10px; margin-top: 4px; font-size: 0.85rem; color: var(--text-muted); flex-wrap: wrap;">
                         <span id="quizStatsSubtitle"><i class="ri-file-list-3-line"></i> Kết quả thi</span>
                         <span>•</span>
                         <span id="quizStatsUpdatedTime"><i class="ri-time-line"></i> Cập nhật lúc: --</span>
-                        <span style="background: #ecfdf5; color: #047857; padding: 2px 8px; border-radius: 6px; font-size: 0.78rem; font-weight: 600;"><i class="ri-shield-check-line"></i> Tải theo yêu cầu (tiết kiệm quota)</span>
                     </div>
                 </div>
             </div>
-            <div style="display: flex; gap: 10px; align-items: center;">
-                <button class="btn-outline" style="border-radius: 8px; font-weight: 600; padding: 8px 14px; font-size: 0.9rem;" onclick="refreshQuizStatsNow()" id="btnRefreshStats" title="Tải lại dữ liệu mới nhất từ hệ thống">
+            <div style="display: flex; gap: 8px; align-items: center;">
+                <button class="btn-outline" style="border-radius: 8px; font-weight: 500; padding: 8px 14px; font-size: 0.88rem; height: 38px;" onclick="refreshQuizStatsNow()" id="btnRefreshStats" title="Tải lại dữ liệu mới nhất từ hệ thống">
                     <i class="ri-refresh-line"></i> <span>Làm mới</span>
                 </button>
-                <button class="btn-outline" style="border-radius: 8px; font-weight: 600; padding: 8px 16px; font-size: 0.9rem;" onclick="closeQuizStats()">
+                <button class="btn-outline" style="border-radius: 8px; font-weight: 500; padding: 8px 14px; font-size: 0.88rem; height: 38px;" onclick="closeQuizStats()">
                     <i class="ri-arrow-left-line"></i> <span>Quay lại</span>
                 </button>
             </div>
         </div>
 
         <!-- KPI Summary Cards -->
-        <div id="statsSummaryCards" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; margin-bottom: 22px;">
-            <div class="stat-kpi-card" style="background: #f8fafc; padding: 14px; border-radius: 10px; text-align: center; border: 1px solid var(--border);">
-                <div style="font-size: 0.82rem; color: var(--text-muted); font-weight: 600;"><i class="ri-group-line"></i> Tổng bài nộp</div>
-                <div id="kpiTotalSubs" style="font-size: 1.6rem; font-weight: 800; color: var(--primary); margin-top: 4px;">0</div>
+        <div id="statsSummaryCards" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 20px;">
+            <div class="stat-kpi-card" style="background: #f8fafc; padding: 14px 16px; border-radius: 10px; text-align: left; border: 1px solid var(--border);">
+                <div style="font-size: 0.82rem; color: var(--text-muted); font-weight: 500;">Tổng bài nộp</div>
+                <div id="kpiTotalSubs" style="font-size: 1.5rem; font-weight: 600; color: #111827; margin-top: 4px; font-variant-numeric: tabular-nums;">0</div>
             </div>
-            <div class="stat-kpi-card" style="background: #f8fafc; padding: 14px; border-radius: 10px; text-align: center; border: 1px solid var(--border);">
-                <div style="font-size: 0.82rem; color: var(--text-muted); font-weight: 600;"><i class="ri-calculator-line"></i> Điểm trung bình</div>
-                <div id="kpiAvgScore" style="font-size: 1.6rem; font-weight: 800; color: #0284c7; margin-top: 4px;">--</div>
+            <div class="stat-kpi-card" style="background: #f8fafc; padding: 14px 16px; border-radius: 10px; text-align: left; border: 1px solid var(--border);">
+                <div style="font-size: 0.82rem; color: var(--text-muted); font-weight: 500;">Điểm trung bình</div>
+                <div id="kpiAvgScore" style="font-size: 1.5rem; font-weight: 600; color: #1d4ed8; margin-top: 4px; font-variant-numeric: tabular-nums;">--</div>
             </div>
-            <div class="stat-kpi-card" style="background: #f8fafc; padding: 14px; border-radius: 10px; text-align: center; border: 1px solid var(--border);">
-                <div style="font-size: 0.82rem; color: var(--text-muted); font-weight: 600;"><i class="ri-trophy-line"></i> Điểm cao nhất</div>
-                <div id="kpiMaxScore" style="font-size: 1.6rem; font-weight: 800; color: #16a34a; margin-top: 4px;">--</div>
+            <div class="stat-kpi-card" style="background: #f8fafc; padding: 14px 16px; border-radius: 10px; text-align: left; border: 1px solid var(--border);">
+                <div style="font-size: 0.82rem; color: var(--text-muted); font-weight: 500;">Điểm cao nhất</div>
+                <div id="kpiMaxScore" style="font-size: 1.5rem; font-weight: 600; color: #16a34a; margin-top: 4px; font-variant-numeric: tabular-nums;">--</div>
             </div>
-            <div class="stat-kpi-card" style="background: #f8fafc; padding: 14px; border-radius: 10px; text-align: center; border: 1px solid var(--border);">
-                <div style="font-size: 0.82rem; color: var(--text-muted); font-weight: 600;"><i class="ri-arrow-down-circle-line"></i> Điểm thấp nhất</div>
-                <div id="kpiMinScore" style="font-size: 1.6rem; font-weight: 800; color: #dc2626; margin-top: 4px;">--</div>
+            <div class="stat-kpi-card" style="background: #f8fafc; padding: 14px 16px; border-radius: 10px; text-align: left; border: 1px solid var(--border);">
+                <div style="font-size: 0.82rem; color: var(--text-muted); font-weight: 500;">Điểm thấp nhất</div>
+                <div id="kpiMinScore" style="font-size: 1.5rem; font-weight: 600; color: #dc2626; margin-top: 4px; font-variant-numeric: tabular-nums;">--</div>
             </div>
         </div>
 
         <!-- Teacher Settings Info Banner -->
-        <div id="statsQuizSettingsBanner" style="display: none; background: #f8fafc; border: 1.5px solid #e2e8f0; border-radius: 12px; padding: 14px 18px; margin-bottom: 20px;">
+        <div id="statsQuizSettingsBanner" style="display: none; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px 16px; margin-bottom: 20px;">
             <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;">
-                <div style="display: flex; align-items: center; gap: 8px; font-weight: 700; color: #1e40af; font-size: 0.92rem;">
-                    <i class="ri-settings-4-line" style="color: #2563eb; font-size: 1.15rem;"></i> Cài đặt & quy chế bài thi của giáo viên:
+                <div style="display: flex; align-items: center; gap: 8px; font-weight: 600; color: #111827; font-size: 0.9rem;">
+                    <i class="ri-settings-4-line" style="color: #64748b; font-size: 1.1rem;"></i> Cài đặt &amp; quy chế bài thi của giáo viên
                 </div>
                 <div id="statsQuizSettingsChips" style="display: flex; flex-wrap: wrap; gap: 6px;"></div>
             </div>
-            <div id="statsQuizDescriptionRow" style="display: none; margin-top: 10px; padding-top: 10px; border-top: 1px dashed #cbd5e1; color: #475569; font-size: 0.88rem; line-height: 1.5;">
-                <b style="color: #1e3a8a;"><i class="ri-chat-quote-line"></i> Lời dặn của giáo viên:</b> <span id="statsQuizDescriptionText" style="white-space: pre-line;"></span>
+            <div id="statsQuizDescriptionRow" style="display: none; margin-top: 10px; padding-top: 10px; border-top: 1px solid #e2e8f0; color: #475569; font-size: 0.88rem; line-height: 1.5;">
+                <b style="color: #111827;">Lời dặn của giáo viên:</b> <span id="statsQuizDescriptionText" style="white-space: pre-line;"></span>
             </div>
         </div>
 
         <!-- Sub-Tabs Navigation -->
-        <div class="stats-sub-tabs" style="display: flex; gap: 8px; border-bottom: 2px solid #e2e8f0; margin-bottom: 20px;">
-            <button id="tabBtnStatsStudents" class="azota-tab-btn active" style="padding: 10px 18px; font-weight: 700; border-radius: 8px 8px 0 0; display: flex; align-items: center; gap: 6px; cursor: pointer;" onclick="switchStatsSubTab('students')">
-                <i class="ri-user-star-line"></i> Bảng điểm từng học sinh (<span id="statsTabStudentCount">0</span>)
+        <div class="stats-sub-tabs" style="display: flex; gap: 8px; border-bottom: 1px solid #e2e8f0; margin-bottom: 20px;">
+            <button id="tabBtnStatsStudents" class="azota-tab-btn active" style="padding: 10px 16px; font-weight: 500; border-radius: 8px 8px 0 0; display: flex; align-items: center; gap: 6px; cursor: pointer;" onclick="switchStatsSubTab('students')">
+                <i class="ri-user-line"></i> Bảng điểm từng học sinh <span id="statsTabStudentCount">0</span>
             </button>
-            <button id="tabBtnStatsAnalytics" class="azota-tab-btn" style="padding: 10px 18px; font-weight: 700; border-radius: 8px 8px 0 0; display: flex; align-items: center; gap: 6px; cursor: pointer;" onclick="switchStatsSubTab('analytics')">
-                <i class="ri-pie-chart-2-line"></i> Phổ điểm & phân tích đề
+            <button id="tabBtnStatsAnalytics" class="azota-tab-btn" style="padding: 10px 16px; font-weight: 500; border-radius: 8px 8px 0 0; display: flex; align-items: center; gap: 6px; cursor: pointer;" onclick="switchStatsSubTab('analytics')">
+                <i class="ri-pie-chart-2-line"></i> Phổ điểm &amp; phân tích đề
             </button>
         </div>
 
@@ -4279,33 +4649,33 @@ body.minimal-mode #publicLandingExtras {
                 <div style="display: flex; gap: 10px; flex-wrap: wrap; flex: 1; max-width: 620px;">
                     <div style="position: relative; flex: 1; min-width: 220px;">
                         <i class="ri-search-line" style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text-muted);"></i>
-                        <input type="text" id="statsStudentSearchInput" placeholder="Tìm theo tên, lớp, trường, SBD..." style="width: 100%; padding: 8px 12px 8px 36px; border-radius: 8px; border: 1.5px solid #cbd5e1; font-size: 0.9rem;" oninput="filterStatsStudentsTable()">
+                        <input type="text" id="statsStudentSearchInput" placeholder="Tìm theo tên, lớp, trường, SBD" style="width: 100%; padding: 8px 12px 8px 36px; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 0.9rem; margin: 0;" oninput="filterStatsStudentsTable()">
                     </div>
-                    <select id="statsClassFilterSelect" onchange="filterStatsStudentsTable()" style="padding: 8px 12px; border-radius: 8px; border: 1.5px solid #cbd5e1; font-size: 0.88rem; background: #fff; font-weight: 600; color: #334155; cursor: pointer;" title="Lọc theo lớp học">
+                    <select id="statsClassFilterSelect" onchange="filterStatsStudentsTable()" style="padding: 8px 12px; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 0.88rem; background: #fff; font-weight: 500; color: #334155; cursor: pointer;" title="Lọc theo lớp học">
                         <option value="all">Tất cả các lớp</option>
                     </select>
                 </div>
                 <div style="display: flex; gap: 10px; align-items: center;">
-                    <button class="btn-outline" style="border-radius: 8px; font-weight: 700; padding: 8px 16px; font-size: 0.88rem; color: #15803d; border-color: #86efac; background: #f0fdf4; display: inline-flex; align-items: center; gap: 6px;" onclick="exportStatsScoreTableToExcel()" title="Tải bảng điểm Excel/CSV kèm SBD, họ tên, lớp, trường, điểm số">
+                    <button class="btn-outline" style="border-radius: 8px; font-weight: 500; padding: 8px 14px; font-size: 0.88rem; color: #16a34a; border-color: #bbf7d0; background: #ffffff; display: inline-flex; align-items: center; gap: 6px;" onclick="exportStatsScoreTableToExcel()" title="Tải bảng điểm Excel/CSV kèm SBD, họ tên, lớp, trường, điểm số">
                         <i class="ri-file-excel-2-line"></i> <span>Xuất Excel / CSV</span>
                     </button>
                 </div>
             </div>
 
             <!-- Table -->
-            <div style="overflow-x: auto; border-radius: 12px; border: 1px solid var(--border); background: #fff;">
-                <table style="width:100%; border-collapse: collapse; text-align:left; min-width: 820px;" id="statsStudentsMainTable">
+            <div style="overflow-x: auto; border-radius: 10px; border: 1px solid var(--border); background: #fff;">
+                <table style="width:100%; border-collapse: collapse; text-align:left; min-width: 820px; font-variant-numeric: tabular-nums;" id="statsStudentsMainTable">
                     <thead>
-                        <tr style="border-bottom: 2px solid var(--border); color: #475569; background: #f1f5f9; font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.5px;">
-                            <th style="padding: 12px 8px; font-weight: 700; width: 5%; text-align: center;">STT</th>
-                            <th style="padding: 12px 10px; font-weight: 700; width: 10%; text-align: center;">SBD</th>
-                            <th style="padding: 12px 12px; font-weight: 700; width: 24%;">Họ tên học sinh</th>
-                            <th style="padding: 12px 10px; font-weight: 700; width: 10%; text-align: center;">Lớp</th>
-                            <th style="padding: 12px 10px; font-weight: 700; width: 14%;">Trường</th>
-                            <th style="padding: 12px 10px; font-weight: 700; width: 13%; text-align: center;">Điểm số</th>
-                            <th style="padding: 12px 10px; font-weight: 700; width: 8%; text-align: center;">Số câu</th>
-                            <th style="padding: 12px 10px; font-weight: 700; width: 8%; text-align: center;">Thời gian</th>
-                            <th style="padding: 12px 8px; font-weight: 700; width: 8%; text-align: center;">Chi tiết</th>
+                        <tr style="border-bottom: 1px solid var(--border); color: #475569; background: #f8fafc; font-size: 0.82rem;">
+                            <th style="padding: 12px 8px; font-weight: 600; width: 5%; text-align: center;">STT</th>
+                            <th style="padding: 12px 10px; font-weight: 600; width: 10%; text-align: center;">SBD</th>
+                            <th style="padding: 12px 12px; font-weight: 600; width: 24%;">Họ tên học sinh</th>
+                            <th style="padding: 12px 10px; font-weight: 600; width: 10%; text-align: center;">Lớp</th>
+                            <th style="padding: 12px 10px; font-weight: 600; width: 14%;">Trường</th>
+                            <th style="padding: 12px 10px; font-weight: 600; width: 13%; text-align: center;">Điểm số</th>
+                            <th style="padding: 12px 10px; font-weight: 600; width: 8%; text-align: center;">Số câu</th>
+                            <th style="padding: 12px 10px; font-weight: 600; width: 8%; text-align: center;">Thời gian</th>
+                            <th style="padding: 12px 8px; font-weight: 600; width: 8%; text-align: center;">Chi tiết</th>
                         </tr>
                     </thead>
                     <tbody id="statsStudentsTableBody"></tbody>

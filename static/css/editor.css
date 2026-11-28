@@ -40,19 +40,7 @@ i[class^="ri-"], i[class*=" ri-"] {
 
 button:hover i[class^="ri-"], button:hover i[class*=" ri-"],
 .studio-back-btn:hover i[class^="ri-"] {
-    transform: scale(1.15);
-}
-
-.studio-back-btn:hover i.ri-arrow-left-line {
-    transform: translateX(-3px);
-}
-
-.btn-studio-ai:hover i.ri-sparkling-fill {
-    transform: rotate(18deg) scale(1.22);
-}
-
-.btn-studio-primary:hover i.ri-send-plane-fill {
-    transform: translate(2px, -2px) scale(1.15);
+    color: inherit;
 }
 
 /* --- THANH ĐIỀU HƯỚNG STUDIO (TOP NAVBAR) --- */
@@ -123,24 +111,24 @@ button:hover i[class^="ri-"], button:hover i[class*=" ri-"],
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    font-weight: 700;
+    font-weight: 600;
     font-size: 0.92rem;
-    color: #ffffff;
-    background: linear-gradient(135deg, #0284c7 0%, #2563eb 100%);
-    padding: 6px 12px;
+    color: #111827;
+    background: transparent;
+    padding: 4px 8px;
     border-radius: 8px;
-    box-shadow: 0 2px 6px rgba(2, 132, 199, 0.22);
     white-space: nowrap;
     flex-shrink: 0;
     user-select: none;
 }
 
 .studio-brand-logo {
-    width: 22px;
-    height: 22px;
+    width: 24px;
+    height: 24px;
     border-radius: 6px;
     object-fit: contain;
     background: #ffffff;
+    border: 1px solid #e2e8f0;
     padding: 2px;
     box-sizing: border-box;
     display: block;
@@ -149,7 +137,7 @@ button:hover i[class^="ri-"], button:hover i[class*=" ri-"],
 
 .studio-brand-text {
     white-space: nowrap;
-    font-weight: 700;
+    font-weight: 600;
 }
 
 .studio-title-box {
@@ -268,27 +256,25 @@ button:hover i[class^="ri-"], button:hover i[class*=" ri-"],
 
 /* --- ACTION BUTTONS --- */
 .btn-studio-primary {
-    background: var(--studio-primary);
+    background: #1d4ed8;
     color: #ffffff;
-    padding: 7px 14px;
+    height: 34px;
+    padding: 0 14px;
     border-radius: 8px;
-    font-weight: 600;
-    font-size: 0.86rem;
+    font-weight: 500;
+    font-size: 0.85rem;
     border: none;
     cursor: pointer;
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    box-shadow: 0 2px 6px rgba(37, 99, 235, 0.25);
-    transition: all 0.2s;
+    transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
     white-space: nowrap;
     flex-shrink: 0;
 }
 
 .btn-studio-primary:hover {
-    background: var(--studio-primary-hover);
-    transform: translateY(-1px);
-    box-shadow: 0 4px 10px rgba(37, 99, 235, 0.35);
+    background: #1e40af;
 }
 
 #btnOpenPublishMobile,
@@ -301,47 +287,50 @@ button:hover i[class^="ri-"], button:hover i[class*=" ri-"],
 }
 
 .btn-studio-ai {
-    background: #faf5ff;
-    color: var(--studio-purple);
-    border: 1px solid #d8b4fe;
-    padding: 7px 13px;
+    background: #ffffff;
+    color: #334155;
+    border: 1px solid #e2e8f0;
+    height: 34px;
+    padding: 0 12px;
     border-radius: 8px;
-    font-weight: 600;
-    font-size: 0.86rem;
+    font-weight: 500;
+    font-size: 0.85rem;
     cursor: pointer;
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    transition: all 0.2s;
+    transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1), border-color 150ms cubic-bezier(0.22, 1, 0.36, 1), color 150ms cubic-bezier(0.22, 1, 0.36, 1);
     white-space: nowrap;
     flex-shrink: 0;
 }
 
 .btn-studio-ai:hover {
-    background: #f3e8ff;
-    border-color: var(--studio-purple);
+    background: #f8fafc;
+    border-color: #cbd5e1;
+    color: #111827;
 }
 
 .btn-studio-outline {
     background: #ffffff;
-    color: var(--studio-text-muted);
-    border: 1px solid var(--studio-border);
-    padding: 7px 12px;
+    color: #475569;
+    border: 1px solid #e2e8f0;
+    height: 34px;
+    padding: 0 12px;
     border-radius: 8px;
-    font-weight: 600;
-    font-size: 0.86rem;
+    font-weight: 500;
+    font-size: 0.85rem;
     cursor: pointer;
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    transition: all 0.2s;
+    transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1), border-color 150ms cubic-bezier(0.22, 1, 0.36, 1), color 150ms cubic-bezier(0.22, 1, 0.36, 1);
     white-space: nowrap;
     flex-shrink: 0;
 }
 
 .btn-studio-outline:hover {
     background: #f8fafc;
-    color: var(--studio-text);
+    color: #111827;
     border-color: #cbd5e1;
 }
 
@@ -805,14 +794,14 @@ button:hover i[class^="ri-"], button:hover i[class*=" ri-"],
 
 /* --- AI DASHBOARD TRONG STUDIO --- */
 .studio-ai-panel {
-    background: linear-gradient(135deg, #fdf4ff 0%, #f5f3ff 50%, #eff6ff 100%);
-    border: 1.5px solid #d8b4fe;
-    border-radius: 14px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
     padding: 20px;
-    margin-bottom: 18px;
-    box-shadow: 0 4px 15px rgba(147, 51, 234, 0.08);
+    margin-bottom: 16px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
     display: none;
-    animation: fadeInDown 0.3s ease;
+    animation: fadeInDown 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @keyframes fadeInDown {
@@ -956,15 +945,15 @@ button:hover i[class^="ri-"], button:hover i[class*=" ri-"],
 }
 
 /* --- RESPONSIVE WORKSPACE & NAVBAR --- */
-@media (max-width: 1440px) {
+@media (max-width: 1180px) {
     .studio-brand-text {
         display: none;
     }
     .studio-brand-badge {
-        padding: 5px 8px;
+        padding: 4px;
     }
     .studio-title-box {
-        max-width: 380px;
+        max-width: 340px;
     }
 }
 
@@ -1707,23 +1696,21 @@ button:hover i[class^="ri-"], button:hover i[class*=" ri-"],
     align-items: center;
     gap: 6px;
     padding: 6px 12px;
-    background: #ffffff;
-    border: 1px solid #d8b4fe;
-    border-radius: 20px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
     font-size: 0.82rem;
-    font-weight: 600;
-    color: #6b21a8;
+    font-weight: 500;
+    color: #334155;
     cursor: pointer;
-    transition: all 0.18s ease;
+    transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1), border-color 150ms cubic-bezier(0.22, 1, 0.36, 1), color 150ms cubic-bezier(0.22, 1, 0.36, 1);
     user-select: none;
 }
 
 .ai-quick-chip:hover {
-    background: #f5f3ff;
-    border-color: #9333ea;
-    color: #581c87;
-    transform: translateY(-1px);
-    box-shadow: 0 2px 6px rgba(147, 51, 234, 0.15);
+    background: #eff6ff;
+    border-color: #bfdbfe;
+    color: #1d4ed8;
 }
 
 .ai-quick-chip i {
@@ -1938,16 +1925,16 @@ button:hover i[class^="ri-"], button:hover i[class*=" ri-"],
 }
 
 .toolbar-btn-highlighted {
-    background: #eff6ff;
-    border-color: #bfdbfe;
-    color: #1d4ed8;
-    font-weight: 600;
+    background: #ffffff;
+    border-color: #e2e8f0;
+    color: #334155;
+    font-weight: 500;
 }
 
 .toolbar-btn-highlighted:hover {
-    background: #dbeafe;
-    border-color: #93c5fd;
-    color: #1e40af;
+    background: #f1f5f9;
+    border-color: #cbd5e1;
+    color: #111827;
 }
 
 .toolbar-btn-subtle {
@@ -1964,26 +1951,23 @@ button:hover i[class^="ri-"], button:hover i[class*=" ri-"],
 }
 
 .toolbar-btn-latex {
-    background: #fff7ed;
-    border-color: #fed7aa;
-    color: #ea580c;
-    font-weight: 600;
+    background: #ffffff;
+    border-color: #e2e8f0;
+    color: #334155;
+    font-weight: 500;
     gap: 4px;
     padding: 0 8px;
     cursor: pointer;
-    box-shadow: 0 1px 2px rgba(234, 88, 12, 0.08);
 }
 
 .toolbar-btn-latex:hover {
-    background: #ffedd5;
-    border-color: #fdba74;
-    color: #c2410c;
-    transform: translateY(-1px);
+    background: #eff6ff;
+    border-color: #bfdbfe;
+    color: #1d4ed8;
 }
 
 .toolbar-btn-latex:active {
-    background: #fed7aa;
-    transform: translateY(0);
+    background: #dbeafe;
 }
 
 .btn-text-sm {
@@ -2218,19 +2202,19 @@ button:hover i[class^="ri-"], button:hover i[class*=" ri-"],
    CÔNG THỨC TOÁN HỌC TRONG KHUNG SOẠN THẢO CODE (#codeEditor)
    ========================================================================== */
 .editor-formula {
-    color: #c026d3 !important;
-    font-weight: 600 !important;
-    background: rgba(192, 38, 211, 0.08) !important;
-    border: 1px solid rgba(192, 38, 211, 0.22) !important;
+    color: #1d4ed8 !important;
+    font-weight: 500 !important;
+    background: #eff6ff !important;
+    border: 1px solid #dbeafe !important;
     border-radius: 4px !important;
     padding: 1px 5px !important;
     margin: 0 1px !important;
     display: inline-block !important;
     cursor: grab !important;
     -webkit-user-drag: element !important;
-    transition: all 0.15s ease !important;
+    transition: background-color 150ms ease, border-color 150ms ease !important;
     font-family: 'Cambria Math', 'KaTeX_Math', 'Consolas', 'Fira Code', monospace !important;
-    font-size: 0.96em !important;
+    font-size: 0.94em !important;
     line-height: 1.3 !important;
     vertical-align: baseline !important;
     user-select: none !important;
@@ -2241,22 +2225,20 @@ button:hover i[class^="ri-"], button:hover i[class*=" ri-"],
 }
 
 .editor-formula:hover {
-    background: rgba(192, 38, 211, 0.16) !important;
-    border-color: #c026d3 !important;
-    box-shadow: 0 1px 4px rgba(192, 38, 211, 0.2) !important;
-    transform: translateY(-0.5px) !important;
+    background: #dbeafe !important;
+    border-color: #93c5fd !important;
 }
 
 .editor-formula.editor-formula-dragging {
     opacity: 0.35 !important;
-    outline: 2px dashed #c026d3 !important;
+    outline: 2px dashed #1d4ed8 !important;
     outline-offset: 2px !important;
 }
 
 .editor-formula.editor-formula-selected {
-    background: rgba(192, 38, 211, 0.22) !important;
-    border-color: #c026d3 !important;
-    box-shadow: 0 0 0 2px rgba(192, 38, 211, 0.35) !important;
+    background: #dbeafe !important;
+    border-color: #1d4ed8 !important;
+    box-shadow: 0 0 0 2px rgba(29, 78, 216, 0.2) !important;
 }
 
 .editor-formula-action-pill {

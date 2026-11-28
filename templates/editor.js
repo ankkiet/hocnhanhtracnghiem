@@ -593,10 +593,10 @@ async function pollStudioTask(taskId, initialTitle, mode) {
 
     if (statusTitle) {
         statusTitle.innerText = mode === 'ai_generate' 
-            ? '🤖 AI đang suy nghĩ và sáng tạo câu hỏi...' 
+            ? 'Đang tạo câu hỏi...' 
             : (isAIExplicitlyDisabled 
-                ? '⚡ Đang phân tích tài liệu bằng thuật toán nội bộ...' 
-                : '🤖 AI đang đọc và phân tích tài liệu...');
+                ? 'Đang phân tích tài liệu bằng thuật toán nội bộ...' 
+                : 'Đang đọc và phân tích tài liệu...');
     }
     if (statusSub) {
         statusSub.innerText = mode === 'ai_generate' 
@@ -3127,16 +3127,17 @@ function renderPreviewAll() {
     });
 
     const statsBox = document.createElement('div');
-    statsBox.style.cssText = "background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 12px 16px; margin-bottom: 20px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center;";
+    statsBox.style.cssText = "background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 14px; margin-bottom: 16px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; font-variant-numeric: tabular-nums;";
     statsBox.innerHTML = `
-        <div style="font-weight: 700; color: #1e293b; width: 100%; margin-bottom: 4px;"><i class="ri-pie-chart-2-fill" style="color: #3b82f6;"></i> Thống kê đề thi</div>
-        <div style="background: #e2e8f0; padding: 4px 10px; border-radius: 6px; font-size: 0.85rem; font-weight: 600; color: #334155;">Tổng số: ${stats.total} câu</div>
-        ${stats.mcq4 > 0 ? `<div style="background: #dbeafe; padding: 4px 10px; border-radius: 6px; font-size: 0.85rem; font-weight: 600; color: #1d4ed8;">Trắc nghiệm 4 ĐA: ${stats.mcq4}</div>` : ''}
-        ${stats.mcq3 > 0 ? `<div style="background: #dbeafe; padding: 4px 10px; border-radius: 6px; font-size: 0.85rem; font-weight: 600; color: #1d4ed8;">Trắc nghiệm 3 ĐA: ${stats.mcq3}</div>` : ''}
-        ${stats.mcqOther > 0 ? `<div style="background: #dbeafe; padding: 4px 10px; border-radius: 6px; font-size: 0.85rem; font-weight: 600; color: #1d4ed8;">Trắc nghiệm khác: ${stats.mcqOther}</div>` : ''}
-        ${stats.tf > 0 ? `<div style="background: #e0f2fe; padding: 4px 10px; border-radius: 6px; font-size: 0.85rem; font-weight: 600; color: #0369a1;">Đúng/Sai: ${stats.tf}</div>` : ''}
-        ${stats.short > 0 ? `<div style="background: #fef3c7; padding: 4px 10px; border-radius: 6px; font-size: 0.85rem; font-weight: 600; color: #92400e;">Trả lời ngắn: ${stats.short}</div>` : ''}
-        ${stats.essay > 0 ? `<div style="background: #f3e8ff; padding: 4px 10px; border-radius: 6px; font-size: 0.85rem; font-weight: 600; color: #7e22ce;">Tự luận: ${stats.essay}</div>` : ''}
+        <span style="font-weight: 600; color: #111827; font-size: 0.88rem; display: inline-flex; align-items: center; gap: 6px;"><i class="ri-list-check-2" style="color: #64748b;"></i> Cơ cấu đề</span>
+        <span style="color: #cbd5e1;">|</span>
+        <span style="font-size: 0.84rem; font-weight: 500; color: #334155;">Tổng: <b>${stats.total}</b></span>
+        ${stats.mcq4 > 0 ? `<span style="font-size: 0.84rem; color: #475569;">Trắc nghiệm (4 ĐA): <b>${stats.mcq4}</b></span>` : ''}
+        ${stats.mcq3 > 0 ? `<span style="font-size: 0.84rem; color: #475569;">Trắc nghiệm (3 ĐA): <b>${stats.mcq3}</b></span>` : ''}
+        ${stats.mcqOther > 0 ? `<span style="font-size: 0.84rem; color: #475569;">Trắc nghiệm khác: <b>${stats.mcqOther}</b></span>` : ''}
+        ${stats.tf > 0 ? `<span style="font-size: 0.84rem; color: #475569;">Đúng / sai: <b>${stats.tf}</b></span>` : ''}
+        ${stats.short > 0 ? `<span style="font-size: 0.84rem; color: #475569;">Trả lời ngắn: <b>${stats.short}</b></span>` : ''}
+        ${stats.essay > 0 ? `<span style="font-size: 0.84rem; color: #475569;">Tự luận: <b>${stats.essay}</b></span>` : ''}
     `;
     previewContent.appendChild(statsBox);
 
@@ -3213,24 +3214,24 @@ function renderPreviewAll() {
             // Giao diện xem trước cho câu hỏi Trả lời ngắn
             let caVal = (q.correct_answer !== undefined && q.correct_answer !== null && String(q.correct_answer).trim() !== '') ? String(q.correct_answer) : 'Chưa nhập đáp án';
             html += `
-                <div style="display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: #f8fafc; border: 1.5px dashed #cbd5e1; border-radius: 8px; margin-bottom: 10px;">
-                    <span style="font-weight: 700; color: #0284c7; font-size: 0.95rem;">✍️ Đáp án ngắn:</span>
-                    <span style="font-weight: 700; font-size: 1.05rem; background: #dcfce7; color: #15803d; padding: 3px 12px; border-radius: 6px; border: 1px solid #86efac;">${escapeHtml(caVal)}</span>
+                <div style="display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; margin-bottom: 10px;">
+                    <span style="font-weight: 600; color: #475569; font-size: 0.9rem; display: inline-flex; align-items: center; gap: 6px;"><i class="ri-edit-line"></i> Đáp án ngắn:</span>
+                    <span style="font-weight: 600; font-size: 0.98rem; background: #f0fdf4; color: #15803d; padding: 3px 10px; border-radius: 6px; border: 1px solid #bbf7d0; font-variant-numeric: tabular-nums;">${escapeHtml(caVal)}</span>
                 </div>`;
         } else if (qType === 'essay') {
             // Giao diện xem trước cho câu hỏi Tự luận
             let caVal = (q.correct_answer !== undefined && q.correct_answer !== null) ? String(q.correct_answer).trim() : '';
             html += `
-                <div style="background: #faf5ff; border: 1.5px dashed #d8b4fe; border-radius: 8px; padding: 12px 14px; margin-bottom: 10px;">
-                    <div style="font-size: 0.82rem; font-weight: 700; color: #7e22ce; margin-bottom: 6px; display: flex; align-items: center; gap: 6px;">
-                        <i class="ri-edit-2-line"></i> Khung làm bài tự luận của học sinh:
+                <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px 14px; margin-bottom: 10px;">
+                    <div style="font-size: 0.82rem; font-weight: 600; color: #334155; margin-bottom: 6px; display: flex; align-items: center; gap: 6px;">
+                        <i class="ri-edit-2-line"></i> Khung làm bài tự luận của học sinh
                     </div>
-                    <div style="background: #ffffff; border: 1px solid #e9d5ff; border-radius: 6px; padding: 10px; min-height: 60px; color: #94a3b8; font-size: 0.9rem; font-style: italic;">
-                        (Học sinh sẽ nhập câu trả lời, trình bày các bước giải hoặc đính kèm bài làm tự luận vào đây)
+                    <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 6px; padding: 10px; min-height: 56px; color: #64748b; font-size: 0.88rem;">
+                        Học sinh nhập câu trả lời, trình bày các bước giải hoặc đính kèm bài làm tại đây.
                     </div>
                     ${caVal ? `
-                    <div style="margin-top: 8px; font-size: 0.88rem; color: #15803d; background: #dcfce7; padding: 8px 12px; border-radius: 6px; border: 1px solid #86efac;">
-                        <b>📖 Hướng dẫn chấm / Thang điểm:</b> ${formatSubscriptsAndFormulas(caVal, true)}
+                    <div style="margin-top: 8px; font-size: 0.86rem; color: #15803d; background: #f0fdf4; padding: 8px 12px; border-radius: 6px; border: 1px solid #bbf7d0;">
+                        <b><i class="ri-book-open-line"></i> Hướng dẫn chấm / thang điểm:</b> ${formatSubscriptsAndFormulas(caVal, true)}
                     </div>` : ''}
                 </div>`;
         } else {
@@ -3255,8 +3256,8 @@ function renderPreviewAll() {
 
         // Lời giải chi tiết
         if (q.explain && q.explain.trim()) {
-            html += `<div style="margin-top: 8px; padding: 8px 12px; background: #f1f5f9; border-left: 3px solid #64748b; border-radius: 6px; font-size: 0.9rem; color: #334155;">
-                <b>💡 Lời giải:</b> ${formatSubscriptsAndFormulas(q.explain, true)}
+            html += `<div style="margin-top: 8px; padding: 8px 12px; background: #f8fafc; border-left: 3px solid #94a3b8; border-radius: 6px; font-size: 0.88rem; color: #334155;">
+                <b style="color: #111827;"><i class="ri-lightbulb-line" style="color: #64748b;"></i> Lời giải:</b> ${formatSubscriptsAndFormulas(q.explain, true)}
             </div>`;
         }
 
@@ -3268,25 +3269,25 @@ function renderPreviewAll() {
             let aiExp = info.ai_explain || '';
             
             html += `
-                <div class="cross-check-warning-box" style="margin-top: 12px; margin-bottom: 8px; padding: 12px 14px; background: #fff7ed; border: 1.5px solid #fdba74; border-radius: 8px;" onclick="event.stopPropagation();">
+                <div class="cross-check-warning-box" style="margin-top: 12px; margin-bottom: 8px; padding: 12px 14px; background: #fff7ed; border: 1px solid #fdba74; border-radius: 8px;" onclick="event.stopPropagation();">
                     <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
-                        <span style="font-weight: 700; color: #c2410c; display: flex; align-items: center; gap: 6px; font-size: 0.92rem;">
-                            <i class="ri-alert-fill" style="color: #ea580c; font-size: 1.15rem;"></i>
-                            CẢNH BÁO KIỂM TRA CHÉO: AI giải khác đáp án của giáo viên!
+                        <span style="font-weight: 600; color: #c2410c; display: flex; align-items: center; gap: 6px; font-size: 0.9rem;">
+                            <i class="ri-alert-line" style="color: #ea580c; font-size: 1.05rem;"></i>
+                            Kiểm tra chéo: AI giải khác đáp án gốc
                         </span>
-                        <span style="font-size: 0.78rem; background: #ffedd5; color: #9a3412; padding: 2px 8px; border-radius: 4px; font-weight: 700;">Cần rà soát</span>
+                        <span style="font-size: 0.76rem; background: #ffedd5; color: #9a3412; padding: 2px 8px; border-radius: 4px; font-weight: 600;">Cần rà soát</span>
                     </div>
-                    <div style="font-size: 0.88rem; color: #7c2d12; margin-bottom: 10px; line-height: 1.5;">
-                        <div><b>Đáp án hiện tại (giáo viên / gốc):</b> <span style="background: #fed7aa; color: #7c2d12; padding: 2px 8px; border-radius: 4px; font-weight: 700;">${escapeHtml(tAns)}</span></div>
-                        <div style="margin-top: 5px;"><b>Đáp án do AI độc lập giải:</b> <span style="background: #bbf7d0; color: #166534; padding: 2px 8px; border-radius: 4px; font-weight: 700;">${escapeHtml(aiAns)}</span></div>
-                        ${aiExp ? `<div style="margin-top: 8px; font-size: 0.85rem; color: #431407; background: #ffffff; padding: 8px 10px; border-radius: 6px; border: 1px dashed #fdba74;"><b>💡 Lời giải độc lập của AI:</b> ${formatSubscriptsAndFormulas(aiExp, true)}</div>` : ''}
+                    <div style="font-size: 0.86rem; color: #7c2d12; margin-bottom: 10px; line-height: 1.5;">
+                        <div><b>Đáp án hiện tại:</b> <span style="background: #fed7aa; color: #7c2d12; padding: 2px 8px; border-radius: 4px; font-weight: 600;">${escapeHtml(tAns)}</span></div>
+                        <div style="margin-top: 5px;"><b>Đáp án AI đề xuất:</b> <span style="background: #bbf7d0; color: #166534; padding: 2px 8px; border-radius: 4px; font-weight: 600;">${escapeHtml(aiAns)}</span></div>
+                        ${aiExp ? `<div style="margin-top: 8px; font-size: 0.84rem; color: #431407; background: #ffffff; padding: 8px 10px; border-radius: 6px; border: 1px solid #fed7aa;"><b><i class="ri-lightbulb-line"></i> Lời giải độc lập của AI:</b> ${formatSubscriptsAndFormulas(aiExp, true)}</div>` : ''}
                     </div>
                     <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-                        <button type="button" class="btn-primary" style="padding: 5px 12px; font-size: 0.82rem; background: #ea580c; border: none; border-radius: 6px; cursor: pointer;" onclick="acceptAICrossCheckAnswer(${qIndex}); event.stopPropagation();">
+                        <button type="button" class="btn-primary" style="padding: 5px 12px; font-size: 0.82rem; background: #1d4ed8; border: none; border-radius: 6px; cursor: pointer;" onclick="acceptAICrossCheckAnswer(${qIndex}); event.stopPropagation();">
                             <i class="ri-check-line"></i> Dùng đáp án AI giải
                         </button>
                         <button type="button" class="btn-studio-outline" style="padding: 5px 12px; font-size: 0.82rem; border-radius: 6px; background: #fff; cursor: pointer;" onclick="dismissAICrossCheck(${qIndex}); event.stopPropagation();">
-                            <i class="ri-close-line"></i> Giữ đáp án giáo viên & bỏ qua
+                            <i class="ri-close-line"></i> Giữ đáp án giáo viên
                         </button>
                     </div>
                 </div>
@@ -3295,8 +3296,8 @@ function renderPreviewAll() {
 
         // TOOLBAR MỖI CÂU HỎI (SINH CÂU TƯƠNG TỰ)
         html += `
-            <div class="q-card-footer" style="display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 10px; padding-top: 8px; border-top: 1px dashed #e2e8f0;" onclick="event.stopPropagation();">
-                <button type="button" class="btn-studio-outline" style="padding: 4px 10px; font-size: 0.82rem; border-radius: 6px; display: inline-flex; align-items: center; gap: 4px; color: #6366f1; border-color: #c7d2fe; background: #eef2ff;" onclick="openSimilarModal(${qIndex}); event.stopPropagation();" title="Sinh các câu hỏi tương tự từ câu này để luyện tập">
+            <div class="q-card-footer" style="display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 10px; padding-top: 8px; border-top: 1px solid #f1f5f9;" onclick="event.stopPropagation();">
+                <button type="button" class="btn-studio-outline" style="height: 30px; padding: 0 10px; font-size: 0.8rem; border-radius: 6px; display: inline-flex; align-items: center; gap: 4px; color: #475569; border-color: #e2e8f0; background: #ffffff;" onclick="openSimilarModal(${qIndex}); event.stopPropagation();" title="Sinh các câu hỏi tương tự từ câu này để luyện tập">
                     <i class="ri-file-copy-2-line"></i> Sinh câu tương tự
                 </button>
             </div>
@@ -3732,7 +3733,7 @@ async function runAICheck() {
 
     let checkProgress = 15;
     showStudioLoader({
-        title: "🤖 AI đang rà soát & chuẩn hóa đề thi...",
+        title: "Đang rà soát và chuẩn hóa đề thi...",
         subtitle: `Đang chuẩn bị dữ liệu ${currentData.length} câu hỏi...`,
         showProgress: true,
         progress: checkProgress
@@ -5784,7 +5785,7 @@ window.runCrossCheckAI = async function() {
     let crossProgress = 15;
     if (typeof showStudioLoader === 'function') {
         showStudioLoader({
-            title: "⚖️ AI đang giải độc lập & kiểm tra chéo đáp án...",
+            title: "Đang giải độc lập & kiểm tra chéo đáp án...",
             subtitle: "Đang nạp câu hỏi và chuẩn bị giải độc lập...",
             showProgress: true,
             progress: crossProgress

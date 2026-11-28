@@ -377,30 +377,30 @@
         <section id="aiFeedbackBox" class="studio-ai-panel">
             <div class="ai-dashboard-header">
                 <div>
-                    <h3 class="ai-dashboard-title">
-                        <i class="ri-sparkling-fill" style="color: #9333ea;"></i> Bảng rà soát & thống kê lỗi đề thi
+                    <h3 class="ai-dashboard-title" style="color: #111827; font-size: 1.05rem; font-weight: 600;">
+                        <i class="ri-sparkling-line" style="color: #475569;"></i> Bảng rà soát &amp; thống kê lỗi đề thi
                     </h3>
-                    <p style="margin: 4px 0 0 0; font-size: 0.9rem; color: #6b7280;">
-                        AI kiểm tra kiến thức, phát hiện đáp án sai, soát lỗi chính tả và format theo chuẩn giáo dục.
+                    <p style="margin: 4px 0 0 0; font-size: 0.88rem; color: #64748b;">
+                        Kiểm tra kiến thức, phát hiện đáp án sai, soát lỗi chính tả và định dạng chuẩn GDPT 2018.
                     </p>
                 </div>
-                <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
-                    <button id="btnApplyAllAI" class="btn-primary" style="background: #9333ea; font-size: 0.9rem; padding: 8px 16px; border-radius: 8px; display: none;" onclick="applyAllAISuggestions()">
+                <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                    <button id="btnApplyAllAI" class="btn-primary" style="background: #1d4ed8; font-size: 0.88rem; padding: 8px 14px; border-radius: 8px; display: none;" onclick="applyAllAISuggestions()">
                         <i class="ri-flashlight-line"></i> Sửa tất cả câu lỗi
                     </button>
-                    <button class="btn-outline" style="border-color: #d8b4fe; color: #9333ea; font-size: 0.9rem; padding: 8px 14px;" onclick="toggleAIPanel(false)">
+                    <button class="btn-outline" style="border-color: #cbd5e1; color: #475569; font-size: 0.88rem; padding: 7px 12px; border-radius: 8px;" onclick="toggleAIPanel(false)">
                         <i class="ri-arrow-up-s-line"></i> Thu gọn
                     </button>
                 </div>
             </div>
 
             <!-- Khung nhập prompt tùy chọn kiểm tra AI -->
-            <div style="margin-top: 15px; display: flex; gap: 10px; flex-wrap: wrap;">
-                <input type="text" id="aiCustomPrompt" placeholder="Yêu cầu AI (VD: bổ sung lời giải, xóa câu 2, chuyển câu 3 sang đúng/sai, sửa công thức... Để trống để rà soát tổng thể)" style="flex: 1; min-width: 280px; margin: 0; padding: 10px 14px; border: 1.5px solid #d8b4fe; border-radius: 8px;">
-                <button id="btnAICheck" class="btn-primary" style="background: #9333ea; white-space: nowrap; margin: 0; padding: 10px 20px;" onclick="runAICheck()">
+            <div style="margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap;">
+                <input type="text" id="aiCustomPrompt" placeholder="Yêu cầu AI (VD: bổ sung lời giải, xóa câu 2, đổi dạng đúng/sai)" style="flex: 1; min-width: 280px; margin: 0; padding: 8px 12px; height: 38px; border: 1px solid #cbd5e1; border-radius: 8px; box-sizing: border-box;">
+                <button id="btnAICheck" class="btn-primary" style="background: #1d4ed8; white-space: nowrap; margin: 0; padding: 0 16px; height: 38px; border-radius: 8px; font-weight: 500;" onclick="runAICheck()">
                     <i class="ri-search-eye-line"></i> Chạy AI quét lỗi
                 </button>
-                <button id="btnCrossCheckAI" class="btn-outline" style="border-color: #f59e0b; color: #b45309; background: #fffbeb; font-weight: 700; white-space: nowrap; margin: 0; padding: 10px 18px;" onclick="runCrossCheckAI()">
+                <button id="btnCrossCheckAI" class="btn-outline" style="border-color: #cbd5e1; color: #111827; background: #ffffff; font-weight: 500; white-space: nowrap; margin: 0; padding: 0 14px; height: 38px; border-radius: 8px;" onclick="runCrossCheckAI()">
                     <i class="ri-scales-3-line"></i> Kiểm tra chéo đáp án
                 </button>
             </div>
@@ -408,16 +408,16 @@
             <!-- Gợi ý nhanh các tác vụ phổ biến của AI -->
             <div class="ai-quick-prompts">
                 <button type="button" class="ai-quick-chip" onclick="setAIQuickPrompt('Bổ sung lời giải chi tiết cho tất cả các câu hỏi chưa có lời giải')">
-                    <i class="ri-lightbulb-line" style="color: #10b981;"></i> Bổ sung lời giải chi tiết
+                    <i class="ri-lightbulb-line"></i> Bổ sung lời giải chi tiết
                 </button>
                 <button type="button" class="ai-quick-chip" onclick="setAIQuickPrompt('Rà soát lỗi kiến thức, chính tả, công thức LaTeX và bảo toàn đáp án')">
-                    <i class="ri-shield-check-line" style="color: #2563eb;"></i> Rà soát lỗi & bảo toàn đáp án
+                    <i class="ri-shield-check-line"></i> Rà soát lỗi &amp; bảo toàn đáp án
                 </button>
                 <button type="button" class="ai-quick-chip" onclick="setAIQuickPrompt('Kiểm tra và chuẩn hóa công thức Toán/Lý/Hóa LaTeX')">
-                    <i class="ri-functions" style="color: #ea580c;"></i> Chuẩn hóa công thức LaTeX
+                    <i class="ri-functions"></i> Chuẩn hóa công thức LaTeX
                 </button>
                 <button type="button" class="ai-quick-chip" onclick="setAIQuickPrompt('Chuyển các câu phù hợp sang định dạng đúng/sai chuẩn Bộ GD&ĐT')">
-                    <i class="ri-swap-line" style="color: #9333ea;"></i> Đổi dạng đúng/sai Bộ GD&ĐT
+                    <i class="ri-swap-line"></i> Đổi dạng đúng/sai Bộ GD&ĐT
                 </button>
             </div>
 
@@ -428,7 +428,7 @@
         <!-- CHUYỂN ĐỔI CHẾ ĐỘ XEM TRÊN ĐIỆN THOẠI (TAB SOẠN THẢO / XEM TRƯỚC) -->
         <div class="studio-mobile-view-tabs" id="studioMobileViewTabs">
             <button type="button" class="studio-m-tab-btn active" id="mTabCode" onclick="switchStudioMobileTab('code')">
-                <i class="ri-code-s-slash-line"></i> Soạn thảo code
+                <i class="ri-code-s-slash-line"></i> Soạn thảo đề
             </button>
             <button type="button" class="studio-m-tab-btn" id="mTabPreview" onclick="switchStudioMobileTab('preview')">
                 <i class="ri-eye-line"></i> Xem trước học sinh
@@ -441,10 +441,10 @@
             <div class="studio-pane" id="previewPane">
                 <div class="studio-pane-header">
                     <div class="studio-pane-title">
-                        <i class="ri-eye-line" style="color: var(--studio-primary);"></i> Xem trước (giao diện học sinh)
+                        <i class="ri-eye-line" style="color: #475569;"></i> Xem trước (giao diện học sinh)
                     </div>
-                    <div style="font-size: 0.85rem; color: var(--studio-text-muted);">
-                        Nhấn vào câu hỏi để cuộn đến code tương ứng
+                    <div style="font-size: 0.82rem; color: var(--studio-text-muted);">
+                        Chọn câu hỏi để cuộn tới vị trí tương ứng
                     </div>
                 </div>
                 <div class="studio-pane-body" id="preview-content">
@@ -523,18 +523,18 @@
                             <button class="btn-studio-primary" style="padding: 5px 8px; font-size: 0.82rem; border-top-left-radius: 0; border-bottom-left-radius: 0;" onclick="toggleAddQuestionMenu(event)" title="Chọn dạng câu hỏi cần thêm">
                                 <i class="ri-arrow-down-s-line"></i>
                             </button>
-                            <div id="addQuestionMenuDropdown" style="display: none; position: absolute; top: calc(100% + 4px); right: 0; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 8px; box-shadow: 0 10px 25px -5px rgba(0,0,0,0.15); z-index: 1000; min-width: 210px; padding: 4px 0;">
+                            <div id="addQuestionMenuDropdown" style="display: none; position: absolute; top: calc(100% + 4px); right: 0; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; box-shadow: 0 8px 24px rgba(15,23,42,0.08); z-index: 1000; min-width: 210px; padding: 4px 0;">
                                 <button type="button" style="width: 100%; text-align: left; padding: 8px 14px; background: none; border: none; font-size: 0.85rem; color: #1e293b; display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 500;" onmouseover="this.style.background='#f1f5f9'" onmouseout="this.style.background='none'" onclick="insertQuestionTemplate('mcq'); closeAddQuestionMenu();">
-                                    <i class="ri-radio-button-line" style="color: #2563eb;"></i> Trắc nghiệm (A, B, C, D)
+                                    <i class="ri-radio-button-line" style="color: #64748b;"></i> Trắc nghiệm (A, B, C, D)
                                 </button>
                                 <button type="button" style="width: 100%; text-align: left; padding: 8px 14px; background: none; border: none; font-size: 0.85rem; color: #1e293b; display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 500;" onmouseover="this.style.background='#f1f5f9'" onmouseout="this.style.background='none'" onclick="insertQuestionTemplate('true_false'); closeAddQuestionMenu();">
-                                    <i class="ri-checkbox-circle-line" style="color: #059669;"></i> Đúng / sai (a, b, c, d)
+                                    <i class="ri-checkbox-circle-line" style="color: #64748b;"></i> Đúng / sai (a, b, c, d)
                                 </button>
                                 <button type="button" style="width: 100%; text-align: left; padding: 8px 14px; background: none; border: none; font-size: 0.85rem; color: #1e293b; display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 500;" onmouseover="this.style.background='#f1f5f9'" onmouseout="this.style.background='none'" onclick="insertQuestionTemplate('short_answer'); closeAddQuestionMenu();">
-                                    <i class="ri-edit-line" style="color: #d97706;"></i> Trả lời ngắn
+                                    <i class="ri-edit-line" style="color: #64748b;"></i> Trả lời ngắn
                                 </button>
                                 <button type="button" style="width: 100%; text-align: left; padding: 8px 14px; background: none; border: none; font-size: 0.85rem; color: #1e293b; display: flex; align-items: center; gap: 8px; cursor: pointer; font-weight: 500;" onmouseover="this.style.background='#f1f5f9'" onmouseout="this.style.background='none'" onclick="insertQuestionTemplate('essay'); closeAddQuestionMenu();">
-                                    <i class="ri-file-text-line" style="color: #7e22ce;"></i> Tự luận
+                                    <i class="ri-file-text-line" style="color: #64748b;"></i> Tự luận
                                 </button>
                             </div>
                         </div>
@@ -624,24 +624,24 @@
                                 </button>
                                 <div class="toolbar-dropdown-menu" id="imageInsertMenu" style="display: none;">
                                     <button type="button" class="dropdown-item" onclick="triggerImageUpload()">
-                                        <i class="ri-upload-2-line" style="color: #2563eb;"></i> Tải ảnh từ máy tính...
+                                        <i class="ri-upload-2-line"></i> Tải ảnh từ máy tính
                                     </button>
                                     <button type="button" class="dropdown-item" onclick="promptImageUrl()">
-                                        <i class="ri-link" style="color: #059669;"></i> Nhập link URL ảnh...
+                                        <i class="ri-link"></i> Nhập đường dẫn ảnh
                                     </button>
                                     <button type="button" class="dropdown-item" onclick="insertSampleDemoImage()">
-                                        <i class="ri-sparkling-2-line" style="color: #7c3aed;"></i> Chèn ảnh mẫu thử nghiệm kéo / cắt...
+                                        <i class="ri-image-line"></i> Chèn ảnh mẫu thử nghiệm
                                     </button>
                                     <div class="dropdown-divider"></div>
                                     <div class="dropdown-hint">
-                                        <i class="ri-information-line"></i> <b>Mẹo:</b> Nhấn <b>Ctrl + V</b> để dán ảnh trực tiếp từ clipboard vào bài! Bấm vào ảnh trong bài để <b>kéo giãn</b> hoặc <b>cắt ảnh</b>.
+                                        <i class="ri-information-line"></i> Nhấn <b>Ctrl + V</b> để dán ảnh trực tiếp, hoặc bấm vào ảnh để kéo giãn và cắt.
                                     </div>
                                 </div>
                                 <input type="file" id="editorHiddenImageInput" accept="image/*" style="display: none;" onchange="handleImageFileSelected(this)">
                             </div>
 
                             <button type="button" class="toolbar-btn toolbar-btn-latex" id="btnInsertLatex" onmousedown="saveCurrentEditorSelection(); event.preventDefault();" onclick="openLatexMathModal()" title="Chèn & xem trước công thức toán học LaTeX">
-                                <i class="ri-functions" style="color: #ea580c;"></i> <span class="btn-text-sm">LaTeX</span>
+                                <i class="ri-functions"></i> <span class="btn-text-sm">LaTeX</span>
                             </button>
                         </div>
                         <span class="toolbar-divider"></span>
@@ -649,10 +649,10 @@
                         <!-- Nhóm Bảng toán & Bảng số liệu -->
                         <div class="toolbar-group">
                             <button type="button" class="toolbar-btn toolbar-btn-subtle" onmousedown="saveCurrentEditorSelection(); event.preventDefault();" onclick="insertTableToEditor('bbt')" title="Chèn bảng biến thiên toán học">
-                                <i class="ri-line-chart-line" style="color: #1d4ed8;"></i> <span class="btn-text-sm">Bảng biến thiên</span>
+                                <i class="ri-line-chart-line"></i> <span class="btn-text-sm">Bảng biến thiên</span>
                             </button>
                             <button type="button" class="toolbar-btn toolbar-btn-subtle" onmousedown="saveCurrentEditorSelection(); event.preventDefault();" onclick="insertTableToEditor('general')" title="Chèn bảng dữ liệu / số liệu">
-                                <i class="ri-table-line" style="color: #047857;"></i> <span class="btn-text-sm">Bảng số liệu</span>
+                                <i class="ri-table-line"></i> <span class="btn-text-sm">Bảng số liệu</span>
                             </button>
                         </div>
                     </div>
@@ -700,7 +700,7 @@
                         </button>
                     </div>
 
-                    <div id="codeEditor" class="studio-code-font" contenteditable="true" spellcheck="false" placeholder="Nhập hoặc dán nội dung đề thi vào đây..."></div>
+                    <div id="codeEditor" class="studio-code-font" contenteditable="true" spellcheck="false" placeholder="Nhập hoặc dán nội dung đề thi"></div>
 
                     <!-- Menu lệnh nhanh / (Floating Slash Command Palette) -->
                     <div id="editorSlashMenu" class="editor-slash-menu" style="display: none;" onmousedown="event.preventDefault();">
@@ -758,11 +758,11 @@
             <!-- Header -->
             <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 16px; border-bottom: 1px solid #e2e8f0; padding-bottom: 14px;">
                 <div>
-                    <h2 style="color: #1e3a8a; font-size: 1.25rem; font-weight: 800; margin: 0 0 4px 0; display: flex; align-items: center; gap: 8px;">
-                        <i class="ri-checkbox-circle-fill" style="color: #2563eb;"></i> Kiểm tra &amp; thống kê đề thi trước khi xuất bản
+                    <h2 style="color: #111827; font-size: 1.15rem; font-weight: 600; margin: 0 0 4px 0; display: flex; align-items: center; gap: 8px;">
+                        <i class="ri-checkbox-circle-line" style="color: #1d4ed8;"></i> Kiểm tra &amp; thống kê đề thi trước khi xuất bản
                     </h2>
                     <p style="color: #64748b; font-size: 0.86rem; margin: 0;">
-                        Thống kê cơ cấu câu hỏi chuẩn GDPT 2018. Bấm vào từng loại câu để xem số câu và nhảy đến vị trí câu hỏi trên đề thi.
+                        Thống kê cơ cấu câu hỏi chuẩn GDPT 2018. Chọn từng loại để lọc và nhảy tới câu hỏi tương ứng.
                     </p>
                 </div>
                 <button type="button" onclick="closePublishModal()" style="background: transparent; border: none; font-size: 24px; color: #94a3b8; cursor: pointer; padding: 2px 6px; border-radius: 6px; line-height: 1;" title="Đóng">&times;</button>
@@ -773,47 +773,47 @@
                 
                 <!-- Quick Exam Title Input -->
                 <div style="margin-bottom: 14px;">
-                    <label style="font-size: 0.86rem; font-weight: 700; color: #334155; display: block; margin-bottom: 5px;">
+                    <label style="font-size: 0.86rem; font-weight: 600; color: #334155; display: block; margin-bottom: 5px;">
                         Tên bài kiểm tra / đề thi <span style="color: #dc2626;">*</span>
                     </label>
-                    <input type="text" id="modalQuizTitle" placeholder="VD: Đề kiểm tra 15 phút - Chương 1..." style="width: 100%; padding: 10px 12px; border: 1.5px solid #cbd5e1; border-radius: 8px; font-size: 0.95rem; font-family: inherit; outline: none; box-sizing: border-box;">
+                    <input type="text" id="modalQuizTitle" placeholder="VD: Đề kiểm tra 15 phút - Chương 1" style="width: 100%; padding: 9px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.92rem; font-family: inherit; outline: none; box-sizing: border-box;">
                 </div>
 
                 <!-- 5 Summary / Filter Cards -->
-                <div class="pub-stat-cards-group" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(105px, 1fr)); gap: 10px; margin-bottom: 16px;" id="pubStatCardsGroup">
+                <div class="pub-stat-cards-group" style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-bottom: 16px; font-variant-numeric: tabular-nums;" id="pubStatCardsGroup">
                     <!-- Total -->
-                    <div class="pub-type-card active" id="cardStatTotal" onclick="filterPublishType('all')" style="cursor: pointer; background: #eff6ff; border: 1.5px solid #2563eb; border-radius: 10px; padding: 10px 8px; text-align: center; transition: all 0.2s;">
-                        <div style="font-size: 0.72rem; font-weight: 700; color: #475569; text-transform: uppercase;">Tổng số câu</div>
-                        <div id="statTotalCount" style="font-size: 1.5rem; font-weight: 800; color: #1e293b; margin: 2px 0;">0</div>
-                        <div style="font-size: 0.72rem; color: #2563eb; font-weight: 600;">Xem tất cả</div>
+                    <div class="pub-type-card active" id="cardStatTotal" onclick="filterPublishType('all')" style="cursor: pointer; background: #eff6ff; border: 1px solid #1d4ed8; border-radius: 8px; padding: 10px 8px; text-align: center;">
+                        <div style="font-size: 0.74rem; font-weight: 500; color: #475569;">Tổng số câu</div>
+                        <div id="statTotalCount" style="font-size: 1.4rem; font-weight: 600; color: #111827; margin: 2px 0;">0</div>
+                        <div style="font-size: 0.72rem; color: #1d4ed8; font-weight: 500;">Tất cả</div>
                     </div>
 
                     <!-- MCQ (TN) -->
-                    <div class="pub-type-card" id="cardStatMcq" onclick="filterPublishType('mcq')" style="cursor: pointer; background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 10px; padding: 10px 8px; text-align: center; transition: all 0.2s;">
-                        <div style="font-size: 0.72rem; font-weight: 700; color: #2563eb; text-transform: uppercase;">Trắc nghiệm</div>
-                        <div id="statMcqCount" style="font-size: 1.5rem; font-weight: 800; color: #2563eb; margin: 2px 0;">0</div>
-                        <div style="font-size: 0.72rem; color: #64748b;">(A, B, C, D)</div>
+                    <div class="pub-type-card" id="cardStatMcq" onclick="filterPublishType('mcq')" style="cursor: pointer; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 8px; text-align: center;">
+                        <div style="font-size: 0.74rem; font-weight: 500; color: #475569;">Trắc nghiệm</div>
+                        <div id="statMcqCount" style="font-size: 1.4rem; font-weight: 600; color: #111827; margin: 2px 0;">0</div>
+                        <div style="font-size: 0.72rem; color: #64748b;">A, B, C, D</div>
                     </div>
 
                     <!-- True / False (Đ/S) -->
-                    <div class="pub-type-card" id="cardStatTf" onclick="filterPublishType('true_false')" style="cursor: pointer; background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 10px; padding: 10px 8px; text-align: center; transition: all 0.2s;">
-                        <div style="font-size: 0.72rem; font-weight: 700; color: #059669; text-transform: uppercase;">Đúng / Sai</div>
-                        <div id="statTfCount" style="font-size: 1.5rem; font-weight: 800; color: #059669; margin: 2px 0;">0</div>
-                        <div style="font-size: 0.72rem; color: #64748b;">(Ý a, b, c, d)</div>
+                    <div class="pub-type-card" id="cardStatTf" onclick="filterPublishType('true_false')" style="cursor: pointer; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 8px; text-align: center;">
+                        <div style="font-size: 0.74rem; font-weight: 500; color: #475569;">Đúng / sai</div>
+                        <div id="statTfCount" style="font-size: 1.4rem; font-weight: 600; color: #111827; margin: 2px 0;">0</div>
+                        <div style="font-size: 0.72rem; color: #64748b;">Ý a, b, c, d</div>
                     </div>
 
                     <!-- Short Answer (TLN) -->
-                    <div class="pub-type-card" id="cardStatSa" onclick="filterPublishType('short_answer')" style="cursor: pointer; background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 10px; padding: 10px 8px; text-align: center; transition: all 0.2s;">
-                        <div style="font-size: 0.72rem; font-weight: 700; color: #d97706; text-transform: uppercase;">Trả lời ngắn</div>
-                        <div id="statSaCount" style="font-size: 1.5rem; font-weight: 800; color: #d97706; margin: 2px 0;">0</div>
-                        <div style="font-size: 0.72rem; color: #64748b;">(điền số)</div>
+                    <div class="pub-type-card" id="cardStatSa" onclick="filterPublishType('short_answer')" style="cursor: pointer; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 8px; text-align: center;">
+                        <div style="font-size: 0.74rem; font-weight: 500; color: #475569;">Trả lời ngắn</div>
+                        <div id="statSaCount" style="font-size: 1.4rem; font-weight: 600; color: #111827; margin: 2px 0;">0</div>
+                        <div style="font-size: 0.72rem; color: #64748b;">Điền số</div>
                     </div>
 
                     <!-- Essay (TL) -->
-                    <div class="pub-type-card" id="cardStatEssay" onclick="filterPublishType('essay')" style="cursor: pointer; background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 10px; padding: 10px 8px; text-align: center; transition: all 0.2s;">
-                        <div style="font-size: 0.72rem; font-weight: 700; color: #7e22ce; text-transform: uppercase;">Tự luận</div>
-                        <div id="statEssayCount" style="font-size: 1.5rem; font-weight: 800; color: #7e22ce; margin: 2px 0;">0</div>
-                        <div style="font-size: 0.72rem; color: #64748b;">(Tự luận)</div>
+                    <div class="pub-type-card" id="cardStatEssay" onclick="filterPublishType('essay')" style="cursor: pointer; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 8px; text-align: center;">
+                        <div style="font-size: 0.74rem; font-weight: 500; color: #475569;">Tự luận</div>
+                        <div id="statEssayCount" style="font-size: 1.4rem; font-weight: 600; color: #111827; margin: 2px 0;">0</div>
+                        <div style="font-size: 0.72rem; color: #64748b;">Tự luận</div>
                     </div>
                 </div>
 
@@ -1042,20 +1042,20 @@
             <div style="font-size: 3.5rem; color: var(--studio-success); margin-bottom: 10px;">
                 <i class="ri-checkbox-circle-fill"></i>
             </div>
-            <h2 style="color: var(--studio-success); margin-top: 0; font-size: 1.5rem;">Xuất bản đề thi thành công!</h2>
-            <p style="color: var(--studio-text-muted); font-size: 0.95rem; margin-bottom: 20px;">
-                Đề thi đã được lưu an toàn lên hệ thống đám mây. Bạn có thể sao chép link bên dưới để gửi cho học sinh làm bài ngay.
+            <h2 style="color: var(--studio-success); margin-top: 0; font-size: 1.35rem; font-weight: 600;">Đã xuất bản đề thi</h2>
+            <p style="color: var(--studio-text-muted); font-size: 0.92rem; margin-bottom: 20px;">
+                Đề thi đã được lưu trên hệ thống. Bạn có thể sao chép liên kết bên dưới để gửi cho học sinh làm bài.
             </p>
 
-            <div style="background: #f8fafc; border: 1.5px dashed #cbd5e1; border-radius: 10px; padding: 14px; margin-bottom: 20px; text-align: left;">
+            <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px; margin-bottom: 20px; text-align: left;">
                 <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
-                    <span style="font-size: 0.85rem; font-weight: 700; color: #475569;">MÃ ĐỀ THI:</span>
-                    <span id="successQuizCode" style="font-weight: 800; color: var(--studio-primary); font-size: 1.05rem;"></span>
+                    <span style="font-size: 0.82rem; font-weight: 500; color: #64748b;">Mã đề thi</span>
+                    <span id="successQuizCode" style="font-weight: 600; color: var(--studio-primary); font-size: 1rem; font-variant-numeric: tabular-nums;"></span>
                 </div>
                 <div style="display: flex; gap: 8px; align-items: center;">
                     <input type="text" id="successShareLink" readonly style="margin: 0; font-size: 0.9rem; background: white; padding: 10px; flex: 1;">
                     <button id="btnCopyShareLink" class="btn-studio-primary" style="padding: 10px 16px; margin: 0;" onclick="copyShareLink()">
-                        <i class="ri-file-copy-line"></i> Copy Link
+                        <i class="ri-file-copy-line"></i> Sao chép link
                     </button>
                 </div>
             </div>
@@ -1178,7 +1178,7 @@
             <div id="studioProgressBarBg" class="studio-progress-bar-bg">
                 <div id="studioProgressBar" class="studio-progress-bar-fill"></div>
             </div>
-            <h3 id="studioLoadingStatus" class="studio-loading-title">🤖 AI đang phân tích tài liệu...</h3>
+            <h3 id="studioLoadingStatus" class="studio-loading-title">Đang phân tích tài liệu</h3>
             <p id="studioLoadingSub" class="studio-loading-sub">Hệ thống đang bóc tách từng câu hỏi, đáp án, hình ảnh và công thức toán học.</p>
         </div>
     </div>
@@ -1189,45 +1189,45 @@
     </button>
 
     <!-- MODAL SINH CÂU HỎI TƯƠNG TỰ (AI VARIANT GENERATOR) -->
-    <div id="similarQuestionModal" class="modal" style="display:none; position:fixed; z-index:999999; left:0; top:0; width:100%; height:100%; background:rgba(15,23,42,0.6); backdrop-filter:blur(4px); align-items:center; justify-content:center;">
-        <div style="background:#fff; border-radius:14px; max-width:680px; width:92%; max-height:90vh; display:flex; flex-direction:column; box-shadow:0 20px 40px rgba(0,0,0,0.2); overflow:hidden;">
+    <div id="similarQuestionModal" class="modal" style="display:none; position:fixed; z-index:999999; left:0; top:0; width:100%; height:100%; background:rgba(15,23,42,0.55); backdrop-filter:blur(4px); align-items:center; justify-content:center;">
+        <div style="background:#fff; border-radius:14px; max-width:680px; width:92%; max-height:90vh; display:flex; flex-direction:column; box-shadow:0 20px 40px rgba(0,0,0,0.16); overflow:hidden;">
             <!-- Header -->
             <div style="padding:16px 20px; background:#f8fafc; border-bottom:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center;">
                 <div style="display:flex; align-items:center; gap:8px;">
-                    <i class="ri-sparkling-fill" style="color:#7c3aed; font-size:1.3rem;"></i>
-                    <h3 style="margin:0; font-size:1.15rem; color:#1e293b;">Sinh câu hỏi tương tự bằng AI</h3>
+                    <i class="ri-sparkling-line" style="color:#475569; font-size:1.15rem;"></i>
+                    <h3 style="margin:0; font-size:1.08rem; font-weight:600; color:#111827;">Sinh câu hỏi tương tự bằng AI</h3>
                 </div>
                 <button type="button" onclick="closeSimilarModal()" style="background:none; border:none; font-size:1.4rem; color:#64748b; cursor:pointer;">&times;</button>
             </div>
 
             <!-- Body -->
             <div style="padding:20px; overflow-y:auto; flex:1;">
-                <div id="similarBaseQPreview" style="padding:12px; background:#f1f5f9; border-radius:8px; font-size:0.9rem; margin-bottom:16px; border-left:3px solid #7c3aed;">
+                <div id="similarBaseQPreview" style="padding:12px; background:#f8fafc; border-radius:8px; font-size:0.9rem; margin-bottom:16px; border:1px solid #e2e8f0; border-left:3px solid #1d4ed8;">
                     <!-- Base question preview -->
                 </div>
 
                 <div style="margin-bottom:16px;">
-                    <label style="font-weight:700; color:#334155; display:block; margin-bottom:8px; font-size:0.92rem;">1. Chế độ biến đổi:</label>
+                    <label style="font-weight:600; color:#334155; display:block; margin-bottom:8px; font-size:0.9rem;">1. Chế độ biến đổi</label>
                     <div style="display:grid; grid-template-columns:1fr; gap:8px;">
                         <label style="display:flex; align-items:center; gap:10px; padding:10px 14px; border:1px solid #cbd5e1; border-radius:8px; cursor:pointer; background:#fff;">
                             <input type="radio" name="simMode" value="change_numbers" checked>
                             <div>
-                                <div style="font-weight:700; color:#1e293b;">🔢 Đổi số liệu (khuyên dùng cho Toán / Lý / Hóa)</div>
-                                <div style="font-size:0.82rem; color:#64748b;">Giữ nguyên cấu trúc bài toán, thay đổi số liệu và tính toán lại 100% đáp án đúng.</div>
+                                <div style="font-weight:600; color:#111827;">Đổi số liệu (khuyên dùng cho Toán, Lý, Hóa)</div>
+                                <div style="font-size:0.82rem; color:#64748b;">Giữ nguyên cấu trúc bài toán, thay đổi số liệu và tính toán lại đáp án đúng.</div>
                             </div>
                         </label>
                         <label style="display:flex; align-items:center; gap:10px; padding:10px 14px; border:1px solid #cbd5e1; border-radius:8px; cursor:pointer; background:#fff;">
                             <input type="radio" name="simMode" value="change_context">
                             <div>
-                                <div style="font-weight:700; color:#1e293b;">🌍 Đổi ngữ cảnh / tình huống thực tế</div>
+                                <div style="font-weight:600; color:#111827;">Đổi ngữ cảnh / tình huống thực tế</div>
                                 <div style="font-size:0.82rem; color:#64748b;">Đổi hiện tượng, tên nhân vật, vật thể đời sống nhưng giữ nguyên mô hình lý thuyết.</div>
                             </div>
                         </label>
                         <label style="display:flex; align-items:center; gap:10px; padding:10px 14px; border:1px solid #cbd5e1; border-radius:8px; cursor:pointer; background:#fff;">
                             <input type="radio" name="simMode" value="both">
                             <div>
-                                <div style="font-weight:700; color:#1e293b;">⚡ Kết hợp cả hai (số liệu & ngữ cảnh mới)</div>
-                                <div style="font-size:0.82rem; color:#64748b;">Tạo ra bài toán hoàn toàn mới có cùng độ khó và dạng tư duy.</div>
+                                <div style="font-weight:600; color:#111827;">Kết hợp cả hai (số liệu &amp; ngữ cảnh mới)</div>
+                                <div style="font-size:0.82rem; color:#64748b;">Tạo ra bài toán mới có cùng độ khó và dạng tư duy.</div>
                             </div>
                         </label>
                     </div>
@@ -1235,8 +1235,8 @@
 
                 <div style="display:flex; gap:14px; margin-bottom:16px;">
                     <div style="flex:1;">
-                        <label style="font-weight:700; color:#334155; display:block; margin-bottom:6px; font-size:0.92rem;">2. Số lượng câu cần sinh:</label>
-                        <select id="simCountSelect" style="width:100%; padding:9px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.95rem;">
+                        <label style="font-weight:600; color:#334155; display:block; margin-bottom:6px; font-size:0.9rem;">2. Số lượng câu cần sinh</label>
+                        <select id="simCountSelect" style="width:100%; padding:9px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.92rem;">
                             <option value="1">1 câu hỏi tương tự</option>
                             <option value="2">2 câu hỏi tương tự</option>
                             <option value="3" selected>3 câu hỏi tương tự</option>
@@ -1244,8 +1244,8 @@
                         </select>
                     </div>
                     <div style="flex:1;">
-                        <label style="font-weight:700; color:#334155; display:block; margin-bottom:6px; font-size:0.92rem;">3. Độ khó:</label>
-                        <select id="simDifficultySelect" style="width:100%; padding:9px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.95rem;">
+                        <label style="font-weight:600; color:#334155; display:block; margin-bottom:6px; font-size:0.9rem;">3. Độ khó</label>
+                        <select id="simDifficultySelect" style="width:100%; padding:9px 12px; border:1px solid #cbd5e1; border-radius:8px; font-size:0.92rem;">
                             <option value="keep" selected>Giữ nguyên độ khó</option>
                             <option value="easier">Dễ hơn (cơ bản)</option>
                             <option value="harder">Nâng cao (vận dụng)</option>
@@ -1254,8 +1254,8 @@
                 </div>
 
                 <div id="simResultsContainer" style="display:none; margin-top:16px;">
-                    <h4 style="margin:0 0 10px 0; color:#16a34a; display:flex; align-items:center; gap:6px;">
-                        <i class="ri-checkbox-circle-fill"></i> Kết quả câu hỏi tương tự đã sinh:
+                    <h4 style="margin:0 0 10px 0; color:#16a34a; display:flex; align-items:center; gap:6px; font-weight:600;">
+                        <i class="ri-checkbox-circle-line"></i> Kết quả câu hỏi tương tự đã sinh
                     </h4>
                     <div id="simGeneratedList" style="display:flex; flex-direction:column; gap:12px;"></div>
                 </div>
@@ -1265,8 +1265,8 @@
             <div style="padding:14px 20px; background:#f8fafc; border-top:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center;">
                 <button type="button" class="btn-outline" onclick="closeSimilarModal()">Đóng</button>
                 <div style="display:flex; gap:8px;">
-                    <button type="button" id="btnRunGenerateSimilar" class="btn-primary" style="background:#7c3aed;" onclick="submitGenerateSimilar()">
-                        <i class="ri-sparkling-fill"></i> Tạo ngay với AI
+                    <button type="button" id="btnRunGenerateSimilar" class="btn-primary" style="background:#1d4ed8;" onclick="submitGenerateSimilar()">
+                        <i class="ri-sparkling-line"></i> Tạo câu hỏi
                     </button>
                     <button type="button" id="btnAddSimilarToQuiz" class="btn-primary" style="background:#16a34a; display:none;" onclick="applySimilarQuestionsToQuiz()">
                         <i class="ri-add-line"></i> Thêm tất cả vào đề thi
@@ -1277,20 +1277,20 @@
     </div>
 
     <!-- MODAL TÙY CHỌN XUẤT FILE WORD (.DOCX) -->
-    <div id="exportDocxModal" role="dialog" aria-modal="true" aria-labelledby="exportDocxModalTitle" onclick="if(event.target === this) closeExportDocxModal()" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.65); z-index:99999; align-items:center; justify-content:center; padding:16px; backdrop-filter:blur(4px);">
-        <div style="background:#ffffff; width:100%; max-width:560px; border-radius:16px; box-shadow:0 25px 50px -12px rgba(0,0,0,0.25); overflow:hidden; display:flex; flex-direction:column;">
+    <div id="exportDocxModal" role="dialog" aria-modal="true" aria-labelledby="exportDocxModalTitle" onclick="if(event.target === this) closeExportDocxModal()" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.55); z-index:99999; align-items:center; justify-content:center; padding:16px; backdrop-filter:blur(4px);">
+        <div style="background:#ffffff; width:100%; max-width:560px; border-radius:14px; box-shadow:0 20px 40px rgba(0,0,0,0.18); overflow:hidden; display:flex; flex-direction:column;">
             <!-- Header -->
-            <div style="padding:16px 20px; background:linear-gradient(135deg, #1e40af, #2563eb); color:#ffffff; display:flex; align-items:center; justify-content:space-between;">
+            <div style="padding:16px 20px; background:#ffffff; border-bottom:1px solid #e2e8f0; color:#111827; display:flex; align-items:center; justify-content:space-between;">
                 <div style="display:flex; align-items:center; gap:12px;">
-                    <div style="width:38px; height:38px; border-radius:10px; background:rgba(255,255,255,0.2); display:flex; align-items:center; justify-content:center; font-size:22px;">
+                    <div style="width:36px; height:36px; border-radius:8px; background:#eff6ff; color:#1d4ed8; display:flex; align-items:center; justify-content:center; font-size:20px;">
                         <i class="ri-file-word-2-line"></i>
                     </div>
                     <div>
-                        <h3 id="exportDocxModalTitle" style="margin:0; font-size:1.15rem; font-weight:700; color:#ffffff;">Tùy chọn xuất file Word (.docx)</h3>
-                        <p style="margin:2px 0 0; font-size:0.82rem; color:rgba(255,255,255,0.88); max-width:380px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" id="exportDocxQuizTitle">Đề thi trắc nghiệm</p>
+                        <h3 id="exportDocxModalTitle" style="margin:0; font-size:1.08rem; font-weight:600; color:#111827;">Tùy chọn xuất file Word (.docx)</h3>
+                        <p style="margin:2px 0 0; font-size:0.82rem; color:#64748b; max-width:380px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;" id="exportDocxQuizTitle">Đề thi trắc nghiệm</p>
                     </div>
                 </div>
-                <button type="button" onclick="closeExportDocxModal()" style="background:none; border:none; color:#ffffff; font-size:24px; cursor:pointer; opacity:0.85; transition:opacity 0.2s; padding:4px;" onmouseover="this.style.opacity=1" onmouseout="this.style.opacity=0.85" aria-label="Đóng">
+                <button type="button" onclick="closeExportDocxModal()" style="background:none; border:none; color:#64748b; font-size:22px; cursor:pointer; padding:4px;" aria-label="Đóng">
                     <i class="ri-close-line"></i>
                 </button>
             </div>

@@ -190,6 +190,47 @@ class TestAPIEndpoints(unittest.TestCase):
         self.assertEqual(update_args["school"], "THPT Chuyên Hà Nội - Amsterdam")
         self.assertTrue(update_args["profile_completed"])
 
+    @patch("app.services.auth_service._get_db")
+    @patch("app.services.auth_service.get_user_from_token")
+    def test_update_user_profile(self, mock_get_user, mock_get_db):
+        """Kiểm tra endpoint cập nhật thông tin hồ sơ học sinh/giáo viên"""
+        mock_db = MagicMock()
+        mock_get_db.return_value = mock_db
+        mock_get_user.return_value = {
+            "id": "u_student_123",
+            "username": "student@example.com",
+            "email": "student@example.com",
+            "role": "student",
+            "full_name": "Nguyễn Văn Cũ",
+            "class_name": "11A1",
+            "school": "THPT Cũ",
+            "phone": "0911111111"
+        }
+
+        payload = {
+            "token": "valid_student_jwt_token",
+            "full_name": "Nguyễn Văn Mới",
+            "class_name": "12A2",
+            "school": "THPT Chuyên Chu Văn An",
+            "phone": "0922222222"
+        }
+        response = self.client.post("/api/auth/update_profile", json=payload)
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertEqual(data["status"], "success")
+        self.assertEqual(data["full_name"], "Nguyễn Văn Mới")
+        self.assertEqual(data["class_name"], "12A2")
+        self.assertEqual(data["school"], "THPT Chuyên Chu Văn An")
+        self.assertEqual(data["phone"], "0922222222")
+        self.assertIn("token", data)
+
+        update_args = mock_db.collection.return_value.document.return_value.update.call_args[0][0]
+        self.assertEqual(update_args["full_name"], "Nguyễn Văn Mới")
+        self.assertEqual(update_args["class_name"], "12A2")
+        self.assertEqual(update_args["school"], "THPT Chuyên Chu Văn An")
+        self.assertEqual(update_args["phone"], "0922222222")
+        self.assertIn("updated_at", update_args)
+
 
 if __name__ == "__main__":
     unittest.main()

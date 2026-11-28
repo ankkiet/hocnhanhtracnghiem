@@ -16,6 +16,7 @@ from app.schemas.auth import (
     RefreshTokenRequest,
     RegisterRequest,
     SelectRoleRequest,
+    UpdateProfileRequest,
 )
 from app.services.auth_service import auth_service
 from services.firebase_service import get_db  # noqa: F401 (for test mocking compatibility)
@@ -76,6 +77,22 @@ async def get_current_user_profile(token: Optional[str] = None):
     Nếu tài khoản chưa hoàn tất chọn vai trò hoặc đang chờ duyệt, trả về trạng thái tương ứng.
     """
     return auth_service.get_user_profile(token=token)
+
+
+@router.post(
+    "/update_profile",
+    summary="Cập nhật thông tin hồ sơ cá nhân",
+    dependencies=[Depends(RateLimiter(times=15, seconds=60, key_prefix="auth_upd_prof"))],
+)
+async def update_profile(req: UpdateProfileRequest):
+    """Cập nhật thông tin họ tên, lớp, trường, số điện thoại của người dùng."""
+    return auth_service.update_user_profile(
+        token=req.token,
+        full_name=req.full_name,
+        class_name=req.class_name,
+        phone=req.phone,
+        school=req.school,
+    )
 
 
 @router.post(

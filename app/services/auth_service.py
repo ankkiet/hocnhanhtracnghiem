@@ -492,6 +492,70 @@ class AuthService:
             "status_code": user.get('status', 'approved')
         }
 
+    def update_user_profile(
+        self,
+        token: str,
+        full_name: Optional[str] = None,
+        class_name: Optional[str] = None,
+        phone: Optional[str] = None,
+        school: Optional[str] = None
+    ) -> Dict[str, Any]:
+        """Cập nhật thông tin hồ sơ người dùng (học sinh / giáo viên)."""
+        db = _get_db()
+        if not token or db is None:
+            raise HTTPException(status_code=401, detail="Chưa đăng nhập hoặc phiên làm việc hết hạn")
+
+        user = get_user_from_token(token, db)
+        if not user:
+            raise HTTPException(status_code=401, detail="Token không hợp lệ hoặc đã hết hạn")
+
+        user_id = user.get('id')
+        update_data = {}
+        if full_name is not None and full_name.strip():
+            update_data['full_name'] = full_name.strip()
+        if class_name is not None:
+            update_data['class_name'] = class_name.strip()
+        if phone is not None:
+            update_data['phone'] = phone.strip()
+        if school is not None:
+            update_data['school'] = school.strip()
+
+        if update_data:
+            update_data['updated_at'] = datetime.now(timezone.utc).isoformat()
+            db.collection('users').document(user_id).update(update_data)
+            invalidate_user_cache(user_id)
+
+        final_name = update_data.get('full_name', user.get('full_name', ''))
+        final_class = update_data.get('class_name', user.get('class_name', ''))
+        final_phone = update_data.get('phone', user.get('phone', ''))
+        final_school = update_data.get('school', user.get('school', ''))
+        role = user.get('role', 'student')
+        email = user.get('email') or user.get('username', '')
+
+        token_payload = {
+            "sub": user_id,
+            "username": email,
+            "role": role,
+            "full_name": final_name,
+            "class_name": final_class,
+            "school": final_school
+        }
+        jwt_token = create_access_token(token_payload)
+
+        return {
+            "status": "success",
+            "message": "Cập nhật thông tin hồ sơ thành công!",
+            "token": jwt_token,
+            "access_token": jwt_token,
+            "user_id": user_id,
+            "role": role,
+            "full_name": final_name,
+            "class_name": final_class,
+            "phone": final_phone,
+            "school": final_school,
+            "email": email
+        }
+
     def register_user(
         self,
         username: str,

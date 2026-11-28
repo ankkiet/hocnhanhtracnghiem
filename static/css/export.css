@@ -32,7 +32,7 @@
     --exp-font-ui: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     --exp-font-paper: 'Times New Roman', Times, serif;
 
-    --sidebar-width: 410px;
+    --sidebar-width: 340px;
 }
 
 * {
@@ -191,44 +191,41 @@ body {
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    padding: 9px 18px;
-    background: linear-gradient(135deg, #1d4ed8, #2563eb);
+    height: 36px;
+    padding: 0 14px;
+    background: #1d4ed8;
     color: #ffffff;
     border: none;
-    border-radius: 10px;
-    font-size: 0.9rem;
-    font-weight: 600;
+    border-radius: 8px;
+    font-size: 0.875rem;
+    font-weight: 500;
     cursor: pointer;
-    box-shadow: 0 4px 8px -1px rgba(37, 99, 235, 0.3);
-    transition: all 0.2s ease;
+    transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .btn-action-docx:hover {
-    background: linear-gradient(135deg, #1e40af, #1d4ed8);
-    transform: translateY(-1px);
-    box-shadow: 0 6px 12px -2px rgba(37, 99, 235, 0.4);
+    background: #1e40af;
 }
 
 .btn-action-pdf {
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    padding: 9px 18px;
-    background: linear-gradient(135deg, #dc2626, #ef4444);
-    color: #ffffff;
-    border: none;
-    border-radius: 10px;
-    font-size: 0.9rem;
-    font-weight: 600;
+    height: 36px;
+    padding: 0 14px;
+    background: #ffffff;
+    color: #111827;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    font-size: 0.875rem;
+    font-weight: 500;
     cursor: pointer;
-    box-shadow: 0 4px 8px -1px rgba(220, 38, 38, 0.25);
-    transition: all 0.2s ease;
+    transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1), border-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .btn-action-pdf:hover {
-    background: linear-gradient(135deg, #b91c1c, #dc2626);
-    transform: translateY(-1px);
-    box-shadow: 0 6px 12px -2px rgba(220, 38, 38, 0.35);
+    background: #f8fafc;
+    border-color: #94a3b8;
 }
 
 /* ================= MAIN CONTAINER ================= */
@@ -289,17 +286,15 @@ body {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    font-size: 0.82rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    color: #475569;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: #111827;
     margin-bottom: 10px;
 }
 
 .config-label i {
     font-size: 1rem;
-    color: var(--exp-primary);
+    color: #64748b;
 }
 
 /* Radio Cards (2 columns) */
