@@ -4,6 +4,7 @@ from typing import List, Optional
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
+from app.schemas.admin import PingCloudflareAIRequest, SetCloudflareAIConfigRequest
 from core.security import hash_password, invalidate_user_cache, verify_admin_access, verify_password
 from core.state import SETTINGS_CACHE
 from services.audit_service import audit_service
@@ -361,3 +362,189 @@ async def ping_gemini_key(req: PingKeyRequest):
             "message": f"[{diag.get('error_code')}] {diag.get('error_name')}: {diag.get('cause')}",
             "diagnostic": diag
         }
+
+
+def _load_stored_cloudflare_ai_doc(db) -> dict:
+    """Đọc cấu hình Cloudflare AI từ SETTINGS_CACHE (600s) hoặc Firestore."""
+    now = time.time()
+    cached = SETTINGS_CACHE.get('cloudflare_ai')
+    if isinstance(cached, dict) and (now - cached.get('time', 0) < 600) and isinstance(cached.get('data'), dict):
+        return dict(cached['data'])
+
+    if db is not None:
+        try:
+            doc = db.collection('settings').document('cloudflare_ai').get()
+            if getattr(doc, 'exists', False) is True:
+                data = doc.to_dict()
+                if isinstance(data, dict) and any(
+                    k in data for k in ("account_id", "enabled", "api_token", "gateway_id")
+                ):
+                    SETTINGS_CACHE['cloudflare_ai'] = {'time': now, 'data': dict(data)}
+                    return dict(data)
+        except Exception:
+            pass
+    return {}
+
+
+@router.get("/cloudflare_ai_config", summary="Lấy cấu hình Cloudflare AI (Admin)")
+async def get_cloudflare_ai_config(admin_token: str):
+    """Trả về cấu hình Cloudflare Workers AI & AI Gateway đã che toàn bộ token bí mật."""
+    db = _get_db()
+    if db is None:
+        raise HTTPException(status_code=500, detail="Lỗi DB")
+
+    verify_admin_access(admin_token, db)
+    _load_stored_cloudflare_ai_doc(db)
+
+    from services.ai_orchestrator import get_cross_check_mode
+    from services.cloudflare_ai_service import (
+        DEFAULT_CLOUDFLARE_MODELS,
+        load_cloudflare_ai_config,
+        mask_cf_token,
+    )
+
+    cfg = load_cloudflare_ai_config()
+    return {
+        "status": "success",
+        "account_id": cfg.account_id,
+        "has_api_token": bool(cfg.api_token),
+        "api_token_masked": mask_cf_token(cfg.api_token) if cfg.api_token else "",
+        "gateway_id": cfg.gateway_id,
+        "has_gateway_token": bool(cfg.gateway_token),
+        "gateway_token_masked": mask_cf_token(cfg.gateway_token) if cfg.gateway_token else "",
+        "models": list(cfg.models),
+        "default_models": list(DEFAULT_CLOUDFLARE_MODELS),
+        "enabled": cfg.enabled,
+        "gemini_gateway_enabled": cfg.gemini_gateway_enabled,
+        "cross_check_mode": get_cross_check_mode(),
+        "is_configured": cfg.is_configured,
+    }
+
+
+@router.post("/set_cloudflare_ai", summary="Cài đặt Cloudflare Workers AI & AI Gateway (Admin)")
+async def set_cloudflare_ai_config(req: SetCloudflareAIConfigRequest):
+    """Lưu cấu hình Cloudflare AI vào Firestore + cache runtime và làm mới pool kết nối."""
+    db = _get_db()
+    if db is None:
+        raise HTTPException(status_code=500, detail="Lỗi DB")
+
+    _, admin_uid = verify_admin_access(req.admin_token, db)
+    existing = _load_stored_cloudflare_ai_doc(db)
+
+    new_account_id = str(existing.get("account_id") or "").strip() if req.account_id is None else req.account_id.strip()
+    new_api_token = (
+        ""
+        if req.clear_api_token
+        else ((req.api_token or "").strip() or str(existing.get("api_token") or "").strip())
+    )
+    new_gateway_id = str(existing.get("gateway_id") or "").strip() if req.gateway_id is None else req.gateway_id.strip()
+    new_gateway_token = (
+        ""
+        if req.clear_gateway_token
+        else ((req.gateway_token or "").strip() or str(existing.get("gateway_token") or "").strip())
+    )
+    if req.models is None:
+        raw_existing_models = existing.get("models") if isinstance(existing.get("models"), list) else []
+        clean_models = [str(m).strip() for m in raw_existing_models if m is not None and str(m).strip()]
+    else:
+        clean_models = [str(m).strip() for m in req.models if m is not None and str(m).strip()]
+
+    new_enabled = bool(existing.get("enabled", True)) if req.enabled is None else bool(req.enabled)
+    new_gemini_gw_enabled = (
+        bool(existing.get("gemini_gateway_enabled", True))
+        if req.gemini_gateway_enabled is None
+        else bool(req.gemini_gateway_enabled)
+    )
+    raw_mode = existing.get("cross_check_mode", "independent") if req.cross_check_mode is None else req.cross_check_mode
+    mode_val = "dual" if str(raw_mode or "").strip().lower() in ("dual", "parallel") else "independent"
+
+    payload = {
+        "account_id": new_account_id,
+        "api_token": new_api_token,
+        "gateway_id": new_gateway_id,
+        "gateway_token": new_gateway_token,
+        "models": clean_models,
+        "enabled": new_enabled,
+        "gemini_gateway_enabled": new_gemini_gw_enabled,
+        "cross_check_mode": mode_val,
+        "updated_at": time.time(),
+    }
+
+    db.collection('settings').document('cloudflare_ai').set(payload)
+    SETTINGS_CACHE['cloudflare_ai'] = {'time': time.time(), 'data': dict(payload)}
+
+    from services.ai_service import clear_gemini_client_pool
+    from services.cloudflare_ai_service import cloudflare_quota_guard
+
+    clear_gemini_client_pool()
+    cloudflare_quota_guard.reset()
+
+    audit_service.record_event(
+        action="ADMIN_SET_CLOUDFLARE_AI",
+        actor_id=admin_uid,
+        actor_role="admin",
+        details={
+            "enabled": payload["enabled"],
+            "gemini_gateway_enabled": payload["gemini_gateway_enabled"],
+            "has_account_id": bool(payload["account_id"]),
+            "has_api_token": bool(new_api_token),
+            "has_gateway_id": bool(payload["gateway_id"]),
+            "has_gateway_token": bool(new_gateway_token),
+            "models_count": len(clean_models),
+            "cross_check_mode": mode_val,
+        },
+    )
+    return {"status": "success", "message": "Đã lưu cấu hình Cloudflare AI thành công"}
+
+
+@router.post("/ping_cloudflare_ai", summary="Kiểm tra kết nối Cloudflare Workers AI (Admin)")
+async def ping_cloudflare_ai_endpoint(req: PingCloudflareAIRequest):
+    """Kiểm tra trực tiếp kết nối Cloudflare Workers AI (hỗ trợ test thông số nhập trên form)."""
+    db = _get_db()
+    if db is None:
+        raise HTTPException(status_code=500, detail="Lỗi DB")
+
+    verify_admin_access(req.admin_token, db)
+    _load_stored_cloudflare_ai_doc(db)
+
+    from services.cloudflare_ai_service import load_cloudflare_ai_config, ping_cloudflare_ai
+
+    override: dict = {"enabled": True}
+    if req.account_id and req.account_id.strip():
+        override["account_id"] = req.account_id.strip()
+    if req.api_token and req.api_token.strip():
+        override["api_token"] = req.api_token.strip()
+    if req.gateway_id and req.gateway_id.strip():
+        override["gateway_id"] = req.gateway_id.strip()
+    if req.gateway_token and req.gateway_token.strip():
+        override["gateway_token"] = req.gateway_token.strip()
+    if req.models:
+        clean_models = [str(m).strip() for m in req.models if m is not None and str(m).strip()]
+        if clean_models:
+            override["models"] = clean_models
+
+    cfg = load_cloudflare_ai_config(override=override)
+    return await ping_cloudflare_ai(config=cfg)
+
+
+@router.get("/cloudflare_ai_stats", summary="Thống kê Cloudflare AI & điều phối đa AI (Admin)")
+async def get_cloudflare_ai_stats(admin_token: str):
+    """Lấy thống kê sử dụng Cloudflare Workers AI, trạng thái AI Gateway và bộ điều phối đa AI."""
+    db = _get_db()
+    if db is None:
+        raise HTTPException(status_code=500, detail="Lỗi DB")
+
+    verify_admin_access(admin_token, db)
+    _load_stored_cloudflare_ai_doc(db)
+
+    from services.ai_orchestrator import ai_orchestrator_stats
+    from services.ai_service import get_gemini_gateway_status
+    from services.cloudflare_ai_service import cloudflare_quota_guard, load_cloudflare_ai_config
+
+    cfg = load_cloudflare_ai_config()
+    return {
+        "status": "success",
+        "cloudflare": cloudflare_quota_guard.get_status(cfg),
+        "gemini_gateway": get_gemini_gateway_status(cfg),
+        "orchestrator": ai_orchestrator_stats.get_summary(),
+    }

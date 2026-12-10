@@ -1614,6 +1614,23 @@ function switchMobileAuthTab(tab) {
 }
 window.switchMobileAuthTab = switchMobileAuthTab;
 
+function ensureNativeScrollUnlocked() {
+    if (window.Stage && typeof window.Stage.unsmooth === 'function') {
+        window.Stage.unsmooth();
+    }
+    const root = document.documentElement;
+    if (root) {
+        root.classList.remove('is-smooth', 'lenis', 'lenis-smooth', 'lenis-stopped', 'lenis-scrolling');
+        if (root.style.overflow === 'hidden' || root.style.overflow === 'clip') {
+            root.style.removeProperty('overflow');
+        }
+    }
+    if (document.body && (document.body.style.overflow === 'hidden' || document.body.style.overflow === 'clip')) {
+        document.body.style.removeProperty('overflow');
+    }
+}
+window.ensureNativeScrollUnlocked = ensureNativeScrollUnlocked;
+
 function openAuthPage(initialTab = 'login', pushHistory = true) {
     const authBox = document.getElementById('authContainer');
     if (!authBox) return;
@@ -1626,6 +1643,9 @@ function openAuthPage(initialTab = 'login', pushHistory = true) {
         openExamLoginModal();
         return;
     }
+
+    ensureNativeScrollUnlocked();
+    document.documentElement.classList.add('hntn-not-home-route', 'hntn-is-auth-route');
 
     // Ẩn giao diện Landing Page
     const pubHeader = document.getElementById('publicHeader');
@@ -1686,7 +1706,7 @@ function openAuthPage(initialTab = 'login', pushHistory = true) {
         }
     }
 
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo(0, 0);
 }
 window.openAuthPage = openAuthPage;
 
@@ -1700,11 +1720,22 @@ function closeAuthPage(updateHistory = true) {
     }
 
     hideRoleScreens();
+    document.documentElement.classList.remove('hntn-is-auth-route');
+    ensureNativeScrollUnlocked();
 
-    // Chỉ khôi phục Landing Page khi không đang ở trong phòng thi
+    // Chỉ khôi phục Landing Page khi không đang ở trong phòng thi và chưa đăng nhập
     const activeQuizId = (typeof getCurrentQuizId === 'function') ? getCurrentQuizId() : null;
     const isExam = activeQuizId || /^\/(quiz|thi)(\/|$)/i.test(window.location.pathname);
-    if (!isExam) {
+    if (!isExam && !authToken) {
+        document.documentElement.classList.remove(
+            'hntn-not-home-route',
+            'hntn-is-quiz-route',
+            'hntn-is-auth-route',
+            'hntn-is-teacher-route',
+            'hntn-is-admin-route',
+            'hntn-is-student-route'
+        );
+
         const pubHeader = document.getElementById('publicHeader');
         const mainLanding = document.getElementById('mainLandingContent');
         const landingHero = document.getElementById('landingHero');
@@ -1718,17 +1749,24 @@ function closeAuthPage(updateHistory = true) {
         if (landingExtra) landingExtra.style.display = 'block';
 
         if (updateHistory) {
-            if (['/dang-nhap', '/login', '/register', '/auth'].includes(window.location.pathname)) {
+            const p = window.location.pathname || '/';
+            if (['/dang-nhap', '/login', '/register', '/auth', '/giao-vien', '/lich-su', '/admin'].includes(p) || p.startsWith('/giao-vien/')) {
                 history.pushState({ page: 'home' }, '', '/');
             }
         }
 
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        if (window.Stage && typeof window.Stage.syncHomeScroll === 'function') {
+            window.Stage.syncHomeScroll();
+        }
+        window.scrollTo(0, 0);
     }
 }
 window.closeAuthPage = closeAuthPage;
 
 function openExamLoginModal() {
+    if (window.Stage && typeof window.Stage.unsmooth === 'function') {
+        window.Stage.unsmooth();
+    }
     const authBox = document.getElementById('authContainer');
     if (!authBox) return;
     authBox.classList.remove('page-mode');
@@ -1983,8 +2021,12 @@ function checkAuthState() {
 
     // 1. ROUTE: BẢNG XẾP HẠNG (/xep-hang/{ma_de})
     if (path.startsWith('/xep-hang/')) {
+        ensureNativeScrollUnlocked();
+        document.documentElement.classList.remove('hntn-is-auth-route');
         const pubHeader = document.getElementById('publicHeader');
         if (pubHeader) pubHeader.style.display = 'none';
+        const mainLanding = document.getElementById('mainLandingContent');
+        if (mainLanding) mainLanding.style.display = 'none';
         const landingHero = document.getElementById('landingHero');
         if (landingHero) landingHero.style.display = 'none';
         const landingStats = document.getElementById('landingStats');
@@ -2018,8 +2060,12 @@ function checkAuthState() {
     const isTeacherRoute = path.startsWith('/giao-vien');
     const isExamPath = path.startsWith('/thi/') || path.startsWith('/quiz/') || (quizId && path === '/' && urlParams.has('id')) || (quizId && !isTeacherRoute && path !== '/lich-su' && path !== '/admin' && path !== '/de-thi' && path !== '/dang-nhap');
     if (isExamPath && quizId) {
+        ensureNativeScrollUnlocked();
+        document.documentElement.classList.remove('hntn-is-auth-route');
         const pubHeader = document.getElementById('publicHeader');
         if (pubHeader) pubHeader.style.display = 'none';
+        const mainLanding = document.getElementById('mainLandingContent');
+        if (mainLanding) mainLanding.style.display = 'none';
         const landingHero = document.getElementById('landingHero');
         if (landingHero) landingHero.style.display = 'none';
         const landingStats = document.getElementById('landingStats');
@@ -2098,9 +2144,17 @@ function checkAuthState() {
             setTimeout(() => { openLegalModal(tabName, false); }, 50);
         }
 
-        document.documentElement.classList.remove('hntn-not-home-route', 'hntn-is-quiz-route', 'hntn-is-auth-route', 'hntn-is-teacher-route', 'hntn-is-admin-route');
+        document.documentElement.classList.remove('hntn-not-home-route', 'hntn-is-quiz-route', 'hntn-is-auth-route', 'hntn-is-teacher-route', 'hntn-is-admin-route', 'hntn-is-student-route');
+        if (document.documentElement.style.overflow === 'hidden' || document.documentElement.style.overflow === 'clip') {
+            document.documentElement.style.removeProperty('overflow');
+        }
+        if (document.body && (document.body.style.overflow === 'hidden' || document.body.style.overflow === 'clip')) {
+            document.body.style.removeProperty('overflow');
+        }
         const pubHeader = document.getElementById('publicHeader');
         if (pubHeader) pubHeader.style.display = 'flex';
+        const mainLanding = document.getElementById('mainLandingContent');
+        if (mainLanding) mainLanding.style.display = 'block';
         const landingHero = document.getElementById('landingHero');
         if (landingHero) landingHero.style.display = 'block';
         const landingStats = document.getElementById('landingStats');
@@ -2116,6 +2170,9 @@ function checkAuthState() {
         
         hideRoleScreens();
         hidePageInitialLoader();
+        if (window.Stage && typeof window.Stage.syncHomeScroll === 'function') {
+            window.Stage.syncHomeScroll();
+        }
 
         if (path === '/de-thi') {
             setTimeout(() => {
@@ -2127,8 +2184,12 @@ function checkAuthState() {
             }, 300);
         }
     } else if (authRole === 'admin') {
+        ensureNativeScrollUnlocked();
+        document.documentElement.classList.remove('hntn-is-auth-route');
         const pubHeader = document.getElementById('publicHeader');
         if (pubHeader) pubHeader.style.display = 'none';
+        const mainLanding = document.getElementById('mainLandingContent');
+        if (mainLanding) mainLanding.style.display = 'none';
         const landingHero = document.getElementById('landingHero');
         if (landingHero) landingHero.style.display = 'none';
         const landingStats = document.getElementById('landingStats');
@@ -2151,8 +2212,12 @@ function checkAuthState() {
         loadAdminSettings();
         hidePageInitialLoader();
     } else {
+        ensureNativeScrollUnlocked();
+        document.documentElement.classList.remove('hntn-is-auth-route');
         const pubHeader = document.getElementById('publicHeader');
         if (pubHeader) pubHeader.style.display = 'none';
+        const mainLanding = document.getElementById('mainLandingContent');
+        if (mainLanding) mainLanding.style.display = 'none';
         const landingHero = document.getElementById('landingHero');
         if (landingHero) landingHero.style.display = 'none';
         const landingStats = document.getElementById('landingStats');
@@ -2434,14 +2499,28 @@ async function handleRegister() {
 }
 
 function logout() {
+    ensureNativeScrollUnlocked();
     const quizId = getCurrentQuizId();
+    const path = window.location.pathname || '/';
     localStorage.clear();
     if (quizId) {
         window.location.reload();
+    } else if (path === '/giao-vien' || path.startsWith('/giao-vien/') || path === '/lich-su' || path === '/admin' || path.startsWith('/ket-qua/')) {
+        window.location.href = '/';
     } else {
-        window.location.href = window.location.pathname; // Tải lại trang xóa query param
+        window.location.href = path || '/'; // Tải lại trang xóa query param
     }
 }
+
+window.addEventListener('pageshow', function(event) {
+    if (event && event.persisted) {
+        const path = window.location.pathname || '/';
+        const isHome = !authToken && (path === '/' || path === '/de-thi') && !getCurrentQuizId();
+        if (!isHome) {
+            ensureNativeScrollUnlocked();
+        }
+    }
+});
 
 /* ========================================================
    GOOGLE SIGN-IN CLIENT LOGIC (ĐÃ CHUYỂN SANG FIREBASE AUTH)
@@ -6833,6 +6912,9 @@ async function loadAdminSettings() {
 
     // Tải theo dõi chi phí và quota Gemini
     loadAdminGeminiStats();
+
+    // Tải cấu hình & thống kê Cloudflare AI
+    loadAdminCloudflareAI();
 }
 
 async function saveAdminGoogleClientId() {
@@ -7034,6 +7116,153 @@ async function pingGeminiKey(apiKey, btnElement) {
         if (btnElement) {
             btnElement.disabled = false;
             btnElement.innerHTML = oldText || 'Ping';
+        }
+    }
+}
+
+async function loadAdminCloudflareAI() {
+    try {
+        const [cfgRes, statsRes] = await Promise.all([
+            fetch(`${API_BASE_URL}/api/admin/cloudflare_ai_config?admin_token=${authToken}`),
+            fetch(`${API_BASE_URL}/api/admin/cloudflare_ai_stats?admin_token=${authToken}`)
+        ]);
+        const cfgData = await cfgRes.json();
+        if (cfgRes.ok && cfgData.status === 'success') {
+            const modeSelect = document.getElementById('cfCrossCheckModeSelect');
+            const enabledCb = document.getElementById('cfEnabledCheckbox');
+            if (modeSelect) modeSelect.value = cfgData.cross_check_mode || 'independent';
+            if (enabledCb) enabledCb.checked = cfgData.enabled !== false;
+        }
+        const statsData = await statsRes.json();
+        if (statsRes.ok && statsData.status === 'success') {
+            renderAdminCloudflareAIStats(statsData);
+        }
+    } catch (e) {
+        console.error('loadAdminCloudflareAI error:', e);
+    }
+}
+
+async function loadAdminCloudflareAIStats() {
+    try {
+        const res = await fetch(`${API_BASE_URL}/api/admin/cloudflare_ai_stats?admin_token=${authToken}`);
+        const data = await res.json();
+        if (res.ok && data.status === 'success') {
+            renderAdminCloudflareAIStats(data);
+        }
+    } catch (e) {
+        console.error('loadAdminCloudflareAIStats error:', e);
+    }
+}
+
+function renderAdminCloudflareAIStats(payload) {
+    const cf = (payload && payload.cloudflare) || {};
+    const gw = (payload && payload.gemini_gateway) || {};
+    const orch = (payload && payload.orchestrator) || {};
+    const todayUtc = cf.today_utc || {};
+    const byProvider = orch.by_provider || {};
+
+    const statusEl = document.getElementById('cfStatStatus');
+    const subEl = document.getElementById('cfStatSub');
+    if (statusEl) {
+        if (!cf.enabled) {
+            statusEl.textContent = 'Đang tắt';
+            statusEl.style.color = '#64748b';
+        } else if (!cf.configured) {
+            statusEl.textContent = 'Chưa cấu hình';
+            statusEl.style.color = '#64748b';
+        } else if (cf.blocked) {
+            statusEl.textContent = 'Tạm nghỉ hạn mức';
+            statusEl.style.color = '#dc2626';
+        } else {
+            statusEl.textContent = 'Sẵn sàng';
+            statusEl.style.color = '#16a34a';
+        }
+    }
+    if (subEl) {
+        subEl.textContent = cf.block_reason || (cf.last_model ? `Model gần nhất: ${cf.last_model}` : 'Hạn mức miễn phí 10.000 Neurons/ngày');
+    }
+
+    const callsEl = document.getElementById('cfStatCallsToday');
+    if (callsEl) callsEl.textContent = todayUtc.total_calls || 0;
+    const tokensEl = document.getElementById('cfStatTokensToday');
+    if (tokensEl) {
+        const totalTok = (todayUtc.estimated_prompt_tokens || 0) + (todayUtc.estimated_completion_tokens || 0);
+        tokensEl.textContent = `${totalTok.toLocaleString()} token ước tính (${todayUtc.success_calls || 0} thành công)`;
+    }
+
+    const gwStatusEl = document.getElementById('cfStatGatewayStatus');
+    const gwIdEl = document.getElementById('cfStatGatewayId');
+    if (gwStatusEl) {
+        gwStatusEl.textContent = gw.enabled ? 'Đang bật' : 'Chưa bật';
+        gwStatusEl.style.color = gw.enabled ? '#16a34a' : '#64748b';
+    }
+    if (gwIdEl) {
+        gwIdEl.textContent = gw.enabled ? `Gateway: ${gw.gateway_id}` : 'Kết nối trực tiếp Gemini';
+    }
+
+    const orchTotalEl = document.getElementById('cfStatOrchestratorTotal');
+    if (orchTotalEl) orchTotalEl.textContent = orch.total_calls || 0;
+    const orchSplitEl = document.getElementById('cfStatOrchestratorSplit');
+    if (orchSplitEl) {
+        orchSplitEl.textContent = `Cloudflare: ${byProvider.cloudflare || 0} | Gemini: ${byProvider.gemini || 0} | Dự phòng: ${orch.fallback_count || 0}`;
+    }
+}
+
+async function saveAdminCloudflareAI() {
+    const crossCheckMode = document.getElementById('cfCrossCheckModeSelect')?.value || 'independent';
+    const enabled = !!document.getElementById('cfEnabledCheckbox')?.checked;
+
+    try {
+        const res = await fetch(`${API_BASE_URL}/api/admin/set_cloudflare_ai`, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                admin_token: authToken,
+                enabled: enabled,
+                cross_check_mode: crossCheckMode
+            })
+        });
+        const data = await res.json();
+        if (res.ok && data.status === 'success') {
+            await loadAdminCloudflareAI();
+            alert('Đã lưu cài đặt Cloudflare AI thành công!');
+        } else {
+            alert('Lỗi lưu cài đặt Cloudflare AI: ' + (data.detail || data.message || 'Không xác định'));
+        }
+    } catch (e) {
+        alert('Lỗi kết nối khi lưu cài đặt Cloudflare AI: ' + e.message);
+    }
+}
+
+async function pingAdminCloudflareAI(btnElement) {
+    const oldText = btnElement ? btnElement.innerHTML : '';
+    if (btnElement) {
+        btnElement.disabled = true;
+        btnElement.innerHTML = '<i class="ri-loader-4-line ri-spin"></i> Đang kiểm tra...';
+    }
+
+    try {
+        const res = await fetch(`${API_BASE_URL}/api/admin/ping_cloudflare_ai`, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                admin_token: authToken
+            })
+        });
+        const data = await res.json();
+        if (res.ok && data.status === 'success') {
+            alert(`Kết nối Cloudflare Workers AI thành công!\n- Model: ${data.model}\n- AI Gateway: ${data.via_gateway ? 'Có' : 'Trực tiếp'}\n- Độ trễ: ${data.duration_ms || 0}ms`);
+            loadAdminCloudflareAIStats();
+        } else {
+            const cause = data.diagnostic?.cause || data.message || data.detail || 'Không thể kết nối';
+            alert(`Kiểm tra kết nối Cloudflare AI thất bại:\n- Mã lỗi: ${data.error_code || 'ERROR'}\n- Chi tiết: ${cause}`);
+        }
+    } catch (e) {
+        alert('Lỗi kết nối khi kiểm tra Cloudflare AI: ' + e.message);
+    } finally {
+        if (btnElement) {
+            btnElement.disabled = false;
+            btnElement.innerHTML = oldText || '<i class="ri-pulse-line"></i> Kiểm tra kết nối';
         }
     }
 }
@@ -13625,8 +13854,11 @@ function startDemoQuiz() {
     };
 
     // 1. Ẩn khối Landing Page & Header công khai
+    ensureNativeScrollUnlocked();
     const pubHeader = document.getElementById('publicHeader');
     if (pubHeader) pubHeader.style.display = 'none';
+    const mainLanding = document.getElementById('mainLandingContent');
+    if (mainLanding) mainLanding.style.display = 'none';
     const landingHero = document.getElementById('landingHero');
     if (landingHero) landingHero.style.display = 'none';
     const landingStats = document.getElementById('landingStats');

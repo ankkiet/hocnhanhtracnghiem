@@ -485,9 +485,18 @@ async def monitor_stream(quiz_id: str, teacher_token: str, request: Request):
         yield f"data: {payload}\n\n"
     return StreamingResponse(event_generator(), media_type="text/event-stream")
 
-def _resolve_gemini_keys_optional_auth(teacher_token: Optional[str]):
+def _resolve_gemini_keys_optional_auth(
+    teacher_token: Optional[str],
+    allow_cloudflare_fallback: bool = False,
+):
     """Xác minh token nếu có (cho phép phiên dùng thử) và lấy danh sách Gemini API keys từ cache/Firestore/env."""
     db = _get_db()
+    if db is not None and 'cloudflare_ai' not in SETTINGS_CACHE:
+        try:
+            from app.api.routes.admin import _load_stored_cloudflare_ai_doc
+            _load_stored_cloudflare_ai_doc(db)
+        except Exception:
+            pass
     if teacher_token and teacher_token.strip():
         try:
             if db is not None:
@@ -523,6 +532,11 @@ def _resolve_gemini_keys_optional_auth(teacher_token: Optional[str]):
             SETTINGS_CACHE['gemini'] = {'time': now, 'data': api_keys}
 
     if not api_keys:
+        if allow_cloudflare_fallback:
+            from services.cloudflare_ai_service import load_cloudflare_ai_config
+
+            if load_cloudflare_ai_config().is_configured:
+                return [], None
         diag = diagnose_gemini_error(Exception("Chưa cấu hình API Key"), keys_tried=[])
         err_resp = JSONResponse(
             status_code=400,
@@ -1320,7 +1334,10 @@ async def cross_check_quiz_answers(req: CrossCheckAnswersRequest):
     Kiểm tra chéo đáp án: AI giải độc lập không nhìn đáp án của giáo viên,
     sau đó so sánh và phát hiện những câu có đáp án khác nhau để cảnh báo rà soát.
     """
-    api_keys, err_resp = _resolve_gemini_keys_optional_auth(req.teacher_token)
+    api_keys, err_resp = _resolve_gemini_keys_optional_auth(
+        req.teacher_token,
+        allow_cloudflare_fallback=True,
+    )
     if err_resp is not None:
         return err_resp
 
@@ -1367,7 +1384,13 @@ async def generate_similar_quiz_questions(req: GenerateSimilarQuestionsRequest):
         raise HTTPException(status_code=400, detail="Thiếu dữ liệu câu hỏi gốc để sinh câu hỏi tương tự.")
 
     db = _get_db()
-    
+    if db is not None and 'cloudflare_ai' not in SETTINGS_CACHE:
+        try:
+            from app.api.routes.admin import _load_stored_cloudflare_ai_doc
+            _load_stored_cloudflare_ai_doc(db)
+        except Exception:
+            pass
+
     # Xác minh quyền giáo viên nếu có token; cho phép dùng thử nếu phiên khách/chưa đăng nhập
     if req.teacher_token and req.teacher_token.strip():
         try:
@@ -1403,7 +1426,9 @@ async def generate_similar_quiz_questions(req: GenerateSimilarQuestionsRequest):
             elif isinstance(env_keys, list):
                 api_keys = env_keys
 
-    if not api_keys:
+    from services.cloudflare_ai_service import load_cloudflare_ai_config
+
+    if not api_keys and not load_cloudflare_ai_config().is_configured:
         diag = diagnose_gemini_error(Exception("Chưa cấu hình API Key"), keys_tried=[])
         return JSONResponse(
             status_code=400,

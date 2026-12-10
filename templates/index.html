@@ -4539,6 +4539,61 @@ body.minimal-mode #publicLandingExtras {
         </div>
     </div>
 
+    <!-- CARD GIÁM SÁT & ĐIỀU PHỐI CLOUDFLARE AI -->
+    <div class="card" id="adminCloudflareAICard">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 8px;">
+            <p style="font-weight: 600; margin: 0; font-size: 1.1rem; color: #111827; display: flex; align-items: center; gap: 8px;">
+                <i class="ri-cloud-line" style="color: #f97316;"></i> Cloudflare AI &amp; điều phối đa AI
+            </p>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                <button type="button" class="btn-outline" style="padding: 6px 12px; font-size: 0.85rem;" onclick="pingAdminCloudflareAI(this)">
+                    <i class="ri-pulse-line"></i> Kiểm tra kết nối
+                </button>
+                <button type="button" class="btn-outline" style="padding: 6px 12px; font-size: 0.85rem;" onclick="loadAdminCloudflareAIStats()">
+                    <i class="ri-refresh-line"></i> Làm mới
+                </button>
+            </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 16px;">
+            <div style="background: #f8fafc; border: 1px solid #e2e8f0; padding: 14px; border-radius: 10px;">
+                <div style="font-size: 0.8rem; font-weight: 500; color: #64748b; margin-bottom: 4px;">Trạng thái Cloudflare AI</div>
+                <div id="cfStatStatus" style="font-size: 1.15rem; font-weight: 600; color: #64748b;">Chưa cấu hình</div>
+                <div id="cfStatSub" style="font-size: 0.78rem; color: #64748b; margin-top: 4px;">Hạn mức miễn phí 10.000 Neurons/ngày</div>
+            </div>
+            <div style="background: #f8fafc; border: 1px solid #e2e8f0; padding: 14px; border-radius: 10px;">
+                <div style="font-size: 0.8rem; font-weight: 500; color: #64748b; margin-bottom: 4px;">Lượt gọi hôm nay (UTC)</div>
+                <div id="cfStatCallsToday" style="font-size: 1.5rem; font-weight: 600; color: #111827; font-variant-numeric: tabular-nums;">0</div>
+                <div id="cfStatTokensToday" style="font-size: 0.78rem; color: #64748b; margin-top: 4px; font-variant-numeric: tabular-nums;">0 token ước tính</div>
+            </div>
+            <div style="background: #f8fafc; border: 1px solid #e2e8f0; padding: 14px; border-radius: 10px;">
+                <div style="font-size: 0.8rem; font-weight: 500; color: #64748b; margin-bottom: 4px;">AI Gateway cho Gemini</div>
+                <div id="cfStatGatewayStatus" style="font-size: 1.15rem; font-weight: 600; color: #64748b;">Chưa bật</div>
+                <div id="cfStatGatewayId" style="font-size: 0.78rem; color: #64748b; margin-top: 4px;">Kết nối trực tiếp Gemini</div>
+            </div>
+            <div style="background: #f8fafc; border: 1px solid #e2e8f0; padding: 14px; border-radius: 10px;">
+                <div style="font-size: 0.8rem; font-weight: 500; color: #64748b; margin-bottom: 4px;">Điều phối đa AI</div>
+                <div id="cfStatOrchestratorTotal" style="font-size: 1.5rem; font-weight: 600; color: #111827; font-variant-numeric: tabular-nums;">0</div>
+                <div id="cfStatOrchestratorSplit" style="font-size: 0.78rem; color: #64748b; margin-top: 4px;">Cloudflare: 0 | Gemini: 0</div>
+            </div>
+        </div>
+
+        <div style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px;">
+            <div style="flex: 1; min-width: 240px;">
+                <label for="cfCrossCheckModeSelect" style="display: block; font-size: 0.85rem; font-weight: 600; color: #334155; margin-bottom: 4px;">Chế độ kiểm tra chéo đáp án</label>
+                <select id="cfCrossCheckModeSelect" style="width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid var(--border-color, #cbd5e1); border-radius: 8px; background: #fff; font-size: 0.92rem;">
+                    <option value="independent">Độc lập (ưu tiên Cloudflare, dự phòng Gemini)</option>
+                    <option value="dual">Song song 2 AI (Cloudflare &amp; Gemini cùng đối chiếu)</option>
+                </select>
+            </div>
+            <label style="display: inline-flex; align-items: center; gap: 8px; font-size: 0.9rem; color: #1e293b; cursor: pointer; padding-bottom: 10px;">
+                <input type="checkbox" id="cfEnabledCheckbox" checked>
+                <span>Kích hoạt Cloudflare AI</span>
+            </label>
+            <button type="button" class="btn-primary" onclick="saveAdminCloudflareAI()">Lưu cài đặt</button>
+        </div>
+    </div>
+
     <div class="card">
         <p style="font-weight: 600; margin-top: 0; font-size: 1.05rem; display: flex; align-items: center; gap: 8px;">
             <svg viewBox="0 0 24 24" width="20" height="20">
@@ -7372,11 +7427,11 @@ body.minimal-mode #publicLandingExtras {
     });
 </script>
 <script src="/hc-select.js?v=20261113_ui_v2"></script>
-<script src="/script.js?v=20261128_max_attempts_v1"></script>
+<script src="/script.js?v=20261210_scroll_fix_v1"></script>
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/ScrollTrigger.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/lenis@1.3.26/dist/lenis.min.js" defer></script>
-<script src="/scenes/stage.js?v=20261128_taste_v1" defer></script>
-<script src="/scenes/landing-scenes.js?v=20261128_taste_v1" defer></script>
+<script src="/scenes/stage.js?v=20261210_scroll_fix_v1" defer></script>
+<script src="/scenes/landing-scenes.js?v=20261210_scroll_fix_v1" defer></script>
 </body>
 </html>

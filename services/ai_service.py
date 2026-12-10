@@ -1,4 +1,5 @@
 import asyncio
+import hashlib
 import json
 import logging
 import math
@@ -6,6 +7,14 @@ import re
 import time
 from typing import Any, Dict, List, Optional
 
+from services.cloudflare_ai_service import (
+    CloudflareAIConfig,
+    CloudflareAIException,
+    cloudflare_quota_guard,
+    get_gemini_gateway_options,
+    load_cloudflare_ai_config,
+    sanitize_cf_error_text,
+)
 from services.gemini_tracker_service import gemini_tracker, mask_api_key
 
 logger = logging.getLogger(__name__)
@@ -39,13 +48,63 @@ except ImportError:
 # Bộ nhớ đệm Client để tái sử dụng kết nối (Connection Pooling), tránh TLS handshake lặp lại
 _client_pool: Dict[str, Any] = {}
 
-def get_gemini_client(api_key: str):
-    """Lấy client từ pool hoặc tạo mới nếu chưa tồn tại."""
+
+def clear_gemini_client_pool() -> None:
+    """Xóa toàn bộ Gemini client trong bộ nhớ đệm kết nối."""
+    _client_pool.clear()
+
+
+def get_gemini_gateway_status(config: Optional[CloudflareAIConfig] = None) -> Dict[str, Any]:
+    """Trả về trạng thái cấu hình Cloudflare AI Gateway cho luồng Gemini."""
+    gw_opts = get_gemini_gateway_options(config)
+    if not gw_opts:
+        return {
+            "enabled": False,
+            "gateway_id": "",
+            "base_url": "",
+            "has_gateway_token": False,
+        }
+    return {
+        "enabled": True,
+        "gateway_id": gw_opts["gateway_id"],
+        "base_url": gw_opts["base_url"],
+        "has_gateway_token": gw_opts["has_gateway_token"],
+    }
+
+
+def get_gemini_client(
+    api_key: str,
+    *,
+    use_gateway: Optional[bool] = None,
+    gateway_config: Optional[CloudflareAIConfig] = None,
+):
+    """Lấy Gemini client từ pool hoặc tạo mới (hỗ trợ định tuyến qua Cloudflare AI Gateway)."""
     key_clean = api_key.strip()
-    if key_clean not in _client_pool:
+    gw_opts = None if use_gateway is False else get_gemini_gateway_options(gateway_config)
+
+    if gw_opts:
+        auth_val = gw_opts["headers"].get("cf-aig-authorization", "")
+        token_hash = hashlib.sha256(auth_val.encode("utf-8")).hexdigest()[:12] if auth_val else "none"
+        pool_key = f"{key_clean}|gw:{gw_opts['base_url']}|{token_hash}"
+        if pool_key not in _client_pool:
+            from google import genai
+            from google.genai import types
+
+            _client_pool[pool_key] = genai.Client(
+                api_key=key_clean,
+                http_options=types.HttpOptions(
+                    base_url=gw_opts["base_url"],
+                    headers=gw_opts["headers"] or None,
+                ),
+            )
+        return _client_pool[pool_key]
+
+    pool_key = f"{key_clean}|direct"
+    if pool_key not in _client_pool:
         from google import genai
-        _client_pool[key_clean] = genai.Client(api_key=key_clean)
-    return _client_pool[key_clean]
+
+        _client_pool[pool_key] = genai.Client(api_key=key_clean)
+    return _client_pool[pool_key]
 
 
 class GeminiAPIException(Exception):
@@ -59,14 +118,15 @@ class GeminiAPIException(Exception):
 
 
 def sanitize_error_text(text: str) -> str:
-    """Làm sạch chuỗi lỗi, ẩn toàn bộ API Key nhạy cảm."""
+    """Làm sạch chuỗi lỗi, ẩn toàn bộ API Key và Bearer token nhạy cảm."""
     if not text:
         return ""
-    return re.sub(
+    cleaned = re.sub(
         r'AIzaSy[A-Za-z0-9_-]{33}',
         lambda m: mask_api_key(m.group(0)),
         str(text)
     )
+    return sanitize_cf_error_text(cleaned)
 
 
 def diagnose_gemini_error(
@@ -1303,8 +1363,36 @@ async def call_gemini_with_fallback(
 
     last_error = None
     saw_transient_503 = False
+    gateway_active = get_gemini_gateway_options() is not None
 
-    async def _attempt_once(candidate_models: List[str]):
+    def _is_gateway_level_error(err: Optional[Exception]) -> bool:
+        if err is None:
+            return False
+        err_lower = str(err).lower()
+        if any(
+            marker in err_lower
+            for marker in (
+                "gateway.ai.cloudflare.com",
+                "cf-aig",
+                "ai gateway",
+                "gateway not found",
+                "502",
+                "504",
+                "connecterror",
+                "connection refused",
+                "name or service not known",
+            )
+        ):
+            return True
+        if "authentication error" in err_lower and any(code in err_lower for code in ("2001", "2003", "2005")):
+            return True
+        if ("401" in err_lower or "403" in err_lower) and not any(
+            g_marker in err_lower for g_marker in ("api key not valid", "invalid api key")
+        ):
+            return True
+        return False
+
+    async def _attempt_once(candidate_models: List[str], force_direct: bool = False):
         nonlocal last_error, saw_transient_503
         for key in api_keys:
             key = key.strip()
@@ -1312,7 +1400,7 @@ async def call_gemini_with_fallback(
                 continue
 
             try:
-                client = get_gemini_client(key)
+                client = get_gemini_client(key, use_gateway=False) if force_direct else get_gemini_client(key)
             except Exception as e:
                 last_error = e
                 gemini_tracker.record_call(
@@ -1419,6 +1507,19 @@ async def call_gemini_with_fallback(
     res = await _attempt_once(models_to_try)
     if res is not None:
         return res
+
+    # Nếu lỗi ở tầng Cloudflare AI Gateway, tự động rơi về kết nối trực tiếp tới Gemini để đảm bảo không gián đoạn
+    if gateway_active and _is_gateway_level_error(last_error):
+        logger.warning(
+            "[AI GATEWAY] Phát hiện lỗi tầng Gateway (%s), tự động chuyển sang kết nối trực tiếp Gemini.",
+            sanitize_error_text(str(last_error)),
+        )
+        res_direct = await _attempt_once(
+            ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'],
+            force_direct=True,
+        )
+        if res_direct is not None:
+            return res_direct
 
     # Nếu gặp quá tải 503 tạm thời từ Google, chờ 1.8s rồi thử lại nhanh với các model chính
     if saw_transient_503:
@@ -1658,11 +1759,12 @@ async def generate_mcq_with_gemini(
             seen_keys.add(k.strip())
             valid_keys.append(k.strip())
 
-    if not valid_keys:
+    cf_cfg = load_cloudflare_ai_config()
+    if not valid_keys and not cf_cfg.is_configured:
         diag = diagnose_gemini_error(Exception("Chưa cấu hình API Key"), keys_tried=[])
         raise GeminiAPIException(diag)
 
-    num_keys = len(valid_keys)
+    num_keys = max(1, len(valid_keys))
 
     # Đếm số câu hỏi sơ bộ trong văn bản để chia đều khối lượng công việc cho các API Key
     q_regex = r'(?:^|\n)\s*(?:Câu|Bài|Question|Q)\s*\d+\s*[\.\:\-\)]|(?:^|\n)\s*\d+\s*[\.\:\)]'
@@ -1828,7 +1930,10 @@ async def generate_mcq_with_gemini(
             """
 
         try:
-            response = await call_gemini_with_fallback(
+            from services.ai_orchestrator import call_ai_for_task
+
+            response = await call_ai_for_task(
+                task_type="mcq_extract",
                 prompt=prompt,
                 api_keys=chunk_keys,
                 system_instruction=system_instruction,
@@ -1922,9 +2027,12 @@ async def generate_mcq_with_gemini(
     for idx, chunk in enumerate(chunks):
         if not chunk.strip():
             continue
-        primary_k_idx = idx % num_keys
-        # Key chính được thử trước, các key còn lại làm fallback nếu key chính hết quota
-        rotated_keys = [valid_keys[(primary_k_idx + offset) % num_keys] for offset in range(num_keys)]
+        if valid_keys:
+            primary_k_idx = idx % len(valid_keys)
+            # Key chính được thử trước, các key còn lại làm fallback nếu key chính hết quota
+            rotated_keys = [valid_keys[(primary_k_idx + offset) % len(valid_keys)] for offset in range(len(valid_keys))]
+        else:
+            rotated_keys = []
         tasks.append(sem_process_chunk(idx, chunk, rotated_keys))
 
     raw_results = await asyncio.gather(*tasks)
@@ -1936,6 +2044,8 @@ async def generate_mcq_with_gemini(
             all_extracted_data.extend(chunk_res)
 
     if not all_extracted_data and any(c.strip() for c in chunks):
+        if isinstance(last_chunk_error, CloudflareAIException):
+            raise GeminiAPIException(last_chunk_error.diagnostic)
         diag = diagnose_gemini_error(last_chunk_error or Exception("AI không thể trích xuất bất kỳ câu hỏi nào từ tài liệu."), keys_tried=valid_keys)
         raise GeminiAPIException(diag)
 
@@ -2167,11 +2277,12 @@ async def process_pdf_with_ocr(
             seen_keys.add(k.strip())
             valid_keys.append(k.strip())
 
-    if not valid_keys:
+    cf_cfg = load_cloudflare_ai_config()
+    if not valid_keys and not cf_cfg.is_configured:
         diag = diagnose_gemini_error(Exception("Chưa cấu hình API Key"), keys_tried=[])
         raise GeminiAPIException(diag)
 
-    num_keys = len(valid_keys)
+    num_keys = max(1, len(valid_keys))
 
     if fitz is None:
         raise Exception("Thư viện PyMuPDF chưa được cài đặt để đọc PDF.")
@@ -2417,17 +2528,135 @@ def compact_quiz_for_ai_prompt(
     return compacted
 
 
+def _parse_cross_check_batch_response(raw_text: str) -> List[Dict[str, Any]]:
+    """Phân tích JSON phản hồi từ AI kiểm tra chéo thành danh sách phần tử."""
+    fixed_raw = fix_json_latex_escapes(raw_text)
+    batch_list = None
+    if json_repair is not None:
+        try:
+            batch_list = json_repair.loads(fixed_raw)
+        except Exception:
+            pass
+    if batch_list is None:
+        m = re.search(r'\[.*\]', fixed_raw, re.DOTALL)
+        if m:
+            try:
+                batch_list = json.loads(m.group(0), strict=False)
+            except Exception:
+                pass
+
+    if isinstance(batch_list, dict):
+        for k in ["results", "data", "solutions", "answers"]:
+            if isinstance(batch_list.get(k), list):
+                batch_list = batch_list[k]
+                break
+
+    if isinstance(batch_list, list):
+        return [item for item in batch_list if isinstance(item, dict)]
+    return []
+
+
+def _index_solved_items(solved_list: List[Dict[str, Any]], total_questions: int) -> Dict[int, Dict[str, Any]]:
+    """Lập chỉ mục danh sách kết quả AI giải theo 0-based index (tự đồng bộ nếu AI trả về 1-based)."""
+    solved_map: Dict[int, Dict[str, Any]] = {}
+    for item in solved_list:
+        if not isinstance(item, dict):
+            continue
+        idx_val = item.get("index")
+        if idx_val is None:
+            idx_val = item.get("question_index") or item.get("id") or item.get("cau")
+        if idx_val is not None:
+            try:
+                num_match = re.search(r'\d+', str(idx_val))
+                if num_match:
+                    parsed_idx = int(num_match.group(0))
+                    solved_map[parsed_idx] = item
+            except Exception:
+                pass
+
+    if solved_map and 0 not in solved_map and total_questions in solved_map:
+        solved_map = {k - 1: v for k, v in solved_map.items()}
+    return solved_map
+
+
+def _extract_ai_answer_and_explain(ai_item: Optional[Dict[str, Any]]) -> tuple:
+    """Trích xuất cặp (đáp_án, lời_giải) từ một phần tử kết quả kiểm tra chéo."""
+    if not isinstance(ai_item, dict):
+        return None, ""
+    ai_ans = (
+        ai_item.get("ai_solved_answer")
+        or ai_item.get("ai_answer")
+        or ai_item.get("answer")
+        or ai_item.get("correct_answer")
+        or ai_item.get("solution")
+        or ai_item.get("dap_an")
+    )
+    ai_explain = (
+        ai_item.get("explain")
+        or ai_item.get("explanation")
+        or ai_item.get("reason")
+        or ai_item.get("loi_giai")
+        or ""
+    )
+    return ai_ans, ai_explain
+
+
+def _evaluate_ai_mismatch(
+    q_copy: Dict[str, Any],
+    q_type: str,
+    teacher_ca: Any,
+    ai_ans: Any,
+    evaluate_mcq_answer,
+    evaluate_short_answer,
+    evaluate_true_false_answer,
+) -> bool:
+    """So sánh đáp án giáo viên và đáp án AI bằng bộ chấm chuẩn hóa."""
+    if ai_ans is None:
+        return False
+    if q_type == "mcq":
+        t_str = str(teacher_ca or "").strip()
+        a_str = str(ai_ans or "").strip()
+        if t_str and a_str:
+            return not evaluate_mcq_answer(a_str, t_str, q_copy.get("options"))
+        return False
+    if q_type == "true_false":
+        t_tf = parse_tf_answer(teacher_ca)
+        a_tf = parse_tf_answer(ai_ans)
+        if t_tf and a_tf:
+            is_same, _ = evaluate_true_false_answer(a_tf, t_tf)
+            return not is_same
+        return False
+    t_str = str(teacher_ca or "").strip()
+    a_str = str(ai_ans or "").strip()
+    if t_str and a_str:
+        return not evaluate_short_answer(a_str, t_str)
+    return False
+
+
 async def cross_check_answers(
     quiz_data: List[Dict[str, Any]],
-    api_keys: List[str]
+    api_keys: List[str],
+    mode: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Kiểm tra chéo đáp án độc lập:
     AI tự giải lại từng câu hỏi mà KHÔNG nhìn vào đáp án của giáo viên,
     sau đó so sánh và phát hiện những câu có đáp án lệch nhau để cảnh báo giáo viên rà soát.
+    Hỗ trợ chế độ 'independent' (ưu tiên Cloudflare, fallback Gemini) và 'dual' (chạy song song 2 AI).
     """
+    from services.ai_orchestrator import call_ai_for_task, get_cross_check_mode
+
+    effective_mode = get_cross_check_mode(mode)
     if not quiz_data:
-        return {"status": "success", "total_checked": 0, "mismatch_count": 0, "mismatches": [], "data": quiz_data}
+        return {
+            "status": "success",
+            "total_checked": 0,
+            "mismatch_count": 0,
+            "mismatches": [],
+            "data": quiz_data,
+            "ai_providers_used": [],
+            "cross_check_mode": effective_mode,
+        }
 
     valid_keys = []
     seen_keys = set()
@@ -2436,10 +2665,11 @@ async def cross_check_answers(
             seen_keys.add(k.strip())
             valid_keys.append(k.strip())
 
-    if not valid_keys:
+    cf_cfg = load_cloudflare_ai_config()
+    if not valid_keys and not cf_cfg.is_configured:
         return {"status": "error", "message": "Chưa cấu hình API Key"}
 
-    num_keys = len(valid_keys)
+    num_keys = max(1, len(valid_keys))
 
     from app.utils.helpers import (
         evaluate_mcq_answer,
@@ -2468,6 +2698,8 @@ async def cross_check_answers(
             "mismatches": [],
             "quiz_data": cleaned,
             "data": cleaned,
+            "ai_providers_used": [],
+            "cross_check_mode": effective_mode,
         }
 
     system_instruction = (
@@ -2485,148 +2717,237 @@ async def cross_check_answers(
     batch_size = 15
     batches = [blind_questions[i:i + batch_size] for i in range(0, len(blind_questions), batch_size)]
 
-    async def solve_single_batch(b_idx: int, b_questions: list, b_keys: List[str]):
-        prompt = f"""
-        Hãy giải độc lập danh sách {len(b_questions)} câu hỏi sau và cung cấp đáp án đúng cùng lời giải:
-        {json.dumps(b_questions, ensure_ascii=False)}
-        """
-        try:
-            response = await call_gemini_with_fallback(
-                prompt=prompt,
-                api_keys=b_keys,
-                system_instruction=system_instruction,
-                thinking_budget=0
-            )
+    cf_blocked, _ = cloudflare_quota_guard.is_blocked()
+    can_dual = effective_mode == "dual" and bool(valid_keys) and cf_cfg.is_configured and not cf_blocked
 
-            fixed_raw = fix_json_latex_escapes(response.text)
-            batch_list = None
-            if json_repair is not None:
-                try:
-                    batch_list = json_repair.loads(fixed_raw)
-                except Exception:
-                    pass
-            if batch_list is None:
-                m = re.search(r'\[.*\]', fixed_raw, re.DOTALL)
-                if m:
-                    try:
-                        batch_list = json.loads(m.group(0), strict=False)
-                    except Exception:
-                        pass
-
-            if isinstance(batch_list, dict):
-                for k in ["results", "data", "solutions", "answers"]:
-                    if isinstance(batch_list.get(k), list):
-                        batch_list = batch_list[k]
-                        break
-
-            if isinstance(batch_list, list):
-                return {"items": batch_list, "error": None}
-            return {"items": [], "error": None}
-        except Exception as e:
-            logger.warning(f"Lỗi khi giải chéo batch {b_idx + 1}: {e}")
-            return {"items": [], "error": e}
-
-    # Phân phối đều các batch cho từng API Key theo Round-Robin
-    batch_tasks = []
-    for b_idx, b_q in enumerate(batches):
-        b_keys = [valid_keys[(b_idx + off) % num_keys] for off in range(num_keys)]
-        batch_tasks.append(solve_single_batch(b_idx, b_q, b_keys))
-
-    batch_results = await asyncio.gather(*batch_tasks)
-    if batch_results and all(br.get("error") is not None for br in batch_results):
-        raise batch_results[0]["error"]
-
-    solved_list = []
-    for br in batch_results:
-        items = br.get("items") if isinstance(br, dict) else br
-        if items:
-            solved_list.extend(items)
-
-    solved_map = {}
-    for item in solved_list:
-        if isinstance(item, dict):
-            idx_val = item.get("index")
-            if idx_val is None:
-                idx_val = item.get("question_index") or item.get("id") or item.get("cau")
-            if idx_val is not None:
-                try:
-                    num_match = re.search(r'\d+', str(idx_val))
-                    if num_match:
-                        parsed_idx = int(num_match.group(0))
-                        solved_map[parsed_idx] = item
-                except Exception:
-                    pass
-
-    # Tự động đồng bộ nếu AI giải trả về 1-based index (1 đến N) thay vì 0-based index (0 đến N-1)
-    if solved_map and 0 not in solved_map and len(quiz_data) in solved_map:
-        solved_map = {k - 1: v for k, v in solved_map.items()}
-
+    providers_used = set()
     mismatches = []
     updated_quiz_data = []
 
-    for idx, orig_q in enumerate(quiz_data):
-        q_copy = dict(orig_q)
-        teacher_ca = q_copy.get("correct_answer")
-        q_type = resolve_question_type(q_copy)
+    if can_dual:
+        import services.cloudflare_ai_service as cf_service_mod
 
-        if q_type != "essay" and idx in solved_map:
-            ai_item = solved_map[idx]
-            ai_ans = (
-                ai_item.get("ai_solved_answer") or
-                ai_item.get("ai_answer") or
-                ai_item.get("answer") or
-                ai_item.get("correct_answer") or
-                ai_item.get("solution") or
-                ai_item.get("dap_an")
+        async def solve_dual_batch(b_idx: int, b_questions: list, b_keys: List[str]):
+            prompt = f"""
+            Hãy giải độc lập danh sách {len(b_questions)} câu hỏi sau và cung cấp đáp án đúng cùng lời giải:
+            {json.dumps(b_questions, ensure_ascii=False)}
+            """
+            cf_task = cf_service_mod.call_cloudflare_ai(
+                prompt=prompt,
+                system_instruction=system_instruction,
+                config=cf_cfg,
             )
-            ai_explain = (
-                ai_item.get("explain") or
-                ai_item.get("explanation") or
-                ai_item.get("reason") or
-                ai_item.get("loi_giai") or
-                ""
+            gem_task = call_gemini_with_fallback(
+                prompt=prompt,
+                api_keys=b_keys,
+                system_instruction=system_instruction,
+                thinking_budget=0,
             )
+            cf_res, gem_res = await asyncio.gather(cf_task, gem_task, return_exceptions=True)
 
-            # So sánh đáp án bằng bộ chuẩn hóa thống nhất của hệ thống
-            is_different = False
-            if ai_ans is not None:
-                if q_type == "mcq":
-                    t_str = str(teacher_ca or "").strip()
-                    a_str = str(ai_ans or "").strip()
-                    if t_str and a_str:
-                        is_different = not evaluate_mcq_answer(a_str, t_str, q_copy.get("options"))
-                elif q_type == "true_false":
-                    t_tf = parse_tf_answer(teacher_ca)
-                    a_tf = parse_tf_answer(ai_ans)
-                    if t_tf and a_tf:
-                        is_same, _ = evaluate_true_false_answer(a_tf, t_tf)
-                        is_different = not is_same
-                else:  # short_answer
-                    t_str = str(teacher_ca or "").strip()
-                    a_str = str(ai_ans or "").strip()
-                    if t_str and a_str:
-                        is_different = not evaluate_short_answer(a_str, t_str)
+            cf_items = []
+            gem_items = []
+            cf_err = None
+            gem_err = None
 
-            if is_different:
-                mismatch_record = {
-                    "question_index": idx,
-                    "teacher_answer": teacher_ca,
-                    "ai_answer": ai_ans,
-                    "ai_explain": ai_explain,
-                    "reason": f"AI giải ra kết quả khác: {ai_ans}",
-                    "warning_message": f"Cảnh báo lệch đáp án: giáo viên chọn [{teacher_ca}], AI giải ra [{ai_ans}]. Cần rà soát lại."
-                }
-                mismatches.append(mismatch_record)
-                q_copy["has_cross_check_warning"] = True
-                q_copy["cross_check_info"] = mismatch_record
+            if isinstance(cf_res, Exception):
+                cf_err = cf_res
+                logger.warning(f"Lỗi Cloudflare khi kiểm tra chéo song song batch {b_idx + 1}: {cf_res}")
+            else:
+                cf_items = _parse_cross_check_batch_response(getattr(cf_res, "text", "") or "")
+
+            if isinstance(gem_res, Exception):
+                gem_err = gem_res
+                logger.warning(f"Lỗi Gemini khi kiểm tra chéo song song batch {b_idx + 1}: {gem_res}")
+            else:
+                gem_items = _parse_cross_check_batch_response(getattr(gem_res, "text", "") or "")
+
+            return {
+                "cf_items": cf_items,
+                "gem_items": gem_items,
+                "cf_err": cf_err,
+                "gem_err": gem_err,
+            }
+
+        dual_tasks = []
+        for b_idx, b_q in enumerate(batches):
+            b_keys = [valid_keys[(b_idx + off) % num_keys] for off in range(num_keys)]
+            dual_tasks.append(solve_dual_batch(b_idx, b_q, b_keys))
+
+        dual_results = await asyncio.gather(*dual_tasks)
+        if dual_results and all(
+            dr["cf_err"] is not None and dr["gem_err"] is not None for dr in dual_results
+        ):
+            raise (dual_results[0]["gem_err"] or dual_results[0]["cf_err"])
+
+        cf_solved_list = []
+        gem_solved_list = []
+        for dr in dual_results:
+            if dr["cf_err"] is None:
+                providers_used.add("cloudflare")
+                cf_solved_list.extend(dr["cf_items"])
+            if dr["gem_err"] is None:
+                providers_used.add("gemini")
+                gem_solved_list.extend(dr["gem_items"])
+
+        cf_map = _index_solved_items(cf_solved_list, len(quiz_data))
+        gem_map = _index_solved_items(gem_solved_list, len(quiz_data))
+
+        for idx, orig_q in enumerate(quiz_data):
+            q_copy = dict(orig_q)
+            teacher_ca = q_copy.get("correct_answer")
+            q_type = resolve_question_type(q_copy)
+
+            if q_type != "essay" and (idx in cf_map or idx in gem_map):
+                cf_ans, cf_explain = _extract_ai_answer_and_explain(cf_map.get(idx))
+                gem_ans, gem_explain = _extract_ai_answer_and_explain(gem_map.get(idx))
+
+                cf_diff = _evaluate_ai_mismatch(
+                    q_copy, q_type, teacher_ca, cf_ans,
+                    evaluate_mcq_answer, evaluate_short_answer, evaluate_true_false_answer
+                )
+                gem_diff = _evaluate_ai_mismatch(
+                    q_copy, q_type, teacher_ca, gem_ans,
+                    evaluate_mcq_answer, evaluate_short_answer, evaluate_true_false_answer
+                )
+
+                ai_details: Dict[str, Any] = {}
+                if cf_ans is not None:
+                    ai_details["cloudflare"] = {
+                        "answer": cf_ans,
+                        "explain": cf_explain,
+                        "is_mismatch": cf_diff,
+                    }
+                if gem_ans is not None:
+                    ai_details["gemini"] = {
+                        "answer": gem_ans,
+                        "explain": gem_explain,
+                        "is_mismatch": gem_diff,
+                    }
+
+                if cf_diff and gem_diff:
+                    primary_ans = gem_ans
+                    primary_explain = gem_explain or cf_explain
+                    mismatch_record = {
+                        "question_index": idx,
+                        "teacher_answer": teacher_ca,
+                        "ai_answer": primary_ans,
+                        "ai_explain": primary_explain,
+                        "ai_consensus": "both_mismatch",
+                        "ai_details": ai_details,
+                        "reason": f"Cả Gemini ({gem_ans}) và Cloudflare ({cf_ans}) đều giải ra kết quả khác.",
+                        "warning_message": (
+                            f"Cảnh báo lệch đáp án (cả Cloudflare & Gemini đều không khớp): "
+                            f"giáo viên chọn [{teacher_ca}], Gemini giải ra [{gem_ans}], "
+                            f"Cloudflare giải ra [{cf_ans}]. Cần rà soát lại."
+                        ),
+                    }
+                    mismatches.append(mismatch_record)
+                    q_copy["has_cross_check_warning"] = True
+                    q_copy["cross_check_info"] = mismatch_record
+                elif cf_diff or gem_diff:
+                    diff_provider = "Gemini" if gem_diff else "Cloudflare"
+                    primary_ans = gem_ans if gem_diff else cf_ans
+                    primary_explain = (gem_explain if gem_diff else cf_explain) or ""
+                    mismatch_record = {
+                        "question_index": idx,
+                        "teacher_answer": teacher_ca,
+                        "ai_answer": primary_ans,
+                        "ai_explain": primary_explain,
+                        "ai_consensus": "single_mismatch",
+                        "ai_details": ai_details,
+                        "reason": f"{diff_provider} giải ra kết quả khác: {primary_ans}",
+                        "warning_message": (
+                            f"Cảnh báo lệch đáp án ({diff_provider} phát hiện khác): "
+                            f"giáo viên chọn [{teacher_ca}], {diff_provider} giải ra [{primary_ans}]. Cần rà soát lại."
+                        ),
+                    }
+                    mismatches.append(mismatch_record)
+                    q_copy["has_cross_check_warning"] = True
+                    q_copy["cross_check_info"] = mismatch_record
+                else:
+                    q_copy["has_cross_check_warning"] = False
+                    q_copy["cross_check_info"] = None
             else:
                 q_copy["has_cross_check_warning"] = False
                 q_copy["cross_check_info"] = None
-        else:
-            q_copy["has_cross_check_warning"] = False
-            q_copy["cross_check_info"] = None
 
-        updated_quiz_data.append(q_copy)
+            updated_quiz_data.append(q_copy)
+    else:
+        async def solve_single_batch(b_idx: int, b_questions: list, b_keys: List[str]):
+            prompt = f"""
+            Hãy giải độc lập danh sách {len(b_questions)} câu hỏi sau và cung cấp đáp án đúng cùng lời giải:
+            {json.dumps(b_questions, ensure_ascii=False)}
+            """
+            try:
+                response = await call_ai_for_task(
+                    task_type="cross_check",
+                    prompt=prompt,
+                    api_keys=b_keys,
+                    system_instruction=system_instruction,
+                    thinking_budget=0
+                )
+                return {
+                    "items": _parse_cross_check_batch_response(response.text),
+                    "provider": getattr(response, "provider", "gemini"),
+                    "error": None,
+                }
+            except Exception as e:
+                logger.warning(f"Lỗi khi giải chéo batch {b_idx + 1}: {e}")
+                return {"items": [], "provider": None, "error": e}
+
+        # Phân phối đều các batch cho từng API Key theo Round-Robin
+        batch_tasks = []
+        for b_idx, b_q in enumerate(batches):
+            b_keys = [valid_keys[(b_idx + off) % num_keys] for off in range(num_keys)] if valid_keys else []
+            batch_tasks.append(solve_single_batch(b_idx, b_q, b_keys))
+
+        batch_results = await asyncio.gather(*batch_tasks)
+        if batch_results and all(br.get("error") is not None for br in batch_results):
+            raise batch_results[0]["error"]
+
+        solved_list = []
+        for br in batch_results:
+            if br.get("provider"):
+                providers_used.add(br["provider"])
+            items = br.get("items") if isinstance(br, dict) else br
+            if items:
+                solved_list.extend(items)
+
+        solved_map = _index_solved_items(solved_list, len(quiz_data))
+
+        for idx, orig_q in enumerate(quiz_data):
+            q_copy = dict(orig_q)
+            teacher_ca = q_copy.get("correct_answer")
+            q_type = resolve_question_type(q_copy)
+
+            if q_type != "essay" and idx in solved_map:
+                ai_ans, ai_explain = _extract_ai_answer_and_explain(solved_map[idx])
+                is_different = _evaluate_ai_mismatch(
+                    q_copy, q_type, teacher_ca, ai_ans,
+                    evaluate_mcq_answer, evaluate_short_answer, evaluate_true_false_answer
+                )
+
+                if is_different:
+                    mismatch_record = {
+                        "question_index": idx,
+                        "teacher_answer": teacher_ca,
+                        "ai_answer": ai_ans,
+                        "ai_explain": ai_explain,
+                        "reason": f"AI giải ra kết quả khác: {ai_ans}",
+                        "warning_message": f"Cảnh báo lệch đáp án: giáo viên chọn [{teacher_ca}], AI giải ra [{ai_ans}]. Cần rà soát lại."
+                    }
+                    mismatches.append(mismatch_record)
+                    q_copy["has_cross_check_warning"] = True
+                    q_copy["cross_check_info"] = mismatch_record
+                else:
+                    q_copy["has_cross_check_warning"] = False
+                    q_copy["cross_check_info"] = None
+            else:
+                q_copy["has_cross_check_warning"] = False
+                q_copy["cross_check_info"] = None
+
+            updated_quiz_data.append(q_copy)
 
     return {
         "status": "success",
@@ -2636,7 +2957,9 @@ async def cross_check_answers(
         "mismatches_found": len(mismatches),
         "mismatches": mismatches,
         "quiz_data": updated_quiz_data,
-        "data": updated_quiz_data
+        "data": updated_quiz_data,
+        "ai_providers_used": sorted(providers_used),
+        "cross_check_mode": effective_mode,
     }
 
 
@@ -2653,7 +2976,9 @@ async def generate_similar_questions(
     - mode="change_context": Thay đổi tình huống đời sống / ngữ cảnh thực tế nhưng giữ nguyên dạng toán.
     - mode="both": Thay đổi toàn diện cả số liệu và ngữ cảnh.
     """
-    if not api_keys:
+    valid_keys = [k.strip() for k in (api_keys or []) if isinstance(k, str) and k.strip()]
+    cf_cfg = load_cloudflare_ai_config()
+    if not valid_keys and not cf_cfg.is_configured:
         raise Exception("Chưa cấu hình API Key.")
 
     q_type = base_question.get("type", "mcq")
@@ -2702,9 +3027,12 @@ async def generate_similar_questions(
     ]
     """
 
-    response = await call_gemini_with_fallback(
+    from services.ai_orchestrator import call_ai_for_task
+
+    response = await call_ai_for_task(
+        task_type="similar_questions",
         prompt=prompt,
-        api_keys=api_keys,
+        api_keys=valid_keys,
         system_instruction=system_instruction,
         thinking_budget=0
     )

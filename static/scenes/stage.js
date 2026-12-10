@@ -34,6 +34,7 @@
     get phone() { return mq('(max-width: 767px)'); },
     get touch() { return mq('(pointer: coarse)'); },
     lenis: null,
+    _lenisTick: null,
     scenes: [],
   };
 
@@ -43,11 +44,30 @@
     if (!live || !window.Lenis || Stage.reduced || Stage.touch || Stage.lenis) return Stage.lenis;
     const lenis = new Lenis({ lerp, smoothWheel: true, anchors: true, autoRaf: false });
     lenis.on('scroll', ScrollTrigger.update);
-    gsap.ticker.add((t) => lenis.raf(t * 1000));
+    const tick = (t) => {
+      if (Stage.lenis === lenis) lenis.raf(t * 1000);
+    };
+    gsap.ticker.add(tick);
     gsap.ticker.lagSmoothing(0);
     html.classList.add('is-smooth');
+    Stage._lenisTick = tick;
     Stage.lenis = lenis;
     return lenis;
+  };
+
+  Stage.unsmooth = () => {
+    if (Stage._lenisTick && live) {
+      try { gsap.ticker.remove(Stage._lenisTick); } catch (e) {}
+      Stage._lenisTick = null;
+    }
+    if (Stage.lenis) {
+      try { Stage.lenis.destroy(); } catch (e) {}
+      Stage.lenis = null;
+    }
+    html.classList.remove('is-smooth', 'lenis', 'lenis-smooth', 'lenis-stopped', 'lenis-scrolling');
+    if (html.style.overflow === 'clip' || html.style.overflow === 'hidden') {
+      html.style.removeProperty('overflow');
+    }
   };
 
   // One scroll scene.

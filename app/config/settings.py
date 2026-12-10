@@ -100,6 +100,42 @@ class Settings:
     R2_BUCKET_NAME: str = os.getenv("R2_BUCKET_NAME", "hocnhanhtn-storage")
     R2_PUBLIC_URL: str = os.getenv("R2_PUBLIC_URL", "")
 
+    # Cloudflare Workers AI & AI Gateway (tùy chọn)
+    @property
+    def CLOUDFLARE_ACCOUNT_ID(self) -> str:
+        return (os.getenv("CLOUDFLARE_ACCOUNT_ID") or os.getenv("R2_ACCOUNT_ID") or "").strip()
+
+    @property
+    def CLOUDFLARE_API_TOKEN(self) -> str:
+        return (os.getenv("CLOUDFLARE_API_TOKEN") or os.getenv("CLOUDFLARE_WORKERS_AI_TOKEN") or "").strip()
+
+    @property
+    def CLOUDFLARE_AI_GATEWAY_ID(self) -> str:
+        return os.getenv("CLOUDFLARE_AI_GATEWAY_ID", "").strip()
+
+    @property
+    def CLOUDFLARE_AI_GATEWAY_TOKEN(self) -> str:
+        return os.getenv("CLOUDFLARE_AI_GATEWAY_TOKEN", "").strip()
+
+    @property
+    def CLOUDFLARE_AI_MODELS(self) -> str:
+        return os.getenv("CLOUDFLARE_AI_MODELS", "").strip()
+
+    @property
+    def CLOUDFLARE_AI_ENABLED(self) -> bool:
+        raw = os.getenv("CLOUDFLARE_AI_ENABLED", "true").strip().lower()
+        return raw not in ("false", "0", "no", "off")
+
+    @property
+    def CLOUDFLARE_GEMINI_GATEWAY_ENABLED(self) -> bool:
+        raw = os.getenv("CLOUDFLARE_GEMINI_GATEWAY_ENABLED", "true").strip().lower()
+        return raw not in ("false", "0", "no", "off")
+
+    @property
+    def AI_CROSS_CHECK_MODE(self) -> str:
+        raw = os.getenv("AI_CROSS_CHECK_MODE", "independent").strip().lower()
+        return "dual" if raw in ("dual", "parallel") else "independent"
+
     # CORS origins list
     @property
     def CORS_ALLOW_ORIGINS(self) -> List[str]:

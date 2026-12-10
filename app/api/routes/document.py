@@ -88,6 +88,13 @@ def get_cached_gemini_keys(db) -> list:
 
     now = time.time()
 
+    if db is not None and 'cloudflare_ai' not in SETTINGS_CACHE:
+        try:
+            from app.api.routes.admin import _load_stored_cloudflare_ai_doc
+            _load_stored_cloudflare_ai_doc(db)
+        except Exception:
+            pass
+
     if 'gemini' in SETTINGS_CACHE and (now - SETTINGS_CACHE['gemini']['time'] < 600):
 
         cached = SETTINGS_CACHE['gemini']['data']

@@ -6,18 +6,31 @@
   const html = document.documentElement;
   const isNotHome = () =>
     html.classList.contains('hntn-not-home-route') ||
+    html.classList.contains('hntn-is-auth-route') ||
     document.body.classList.contains('minimal-mode') ||
     (() => {
       const app = document.getElementById('mainAppContainer');
       const auth = document.getElementById('authContainer');
       const admin = document.getElementById('adminContainer');
       const nav = document.getElementById('azotaNavbar');
-      const visible = (el) => el && el.style && el.style.display === 'block';
+      const legalModal = document.getElementById('legalInfoModal');
+      const isDisplayed = (el) => {
+        if (!el || !el.style) return false;
+        const d = el.style.display;
+        return d === 'block' || d === 'flex' || d === 'grid';
+      };
+      const authOpen = !!(
+        auth &&
+        !auth.classList.contains('hidden') &&
+        auth.style.display !== 'none' &&
+        (auth.classList.contains('page-mode') || auth.classList.contains('modal-mode'))
+      );
       return (
-        visible(app) ||
-        visible(admin) ||
-        visible(nav) ||
-        (auth && auth.classList.contains('page-mode'))
+        isDisplayed(app) ||
+        isDisplayed(admin) ||
+        isDisplayed(nav) ||
+        isDisplayed(legalModal) ||
+        authOpen
       );
     })();
 
@@ -578,15 +591,15 @@
 
   const initAppSwitchObserver = () => {
     let wasApp = isNotHome();
-    const syncAppState = () => {
+    const syncAppState = (force = false) => {
       const nowApp = isNotHome();
-      if (nowApp === wasApp) return;
+      if (!force && nowApp === wasApp) return;
       wasApp = nowApp;
       if (nowApp) {
-        if (window.Stage && window.Stage.lenis) {
-          window.Stage.lenis.stop();
+        if (window.Stage && typeof window.Stage.unsmooth === 'function') {
+          window.Stage.unsmooth();
         }
-        html.classList.remove('is-smooth');
+        html.classList.remove('is-smooth', 'lenis', 'lenis-smooth', 'lenis-stopped', 'lenis-scrolling');
         if (window.ScrollTrigger) {
           window.ScrollTrigger.getAll().forEach((st) => st.disable(false));
         }
@@ -595,19 +608,29 @@
           window.ScrollTrigger.getAll().forEach((st) => st.enable(false));
           window.ScrollTrigger.refresh();
         }
-        if (window.Stage && window.Stage.lenis && !reduced && !window.Stage.touch) {
-          html.classList.add('is-smooth');
-          window.Stage.lenis.start();
+        if (!reduced && window.Stage && !window.Stage.touch && !isNotHome()) {
+          window.Stage.smooth({ lerp: 0.12 });
+          requestAnimationFrame(() => {
+            if (window.Stage && window.Stage.lenis && !isNotHome()) {
+              window.Stage.lenis.resize();
+            }
+          });
         }
       }
     };
 
-    const obs = new MutationObserver(syncAppState);
-    ['mainAppContainer', 'authContainer', 'adminContainer', 'azotaNavbar'].forEach((id) => {
+    const obs = new MutationObserver(() => syncAppState(false));
+    ['mainAppContainer', 'authContainer', 'adminContainer', 'azotaNavbar', 'legalInfoModal'].forEach((id) => {
       const el = document.getElementById(id);
       if (el) obs.observe(el, { attributes: true, attributeFilter: ['style', 'class'] });
     });
     obs.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    obs.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+
+    if (window.Stage) {
+      window.Stage.syncHomeScroll = () => syncAppState(true);
+    }
+    window.addEventListener('pageshow', () => syncAppState(true));
   };
 
   // =========================================================================
