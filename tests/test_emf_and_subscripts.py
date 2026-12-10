@@ -143,10 +143,11 @@ class TestEmfAndSubscripts(unittest.TestCase):
             self.assertTrue(b'<svg' in proc_blob)
 
         # 2. Kiểm tra bóc tách docx nhận diện đúng các ảnh SVG trong Câu 7 và Câu 8
+        from core.image_placeholders import make_image_placeholder
         marked_text, image_mapping = parse_docx_to_marked_text(docx_path)
         self.assertGreaterEqual(len(image_mapping), 10)
         for i in range(1, 11):
-            key = f'[IMG_{i}]'
+            key = make_image_placeholder(i)
             self.assertIn(key, image_mapping)
             self.assertIn('.svg', image_mapping[key])
 

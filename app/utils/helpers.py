@@ -43,11 +43,12 @@ def evaluate_mcq_answer(user_ans: Any, correct_ans: Any, options: Optional[List[
     def preserve_image_tags(text: str) -> str:
         def _img_sub(match):
             m_src = re.search(r'src=["\']?([^"\'>\s]+)["\']?', match.group(0), re.IGNORECASE)
-            src_val = m_src.group(1).split('/')[-1] if m_src else "image"
+            raw_src = m_src.group(1) if m_src else "image"
+            src_val = raw_src if raw_src.lower().startswith('data:') else raw_src.split('/')[-1]
             return f" [img:{src_val}] "
         t = re.sub(r'<img\b[^>]*>', _img_sub, str(text or ''), flags=re.IGNORECASE)
-        # Hỗ trợ cả placeholder [IMG_X]
-        t = re.sub(r'\[IMG_\d+\]', lambda m: f" [{m.group(0).lower()}] ", t, flags=re.IGNORECASE)
+        # Hỗ trợ cả placeholder {{HNTN_IMG_X}} và [IMG_X] cũ
+        t = re.sub(r'\{\{HNTN_IMG_\d+\}\}|\[IMG_\d+\]', lambda m: f" [{m.group(0).lower()}] ", t, flags=re.IGNORECASE)
         return t
 
     def clean_text(text: str) -> str:

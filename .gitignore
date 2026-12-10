@@ -129,12 +129,22 @@ test-results/
 playwright-report/
 blob-report/
 *.docx.tmp
+*.tmp.docx
+tmp*.docx
 test_*.docx
 de_thi_*.docx
 *.pdf.tmp
+*.tmp.pdf
+tmp*.pdf
 test_*.pdf
+*.emf.tmp
+*.wmf.tmp
+*.svg.tmp
 test_*.png
 screenshot_*.png
+local_images/
+benchmark_report*.json
+benchmark_results*.json
 .hypothesis/
 .benchmarks/
 

@@ -3012,7 +3012,7 @@ const HNTN_CHEM_REPLACE_REGEX = new RegExp('(?:(' + HNTN_CHEM_ELEMENTS + ')|(\\)
 function formatSubscriptsAndFormulas(text, convertNewlines = false) {
     if (!text || typeof text !== 'string') return text;
     const placeholders = [];
-    let safe = text.replace(/(\[IMG_\d+\]|\[HÌNH_ẢNH_\d+\])/g, (m) => {
+    let safe = text.replace(/(\{\{HNTN_IMG_\d+\}\}|\[IMG_\d+\]|\[HÌNH_ẢNH_\d+\])/g, (m) => {
         placeholders.push(m);
         return `XYZPH${placeholders.length - 1}XYZ`;
     });

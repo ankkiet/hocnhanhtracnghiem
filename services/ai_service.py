@@ -7,6 +7,14 @@ import re
 import time
 from typing import Any, Dict, List, Optional
 
+from core.image_placeholders import (
+    ANY_IMAGE_PLACEHOLDER_RE,
+    extract_placeholder_index,
+    make_image_placeholder,
+    replace_image_placeholders,
+    restore_image_placeholders as _restore_image_placeholders,
+)
+
 from services.cloudflare_ai_service import (
     CloudflareAIConfig,
     CloudflareAIException,
@@ -274,9 +282,9 @@ def fix_json_latex_escapes(json_str: str) -> str:
 
     """
 
-    # 1. Bảo vệ placeholder [IMG_X] trước khi sửa escape
+    # 1. Bảo vệ placeholder {{HNTN_IMG_X}} / [IMG_X] trước khi sửa escape
 
-    protected = re.sub(r'(\[IMG_\d+\])', lambda m: m.group(0), json_str)
+    protected = re.sub(r'(\{\{HNTN_IMG_\d+\}\}|\[IMG_\d+\])', lambda m: m.group(0), json_str)
 
     
 
@@ -370,8 +378,8 @@ def clean_subscripts_and_formulas(text: str) -> str:
         placeholders.append(m.group(0))
         return f'XYZPH{len(placeholders)-1}XYZ'
 
-    # 1. Bao ve placeholder anh [IMG_X], [HINH_ANH_X]
-    text = re.sub(r'(\[(?:IMG|HÌNH_ẢNH)_\d+\])', save_ph, text)
+    # 1. Bao ve placeholder anh {{HNTN_IMG_X}}, [IMG_X], [HINH_ANH_X]
+    text = re.sub(r'(\{\{HNTN_IMG_\d+\}\}|\[(?:IMG|HÌNH_ẢNH)_\d+\])', save_ph, text)
 
     # 2. Bao ve cac khoi LaTeX math (inline va display) voi bat ky so luong backslash nao
     text = re.sub(r'(\\+\[[\s\S]*?\\+\]|\\+\([\s\S]*?\\+\)|\$\$[\s\S]*?\$\$|\$[^\$]+?\$)', save_ph, text)
@@ -592,8 +600,8 @@ def clean_option_text(opt: str) -> tuple:
         extracted_char = ""
         cleaned_content = cleaned.strip()
 
-    # Safety fallback: nếu cleaned_content bị rỗng nhưng cleaned gốc có chứa thẻ hình ảnh <img> hoặc [IMG_
-    if not cleaned_content and ('<img' in cleaned.lower() or '[img_' in cleaned.lower()):
+    # Safety fallback: nếu cleaned_content bị rỗng nhưng cleaned gốc có chứa thẻ hình ảnh <img>, {{HNTN_IMG_ hoặc [IMG_
+    if not cleaned_content and ('<img' in cleaned.lower() or '{{hntn_img_' in cleaned.lower() or '[img_' in cleaned.lower()):
         fallback_content = re.sub(
             rf'^\s*{WRAP_TAG}*(?:\*\s*)?[\(\[]?[A-Fa-f\d][\)\.\:\-\]\/]{WRAP_TAG}*\s*',
             '',
@@ -1536,54 +1544,11 @@ async def call_gemini_with_fallback(
 def restore_image_placeholders(text: str) -> str:
 
     """
-
-    Khôi phục lại các placeholder [IMG_X] mà AI có thể đã viết lại thành dạng khác.
-
-    Ví dụ: AI hay viết [Hình 1], [Image 1], [Ảnh 1], [IMG1], (IMG_1) → phục hồi về [IMG_1].
-
+    Chuẩn hóa các biến thể mã bọc code {{HNTN_IMG_X}} (hoặc [IMG_X] cũ) mà AI có thể làm lệch định dạng.
+    Không bao giờ chuyển văn xuôi như [Hình 5], Hình 5, Hình 5.3 thành mã ảnh.
     """
 
-    # Chuẩn hóa các biến thể phổ biến mà AI hay viết sai
-
-    # Mẫu: [Hình X], [Ảnh X], [Image X], [Pic X], [Hinh X], [IMG X], [IMG-X], [IMGX], (IMG_X), v.v.
-
-    patterns = [
-
-        # [IMG X], [IMG-X], [IMG_X], [IMGX] -> [IMG_X]
-
-        (r'\[\s*IMG[\s_\-]*(\d+)\s*\]', r'[IMG_\1]'),
-
-        # [Image X], [image X] -> [IMG_X]
-
-        (r'\[\s*[Ii]mage[\s_\-]*(\d+)\s*\]', r'[IMG_\1]'),
-
-        # [Hình X], [Hinh X] -> [IMG_X]
-
-        (r'\[\s*[Hh][iíì]nh[\s_\-]*(\d+)\s*\]', r'[IMG_\1]'),
-
-        # [Ảnh X], [Anh X] -> [IMG_X]
-
-        (r'\[\s*[Ảảaa][Nn][Hh][\s_\-]*(\d+)\s*\]', r'[IMG_\1]'),
-
-        # [Pic X], [Picture X] -> [IMG_X]
-
-        (r'\[\s*(?:[Pp]ic|[Pp]icture)[\s_\-]*(\d+)\s*\]', r'[IMG_\1]'),
-
-        # (IMG_X), (IMG X) -> [IMG_X]
-
-        (r'\(\s*IMG[\s_\-]*(\d+)\s*\)', r'[IMG_\1]'),
-
-        # IMG_X (không có ngoặc, đứng độc lập) -> [IMG_X]
-
-        (r'(?<![\[\(\w])IMG[_\-\s]+(\d+)(?![\]\)\w])', r'[IMG_\1]'),
-
-    ]
-
-    for pattern, replacement in patterns:
-
-        text = re.sub(pattern, replacement, text, flags=re.IGNORECASE)
-
-    return text
+    return _restore_image_placeholders(text)
 
 
 
@@ -1591,14 +1556,14 @@ def restore_image_placeholders(text: str) -> str:
 
 def reinject_missing_image_placeholders(chunk_text: str, questions: list) -> list:
     """
-    Tự động đối soát và khôi phục các placeholder ảnh [IMG_X] bị AI bỏ sót.
-    Quét từng phân đoạn câu hỏi trong văn bản gốc; nếu câu hỏi gốc có [IMG_X]
+    Tự động đối soát và khôi phục các placeholder ảnh {{HNTN_IMG_X}} / [IMG_X] bị AI bỏ sót.
+    Quét từng phân đoạn câu hỏi trong văn bản gốc; nếu câu hỏi gốc có placeholder ảnh
     nhưng AI trích xuất bị thiếu thì tự động chèn lại vào nội dung câu hỏi.
     """
     if not chunk_text or not questions or not isinstance(questions, list):
         return questions
 
-    img_matches = list(re.finditer(r'\[IMG_\d+\]', chunk_text))
+    img_matches = list(ANY_IMAGE_PLACEHOLDER_RE.finditer(chunk_text))
     if not img_matches:
         return questions
 
@@ -1636,9 +1601,13 @@ def reinject_missing_image_placeholders(chunk_text: str, questions: list) -> lis
         total_text = q_text + ' ' + opts_text
 
         for img_tag in expected:
-            num = re.search(r'\d+', img_tag).group(0)
-            if not re.search(rf'\[\s*(?:IMG|HÌNH|ẢNH|Image)?[\s_#-]*{num}\s*\]', total_text, re.IGNORECASE):
-                q['question'] = q_text.rstrip() + f'\n\n{img_tag}\n'
+            num = extract_placeholder_index(img_tag)
+            if not num:
+                continue
+            if not re.search(rf'(?:\{{\{{\s*HNTN_IMG_{num}\s*\}}\}}|\[\s*IMG_{num}\s*\])', total_text, re.IGNORECASE):
+                q_text = q_text.rstrip() + f'\n\n{img_tag}\n'
+                q['question'] = q_text
+                total_text += f' {img_tag}'
                 logger.info(f'AI Service: Tự động khôi phục placeholder ảnh {img_tag} vào Câu {q_num} do AI bỏ sót.')
 
     return questions
@@ -1782,18 +1751,19 @@ async def generate_mcq_with_gemini(
     all_extracted_data = []
 
     # Đếm tổng số placeholder ảnh trong toàn bộ tài liệu để nhắc AI
-    total_imgs = len(re.findall(r'\[IMG_\d+\]', marked_text))
+    total_imgs = len(ANY_IMAGE_PLACEHOLDER_RE.findall(marked_text))
     img_reminder = (
-        f" Tài liệu chứa {total_imgs} ảnh được đánh dấu bằng [IMG_X] (X là số). "
-        "TUYỆT ĐỐI PHẢI GIỮ NGUYÊN 100% các placeholder [IMG_X] đúng như trong văn bản gốc. "
-        "KHÔNG được viết lại thành [Hình X], [Image X], [Ảnh X] hay bất kỳ dạng nào khác."
+        f" Tài liệu chứa {total_imgs} ảnh được đánh dấu bằng mã bọc code {{{{HNTN_IMG_X}}}} (X là số). "
+        "TUYỆT ĐỐI PHẢI GIỮ NGUYÊN 100% các mã {{HNTN_IMG_X}} đúng từng ký tự như trong văn bản gốc. "
+        "KHÔNG được viết lại thành Hình X, [Hình X], [Image X], [Ảnh X] hay bất kỳ dạng nào khác, "
+        "và KHÔNG thay đổi các cụm chữ tham chiếu tự nhiên trong đề như 'xem hình 5.3' hoặc 'hình 5'."
     ) if total_imgs > 0 else ""
 
     system_instruction = (
         "Bạn là một chuyên gia giáo dục và biên tập viên đề thi trắc nghiệm chuẩn sư phạm. "
         "Nhiệm vụ của bạn là bóc tách chuẩn xác toàn bộ câu hỏi và đáp án từ tài liệu được cung cấp. "
         "Quy tắc bất di bất dịch:\n"
-        "1. Giữ nguyên các thẻ định dạng HTML (<b>, <i>, <u>, <sub>, <sup>) và placeholder ảnh [IMG_X]. "
+        "1. Giữ nguyên các thẻ định dạng HTML (<b>, <i>, <u>, <sub>, <sup>) và mã giữ chỗ ảnh bọc code {{HNTN_IMG_X}}. "
         "BẢO TOÀN BẢNG DỮ LIỆU HTML VÀ BẢNG BIẾN THIÊN: Nếu câu hỏi có bảng dữ liệu hoặc bảng biến thiên, "
         "BẮT BUỘC giữ nguyên vẹn 100% cấu trúc thẻ <table> thực chất trong trường 'question' (hoặc dựng thẻ <table class=\"quiz-table\" border=\"1\">...</table> như tạo bảng trong Word), tuyệt đối không xóa bảng hay làm xáo trộn các cột. "
         "BẮT BUỘC giữ nguyên vẹn 100% cấu trúc thẻ <table> trong trường 'question'. Nếu câu hỏi có bảng biến thiên/bảng số liệu, "
@@ -1825,12 +1795,13 @@ async def generate_mcq_with_gemini(
             return None
 
         # Đếm placeholder ảnh trong chunk này
-        chunk_imgs = re.findall(r'\[IMG_\d+\]', chunk)
+        chunk_imgs = [m.group(0) for m in ANY_IMAGE_PLACEHOLDER_RE.finditer(chunk)]
         img_list_str = ", ".join(chunk_imgs) if chunk_imgs else ""
         img_strict_rule = (
             f"\n            QUAN TRỌNG: Chunk này chứa {len(chunk_imgs)} ảnh: {img_list_str}. "
-            "Bạn PHẢI sao chép nguyên xi các placeholder ảnh này (đúng chính xác từng ký tự kể cả dấu ngoặc vuông và dấu gạch dưới) "
-            "vào trường 'question' hoặc 'options' tương ứng. KHÔNG ĐƯỢC bỏ qua, viết lại hay sáng tác thêm placeholder ảnh mới."
+            "Bạn PHẢI sao chép nguyên xi các mã giữ chỗ ảnh bọc code này (đúng chính xác từng ký tự kể cả dấu ngoặc nhọn kép {{ và dấu gạch dưới) "
+            "vào trường 'question' hoặc 'options' tương ứng. KHÔNG ĐƯỢC bỏ qua, viết lại thành Hình X/[Hình X] hay sáng tác thêm mã ảnh mới, "
+            "và giữ nguyên vẹn mọi cụm chữ tham chiếu tự nhiên trong đề như 'xem hình 5.3' hoặc 'hình 5'."
         ) if chunk_imgs else ""
 
         prompt = f"""
@@ -1922,7 +1893,7 @@ async def generate_mcq_with_gemini(
             5. DẠNG TRẢ LỜI NGẮN (short_answer): CHỈ DÀNH CHO câu tính ra 1 đáp số. "options" BẮT BUỘC là mảng rỗng []. "correct_answer" là chuỗi đáp số ngắn (ví dụ: "12", "-3.5"). TUYỆT ĐỐI KHÔNG dùng cho câu có các ý a, b, c, d.
             6. CHỈ SỐ DƯỚI & CÔNG THỨC HÓA HỌC: Giữ nguyên thẻ <sub> và <sup>, TUYỆT ĐỐI KHÔNG viết thành CH_2, CO_2, H_2O. Phải viết là CH<sub>2</sub>, CO<sub>2</sub>, H<sub>2</sub>O hoặc \\(\text{{CH}}_2\\).
             7. CÔNG THỨC TOÁN LATEX: Mọi biểu thức toán học phải bọc trong \\( và \\).
-            8. TUYỆT ĐỐI KHÔNG ĐƯỢC XÓA BỎ các thẻ [IMG_X]. Phải sao chép NGUYÊN XI, ĐÚNG TỪNG KÝ TỰ các placeholder [IMG_X] vào câu hỏi hoặc đáp án tương ứng.
+            8. TUYỆT ĐỐI KHÔNG ĐƯỢC XÓA BỎ các mã bọc code {{{{HNTN_IMG_X}}}}. Phải sao chép NGUYÊN XI, ĐÚNG TỪNG KÝ TỰ các mã {{{{HNTN_IMG_X}}}} vào câu hỏi hoặc đáp án tương ứng, không sửa thành Hình X hay [Hình X], và không sửa đổi chữ 'hình 5', 'hình 5.3' có sẵn trong đề.
             9. Chỉ trả về duy nhất mảng JSON [...] không có văn bản giải thích nào khác ngoài JSON.{img_strict_rule}
 
             Văn bản:
@@ -2062,51 +2033,9 @@ async def generate_mcq_with_gemini(
 
 def apply_image_mapping_to_data(data, mapping):
 
-    """Thay thế các placeholder ảnh [IMG_X] thành thẻ img HTML trong toàn bộ dữ liệu câu hỏi."""
+    """Thay thế các placeholder ảnh {{HNTN_IMG_X}} (hoặc [IMG_X] cũ) thành thẻ img HTML trong toàn bộ dữ liệu câu hỏi."""
 
-    if isinstance(data, dict):
-
-        return {k: apply_image_mapping_to_data(v, mapping) for k, v in data.items()}
-
-    elif isinstance(data, list):
-
-        return [apply_image_mapping_to_data(v, mapping) for v in data]
-
-    elif isinstance(data, str):
-
-        data = restore_image_placeholders(data)
-
-        for ph, img_tag in mapping.items():
-
-            num_match = re.search(r'\d+', ph)
-
-            if num_match:
-
-                num = num_match.group(0)
-
-                pattern = re.compile(
-
-                    r'\\?\[\s*(?:IMG|HÌNH|ẢNH|HINH|ANH|IMAGE|PIC|PICTURE)?[\s_#-]*' + re.escape(num) + r'\s*\\?\]'
-
-                    r'|\b(?:IMG|HÌNH|ẢNH|HINH|ANH|IMAGE|PIC)[\s_-]+' + re.escape(num) + r'\b',
-
-                    re.IGNORECASE
-
-                )
-
-                data = pattern.sub(lambda m: img_tag, data)
-
-            else:
-
-                ph_clean = ph.replace('[', '').replace(']', '').strip()
-
-                data = re.sub(r'\\?\[\s*' + re.escape(ph_clean) + r'\s*\\?\]', lambda m: img_tag, data, flags=re.IGNORECASE)
-
-                data = re.sub(r'\b' + re.escape(ph_clean) + r'\b', lambda m: img_tag, data, flags=re.IGNORECASE)
-
-        return data
-
-    return data
+    return replace_image_placeholders(data, mapping)
 
 
 
@@ -2217,7 +2146,7 @@ async def generate_mcq_from_pdf(
 
                     img_counter += 1
 
-                    ph = f"[IMG_{img_counter}]"
+                    ph = make_image_placeholder(img_counter)
 
                     image_mapping[ph] = f"<img src='{img_url}' class='quiz-image' style='max-width: 100%; height: auto; margin: 8px 0;' />"
 

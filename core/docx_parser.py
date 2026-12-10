@@ -40,9 +40,9 @@ from core.answer_key_extractor import (
 
 from core.image_converter import process_image_blob
 
-from core.mathml_parser import parse_omath
+from core.image_placeholders import make_image_placeholder, replace_image_placeholders
 
-from services.ai_service import restore_image_placeholders
+from core.mathml_parser import parse_omath
 
 from services.r2_service import upload_image_to_r2
 
@@ -178,51 +178,9 @@ def find_image_part_and_id(img_node, doc):
 
 def replace_placeholders(data, mapping):
 
-    """Thay thế các placeholder [IMG_X] thành thẻ img HTML."""
+    """Thay thế các placeholder {{HNTN_IMG_X}} (hoặc [IMG_X] cũ) thành thẻ img HTML."""
 
-    if isinstance(data, dict):
-
-        return {k: replace_placeholders(v, mapping) for k, v in data.items()}
-
-    elif isinstance(data, list):
-
-        return [replace_placeholders(v, mapping) for v in data]
-
-    elif isinstance(data, str):
-
-        data = restore_image_placeholders(data)
-
-        for ph, img_tag in mapping.items():
-
-            num_match = re.search(r'\d+', ph)
-
-            if num_match:
-
-                num = num_match.group(0)
-
-                pattern = re.compile(
-
-                    r'\\?\[\s*(?:IMG|HÍNH|HÌNH|ẢNH|HINH|ANH|ảnh|IMAGE|PIC|PICTURE)?[\s_#-]*' + re.escape(num) + r'\s*\\?\]'
-
-                    r'|\b(?:IMG|HÍNH|HÌNH|ẢNH|HINH|ANH|IMAGE|PIC)[\s_-]+' + re.escape(num) + r'\b',
-
-                    re.IGNORECASE
-
-                )
-
-                data = pattern.sub(lambda m: img_tag, data)
-
-            else:
-
-                ph_clean = ph.replace('[', '').replace(']', '').strip()
-
-                data = re.sub(r'\\?\[\s*' + re.escape(ph_clean) + r'\s*\\?\]', lambda m: img_tag, data, flags=re.IGNORECASE)
-
-                data = re.sub(r'\b' + re.escape(ph_clean) + r'\b', lambda m: img_tag, data, flags=re.IGNORECASE)
-
-        return data
-
-    return data
+    return replace_image_placeholders(data, mapping)
 
 
 
@@ -929,7 +887,7 @@ def extract_formatting_from_docx(file_path: str) -> List[Dict[str, Any]]:
 
                                 img_counter += 1
 
-                                placeholder = f"[IMG_{img_counter}]"
+                                placeholder = make_image_placeholder(img_counter)
 
                                 image_mapping[placeholder] = img_tag
 
@@ -1565,7 +1523,7 @@ def _process_p_element(p_element, doc, counters: dict, image_mapping: dict) -> s
 
                             img_counter = len(image_mapping) + 1
 
-                            placeholder = f"[IMG_{img_counter}]"
+                            placeholder = make_image_placeholder(img_counter)
 
                             image_mapping[placeholder] = img_tag
 

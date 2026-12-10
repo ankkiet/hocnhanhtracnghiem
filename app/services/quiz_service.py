@@ -274,8 +274,8 @@ class QuizService:
         creator_id: str = "",
         status: str = "published",
         quiz_id: Optional[str] = None,
-        description: Optional[str] = "",
-        password: Optional[str] = "",
+        description: Optional[str] = None,
+        password: Optional[str] = None,
         settings: Optional[Dict[str, Any]] = None
     ) -> Dict[str, Any]:
         """
@@ -289,6 +289,7 @@ class QuizService:
         creator_uid = user['id'] if user else creator_id
 
         old_questions = None
+        old_quiz_data = None
         if quiz_id:
             target_id = quiz_id
             doc_ref = db.collection('quizzes').document(target_id)
@@ -328,12 +329,17 @@ class QuizService:
             'updated_at': firestore.SERVER_TIMESTAMP
         }
 
-        if description:
+        if description is not None:
             data_to_save['description'] = description
-        if password:
+        if password is not None:
             data_to_save['password'] = password
-        if settings:
-            data_to_save['settings'] = settings
+        if settings is not None:
+            if old_quiz_data and isinstance(old_quiz_data.get('settings'), dict) and isinstance(settings, dict):
+                merged_settings = dict(old_quiz_data['settings'])
+                merged_settings.update(settings)
+                data_to_save['settings'] = merged_settings
+            else:
+                data_to_save['settings'] = settings
 
         if not quiz_id:
             data_to_save['created_at'] = firestore.SERVER_TIMESTAMP

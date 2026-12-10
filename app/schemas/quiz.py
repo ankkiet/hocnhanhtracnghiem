@@ -16,8 +16,8 @@ class SaveQuizRequest(BaseModel):
     is_shuffle: bool = False
     creator_id: str = ""
     status: str = "published"
-    description: Optional[str] = ""
-    password: Optional[str] = ""
+    description: Optional[str] = None
+    password: Optional[str] = None
     settings: Optional[dict] = None
 
 

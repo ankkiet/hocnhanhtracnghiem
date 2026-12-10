@@ -11575,10 +11575,10 @@ function normalizeOptionCompareText(s) {
     if (!s) return '';
     let t = String(s);
     t = t.replace(/<img\b[^>]*src=["']?([^"'>\s]+)["']?[^>]*>/gi, (m, src) => {
-        const val = src.split('/').pop() || 'image';
+        const val = /^data:/i.test(src) ? src : (src.split('/').pop() || 'image');
         return ` [img:${val}] `;
     });
-    t = t.replace(/\[IMG_\d+\]/gi, m => ` [${m.toLowerCase()}] `);
+    t = t.replace(/\{\{HNTN_IMG_\d+\}\}|\[IMG_\d+\]/gi, m => ` [${m.toLowerCase()}] `);
     t = t.replace(/<[^>]+>/g, '');
     t = t.replace(/\\\(|\\\)|[\$]/g, '');
     t = t.replace(/[−–—]/g, '-');
@@ -12114,7 +12114,7 @@ async function fetchLeaderboard(quizId) {
 }
 
 // --- HÀM RENDER TOÀN BỘ KẾT QUẢ, ĐÁP ÁN, LỜI GIẢI VÀ GIA SƯ AI SAU KHI NỘP BÀI ---
-function renderSubmissionReview(score, totalQues, totalTimeElapsed, userAnswers, resultsList) {
+function renderSubmissionReview(score, totalQues, totalTimeElapsed, userAnswers, resultsList, verifiedMaxScore = null) {
     // 1. Tạo Map kết quả từ Backend nếu có
     const resultsMap = {};
     if (Array.isArray(resultsList)) {
@@ -12163,7 +12163,7 @@ function renderSubmissionReview(score, totalQues, totalTimeElapsed, userAnswers,
             if (qType === 'true_false') {
                 if (userAnswer === null || userAnswer === undefined || userAnswer === '' || (typeof userAnswer === 'object' && Object.keys(userAnswer).length === 0)) {
                     status = 'skipped';
-                } else if (earnedScore >= maxPoints && maxPoints > 0) {
+                } else if (serverItem.is_correct || (earnedScore >= maxPoints && maxPoints > 0)) {
                     status = 'correct';
                 } else {
                     status = 'wrong';
@@ -12272,10 +12272,15 @@ function renderSubmissionReview(score, totalQues, totalTimeElapsed, userAnswers,
     });
 
     let totalMaxScore = 0;
-    evaluatedQuestions.forEach(item => {
-        totalMaxScore += item.maxPoints;
-    });
-    totalMaxScore = Math.round(totalMaxScore * 100) / 100;
+    if (verifiedMaxScore !== null && verifiedMaxScore !== undefined && Number(verifiedMaxScore) > 0) {
+        totalMaxScore = Number(verifiedMaxScore);
+    } else {
+        evaluatedQuestions.forEach(item => {
+            totalMaxScore += item.maxPoints;
+        });
+        totalMaxScore = Math.round(totalMaxScore * 100) / 100;
+        if (Math.abs(totalMaxScore - 10.0) <= 0.08) totalMaxScore = 10.0;
+    }
     if (totalMaxScore <= 0) totalMaxScore = totalQues;
 
     let scaledScore = "0.0";
@@ -13299,7 +13304,7 @@ async function submitExam(isReview = false, forceSubmit = false) {
     }
 
     // 6. Render toàn bộ bảng điểm tổng kết và danh sách tất cả câu hỏi có giải thích
-    renderSubmissionReview(score, currentData.length, totalTimeElapsed, userAnswers, backendResults);
+    renderSubmissionReview(score, currentData.length, totalTimeElapsed, userAnswers, backendResults, verifiedMaxScore);
 
     // Luôn tải bảng xếp hạng sau khi nộp bài
     await fetchLeaderboard(quizId);
