@@ -1720,6 +1720,18 @@ input[type="checkbox"]:checked + .switch-toggle::after {
     <!-- SCRIPT XỬ LÝ TRANG XUẤT BẢN -->
     <script src="/hc-select.js?v=20261113_ui_v2"></script>
     <script>
+        const currentHost = window.location.hostname || '';
+        const isLocalPublish =
+            window.location.protocol === 'file:' ||
+            currentHost === 'localhost' ||
+            currentHost === '127.0.0.1' ||
+            currentHost.startsWith('192.168.') ||
+            currentHost.startsWith('10.') ||
+            currentHost.endsWith('.local');
+        const API_BASE_URL = isLocalPublish
+            ? ((window.location.port === '8000') ? window.location.origin : 'http://127.0.0.1:8000')
+            : window.location.origin;
+
         let currentQuiz = {
             id: null,
             title: "Đề thi trắc nghiệm",
@@ -1729,8 +1741,84 @@ input[type="checkbox"]:checked + .switch-toggle::after {
             isShuffle: true,
             description: "",
             password: "",
-            settings: {}
+            settings: {},
+            _hasSessionTimeLimit: false,
+            _hasSessionShuffle: false,
+            _hasSessionMode: false
         };
+
+        function pruneStalePublishSessionStorage(keepQuizId = null) {
+            try {
+                const keysToRemove = [];
+                for (let i = 0; i < sessionStorage.length; i++) {
+                    const key = sessionStorage.key(i);
+                    if (!key) continue;
+                    if (key.startsWith('publish_quiz_')) {
+                        const idPart = key.slice('publish_quiz_'.length);
+                        if (!keepQuizId || idPart !== keepQuizId) keysToRemove.push(key);
+                    } else if (key.startsWith('export_quiz_') && key !== 'export_quiz_data') {
+                        const idPart = key.slice('export_quiz_'.length).replace(/^title_/, '');
+                        if (!keepQuizId || idPart !== keepQuizId) keysToRemove.push(key);
+                    }
+                }
+                keysToRemove.forEach((k) => sessionStorage.removeItem(k));
+            } catch (e) {}
+        }
+
+        function normalizeSessionQuizPayload(rawValue, targetId = null) {
+            if (!rawValue) return null;
+            try {
+                const parsed = JSON.parse(rawValue);
+                if (Array.isArray(parsed)) {
+                    const savedEditorId = sessionStorage.getItem('editor_quiz_id') || null;
+                    if (targetId && savedEditorId !== targetId) return null;
+                    if (!targetId && savedEditorId) return null;
+                    let savedSettings = {};
+                    try {
+                        savedSettings = JSON.parse(sessionStorage.getItem('editor_quiz_settings') || '{}') || {};
+                    } catch (e) {}
+                    return {
+                        quiz_id: savedEditorId || targetId || undefined,
+                        title: sessionStorage.getItem('editor_quiz_title') || savedSettings.title || 'Đề thi trắc nghiệm',
+                        mode: savedSettings.mode,
+                        time_limit: savedSettings.timeLimit,
+                        is_shuffle: savedSettings.isShuffle,
+                        data: parsed,
+                        questions: parsed
+                    };
+                }
+                if (parsed && typeof parsed === 'object') {
+                    const parsedId = parsed.quiz_id || parsed.id || null;
+                    if (targetId && parsedId && parsedId !== targetId) return null;
+                    if (targetId && !parsedId) return null;
+                    if (!targetId && parsedId) return null;
+                    return parsed;
+                }
+            } catch (e) {
+                console.warn("Parse session quiz error:", e);
+            }
+            return null;
+        }
+
+        function readMatchingSessionQuiz(targetId = null) {
+            const candidateKeys = targetId
+                ? ['pending_publish_quiz', `publish_quiz_${targetId}`, 'export_quiz_data', 'editor_quiz_data']
+                : ['pending_publish_quiz', 'export_quiz_data', 'editor_quiz_data'];
+            for (const key of candidateKeys) {
+                const raw = sessionStorage.getItem(key);
+                if (!raw) continue;
+                const normalized = normalizeSessionQuizPayload(raw, targetId);
+                if (normalized) {
+                    const qs = Array.isArray(normalized.data)
+                        ? normalized.data
+                        : (Array.isArray(normalized.questions) ? normalized.questions : []);
+                    if (qs.length > 0) {
+                        return normalized;
+                    }
+                }
+            }
+            return null;
+        }
 
         function getAuthToken() {
             return localStorage.getItem('auth_token') || 
@@ -1847,16 +1935,14 @@ input[type="checkbox"]:checked + .switch-toggle::after {
                 if (lnkStudio) lnkStudio.href = `/editor.html?id=${encodeURIComponent(targetId)}`;
             }
 
-            // 2. Tìm nạp từ sessionStorage (nhiều nguồn dự phòng)
+            // 2. Tìm nạp từ sessionStorage (đúng mã đề để tránh nạp nhầm bản cũ của đề khác)
             let loadedFromSession = false;
+            let sessionSavedToServer = false;
             try {
-                const pendingData = sessionStorage.getItem('pending_publish_quiz') 
-                    || sessionStorage.getItem('export_quiz_data') 
-                    || sessionStorage.getItem('editor_quiz_data')
-                    || (targetId ? sessionStorage.getItem(`publish_quiz_${targetId}`) : null);
-                if (pendingData) {
-                    const parsed = JSON.parse(pendingData);
-                    applyQuizToUI(parsed);
+                const parsedSession = readMatchingSessionQuiz(targetId);
+                if (parsedSession) {
+                    sessionSavedToServer = Boolean(parsedSession.savedToServer);
+                    applyQuizToUI(parsedSession, { fromSession: true });
                     loadedFromSession = true;
                 }
             } catch (e) {
@@ -1867,8 +1953,8 @@ input[type="checkbox"]:checked + .switch-toggle::after {
             if (targetId) {
                 try {
                     const token = getAuthToken();
-                    const tokenParam = token ? `?teacher_token=${encodeURIComponent(token)}` : '';
-                    const res = await fetch(`/api/get_quiz/${encodeURIComponent(targetId)}${tokenParam}`);
+                    const tokenParam = token ? `teacher_token=${encodeURIComponent(token)}&` : '';
+                    const res = await fetch(`${API_BASE_URL}/api/get_quiz/${encodeURIComponent(targetId)}?${tokenParam}_t=${Date.now()}`, { cache: 'no-store' });
                     if (res.ok) {
                         const json = await res.json();
                         // Nếu session đã có câu hỏi (từ Studio Editor vừa chuyển sang xuất bản),
@@ -1878,9 +1964,9 @@ input[type="checkbox"]:checked + .switch-toggle::after {
                             applyQuizToUI({
                                 ...json,
                                 title: currentQuiz.title || json.title,
-                                mode: currentQuiz.mode || json.mode,
-                                time_limit: currentQuiz.time_limit !== undefined ? currentQuiz.time_limit : json.time_limit,
-                                is_shuffle: currentQuiz.is_shuffle !== undefined ? currentQuiz.is_shuffle : json.is_shuffle,
+                                mode: currentQuiz._hasSessionMode ? currentQuiz.mode : (json.mode || currentQuiz.mode),
+                                time_limit: currentQuiz._hasSessionTimeLimit ? currentQuiz.timeLimit : json.time_limit,
+                                is_shuffle: currentQuiz._hasSessionShuffle ? currentQuiz.isShuffle : json.is_shuffle,
                                 data: currentQuiz.questions,
                                 questions: currentQuiz.questions,
                                 settings: mergedSettings
@@ -1907,7 +1993,7 @@ input[type="checkbox"]:checked + .switch-toggle::after {
             }
 
             const hasLoadedQuestions = Array.isArray(currentQuiz.questions) && currentQuiz.questions.length > 0;
-            if ((loadedFromSession && hasLoadedQuestions) || (!currentQuiz.id && hasLoadedQuestions)) {
+            if ((loadedFromSession && hasLoadedQuestions && !sessionSavedToServer) || (!currentQuiz.id && hasLoadedQuestions)) {
                 hasPendingPublishChanges = true;
             }
             isInitializingPublishUI = false;
@@ -2328,14 +2414,18 @@ input[type="checkbox"]:checked + .switch-toggle::after {
             return totalScore;
         }
 
-        function applyQuizToUI(data) {
+        function applyQuizToUI(data, options = {}) {
             if (!data) return;
-            const title = data.title || data.quiz_title || "Đề thi trắc nghiệm";
-            const questions = Array.isArray(data.data) ? data.data : (Array.isArray(data.questions) ? data.questions : []);
+            const isFromSession = Boolean(options && options.fromSession);
+            const rawQuestions = Array.isArray(data)
+                ? data
+                : (Array.isArray(data.data) ? data.data : (Array.isArray(data.questions) ? data.questions : []));
+            const title = (Array.isArray(data) ? null : (data.title || data.quiz_title)) || currentQuiz.title || "Đề thi trắc nghiệm";
+            const questions = rawQuestions;
             
             currentQuiz.title = title;
             currentQuiz.questions = questions;
-            if (data.id || data.quiz_id) {
+            if (!Array.isArray(data) && (data.id || data.quiz_id)) {
                 currentQuiz.id = data.id || data.quiz_id;
                 document.getElementById('lblQuizId').textContent = currentQuiz.id;
                 updateShareLinks(currentQuiz.id);
@@ -2347,11 +2437,13 @@ input[type="checkbox"]:checked + .switch-toggle::after {
             document.getElementById('heroExamTitle').textContent = title;
             document.getElementById('txtQuizTitle').value = title;
 
-            if (data.description) {
-                document.getElementById('txtQuizDescription').value = data.description;
+            if (!Array.isArray(data) && data.description !== undefined) {
+                currentQuiz.description = data.description || '';
+                document.getElementById('txtQuizDescription').value = data.description || '';
             }
-            if (data.password) {
-                document.getElementById('txtQuizPassword').value = data.password;
+            if (!Array.isArray(data) && data.password !== undefined) {
+                currentQuiz.password = data.password || '';
+                document.getElementById('txtQuizPassword').value = data.password || '';
             }
 
             // Phân loại và tính thống kê
@@ -2392,18 +2484,23 @@ input[type="checkbox"]:checked + .switch-toggle::after {
             document.getElementById('navbarQuizMeta').textContent = `${total} câu (${metaParts.join(' • ')})`;
 
             // Cấu hình thời gian & chế độ nếu có
-            if (data.time_limit !== undefined) {
-                document.getElementById('numTimeLimit').value = data.time_limit;
-                highlightMatchingTimeChip(data.time_limit);
+            if (!Array.isArray(data) && data.time_limit !== undefined) {
+                currentQuiz.timeLimit = parseInt(data.time_limit, 10) || 0;
+                if (isFromSession) currentQuiz._hasSessionTimeLimit = true;
+                document.getElementById('numTimeLimit').value = currentQuiz.timeLimit;
+                highlightMatchingTimeChip(currentQuiz.timeLimit);
             }
-            if (data.is_shuffle !== undefined) {
-                document.getElementById('chkShuffle').checked = !!data.is_shuffle;
+            if (!Array.isArray(data) && data.is_shuffle !== undefined) {
+                currentQuiz.isShuffle = !!data.is_shuffle;
+                if (isFromSession) currentQuiz._hasSessionShuffle = true;
+                document.getElementById('chkShuffle').checked = currentQuiz.isShuffle;
             }
 
             // Cấu hình nâng cao & thang điểm nếu có
             let scoringCfg = null;
-            if (data.settings && typeof data.settings === 'object') {
+            if (!Array.isArray(data) && data.settings && typeof data.settings === 'object') {
                 const s = data.settings;
+                currentQuiz.settings = Object.assign({}, currentQuiz.settings || {}, s);
                 if (s.scoring) scoringCfg = s.scoring;
                 if (s.start_time) document.getElementById('dtStartTime').value = s.start_time;
                 if (s.end_time) document.getElementById('dtEndTime').value = s.end_time;
@@ -2422,7 +2519,10 @@ input[type="checkbox"]:checked + .switch-toggle::after {
             }
 
             // Đồng bộ chế độ thi và tự động ẩn/tắt các tùy chọn chống gian lận nếu là luyện tập
-            setQuizMode(data.mode || currentQuiz.mode || 'exam');
+            if (!Array.isArray(data) && data.mode) {
+                if (isFromSession) currentQuiz._hasSessionMode = true;
+            }
+            setQuizMode((!Array.isArray(data) && data.mode) || currentQuiz.mode || 'exam');
 
             // Khởi tạo bảng chia điểm
             initScoringUI(scoringCfg);
@@ -2578,34 +2678,34 @@ input[type="checkbox"]:checked + .switch-toggle::after {
             if (btnFb) btnFb.href = fbUrl;
         }
 
-        async function saveAndPublishExam() {
+        async function saveAndPublishExam(options = {}) {
             const title = document.getElementById('txtQuizTitle').value.trim();
-            if (!title) return alert("Vui lòng nhập tên đề thi!");
+            if (!title) {
+                alert("Vui lòng nhập tên đề thi!");
+                return false;
+            }
 
             const legalChk = document.getElementById('chkLegalCommit');
             if (legalChk && !legalChk.checked) {
                 alert("Vui lòng tích chọn cam kết bản quyền đề thi trước khi xuất bản!");
                 legalChk.focus();
-                return;
+                return false;
             }
 
-            // Đảm bảo có nội dung câu hỏi (tìm nạp dự phòng từ sessionStorage nếu bị refresh)
+            // Đảm bảo có nội dung câu hỏi (tìm nạp dự phòng đúng mã đề từ sessionStorage nếu bị refresh)
             if (!currentQuiz.questions || currentQuiz.questions.length === 0) {
-                try {
-                    const fallbackData = sessionStorage.getItem('pending_publish_quiz') 
-                        || sessionStorage.getItem('editor_quiz_data') 
-                        || sessionStorage.getItem('export_quiz_data')
-                        || (currentQuiz.id ? sessionStorage.getItem(`publish_quiz_${currentQuiz.id}`) : null);
-                    if (fallbackData) {
-                        const parsed = JSON.parse(fallbackData);
-                        const qs = Array.isArray(parsed.data) ? parsed.data : (Array.isArray(parsed.questions) ? parsed.questions : []);
-                        if (qs.length > 0) currentQuiz.questions = qs;
-                    }
-                } catch (e) {}
+                const fallbackSession = readMatchingSessionQuiz(currentQuiz.id || null);
+                if (fallbackSession) {
+                    const qs = Array.isArray(fallbackSession.data)
+                        ? fallbackSession.data
+                        : (Array.isArray(fallbackSession.questions) ? fallbackSession.questions : []);
+                    if (qs.length > 0) currentQuiz.questions = qs;
+                }
             }
 
             if (!currentQuiz.questions || currentQuiz.questions.length === 0) {
-                return alert("Không tìm thấy nội dung câu hỏi để xuất bản! Vui lòng quay lại trình soạn thảo Studio để kiểm tra lại.");
+                alert("Không tìm thấy nội dung câu hỏi để xuất bản! Vui lòng quay lại trình soạn thảo Studio để kiểm tra lại.");
+                return false;
             }
 
             const timeLimit = parseInt(document.getElementById('numTimeLimit').value) || 0;
@@ -2643,7 +2743,7 @@ input[type="checkbox"]:checked + .switch-toggle::after {
                         scoringSection.style.border = '2px solid #f59e0b';
                         setTimeout(() => { scoringSection.style.border = '1.5px solid #e2e8f0'; }, 3000);
                     }
-                    return;
+                    return false;
                 }
             }
 
@@ -2691,7 +2791,7 @@ input[type="checkbox"]:checked + .switch-toggle::after {
 
             const setLoading = (loading) => {
                 if (btnSidebar) { 
-                    btnSidebar.innerHTML = loading ? `<i class="ri-loader-4-line ri-spin"></i> Đang lưu & xuất bản...` : `<i class="ri-send-plane-fill"></i> Hoàn tất & xuất bản ngay`; 
+                    btnSidebar.innerHTML = loading ? `<i class="ri-loader-4-line ri-spin"></i> Đang lưu & xuất bản...` : `<i class="ri-send-plane-fill"></i> Xuất bản đề thi`; 
                     btnSidebar.disabled = loading; 
                 }
                 if (btnMobile) { 
@@ -2723,7 +2823,7 @@ input[type="checkbox"]:checked + .switch-toggle::after {
                     reqHeaders['Authorization'] = `Bearer ${activeToken}`;
                 }
 
-                const res = await fetch('/api/save_quiz', {
+                const res = await fetch(`${API_BASE_URL}/api/save_quiz`, {
                     method: 'POST',
                     headers: reqHeaders,
                     body: JSON.stringify(payload)
@@ -2737,19 +2837,37 @@ input[type="checkbox"]:checked + .switch-toggle::after {
                     document.getElementById('lblQuizId').textContent = finalId;
                     updateShareLinks(finalId);
 
-                    // Cập nhật lại session storage để Studio & Trang chủ có dữ liệu mới nhất
+                    // Cập nhật lại session storage để Studio & Trang chủ có dữ liệu mới nhất (giữ editor_quiz_data là mảng câu hỏi)
+                    pruneStalePublishSessionStorage(finalId);
                     try {
-                        const updatedQuizObj = { ...payload, id: finalId, quiz_id: finalId, title: title };
+                        const updatedQuizObj = {
+                            ...payload,
+                            id: finalId,
+                            quiz_id: finalId,
+                            title: title,
+                            savedToServer: true,
+                            savedAt: Date.now()
+                        };
                         sessionStorage.setItem('pending_publish_quiz', JSON.stringify(updatedQuizObj));
-                        sessionStorage.setItem('editor_quiz_data', JSON.stringify(updatedQuizObj));
+                        sessionStorage.setItem('editor_quiz_id', finalId);
+                        sessionStorage.setItem('editor_quiz_data', JSON.stringify(currentQuiz.questions));
                         sessionStorage.setItem('editor_quiz_title', title);
+                        sessionStorage.setItem('editor_quiz_settings', JSON.stringify({
+                            title: title,
+                            mode: currentQuiz.mode || 'exam',
+                            timeLimit: timeLimit,
+                            isShuffle: isShuffle
+                        }));
                         sessionStorage.setItem(`publish_quiz_${finalId}`, JSON.stringify(updatedQuizObj));
                         sessionStorage.setItem(`export_quiz_${finalId}`, JSON.stringify(updatedQuizObj));
                         sessionStorage.setItem('export_quiz_data', JSON.stringify(updatedQuizObj));
                         sessionStorage.setItem(`export_quiz_title_${finalId}`, title);
+                    } catch (e) {}
+                    try {
                         // Xóa dữ liệu tiến trình thi thử cũ để khi vào thi sẽ luôn bắt đầu bài thi mới hoàn toàn
                         localStorage.removeItem(`quiz_progress_${finalId}`);
-                    } catch(e) {}
+                        sessionStorage.removeItem(`quiz_progress_${finalId}`);
+                    } catch (e) {}
 
                     // Cập nhật các liên kết trong modal thành công
                     const lnkTry = document.getElementById('lnkModalTryExam');
@@ -2757,15 +2875,20 @@ input[type="checkbox"]:checked + .switch-toggle::after {
                     const lnkStudio = document.getElementById('lnkModalBackStudio');
                     if (lnkStudio) lnkStudio.href = `/editor.html?id=${encodeURIComponent(finalId)}`;
 
-                    document.getElementById('publishSuccessModal').style.display = 'flex';
+                    if (!options || !options.skipSuccessModal) {
+                        document.getElementById('publishSuccessModal').style.display = 'flex';
+                    }
                     showToast("🎉 Đề thi đã được lưu và xuất bản thành công!");
+                    return true;
                 } else {
                     const errDetail = result.detail || result.message || "Có lỗi xảy ra khi lưu đề thi!";
                     alert("Xuất bản thất bại: " + errDetail);
+                    return false;
                 }
             } catch (err) {
                 console.error("Save quiz error:", err);
                 alert("Không thể kết nối đến máy chủ. Vui lòng thử lại!");
+                return false;
             } finally {
                 setLoading(false);
             }
@@ -2811,12 +2934,16 @@ input[type="checkbox"]:checked + .switch-toggle::after {
             document.getElementById('publishSuccessModal').style.display = 'none';
         }
 
-        function previewExamOnline() {
+        async function previewExamOnline() {
             if (currentQuiz.id) {
+                if (hasPendingPublishChanges) {
+                    const saved = await saveAndPublishExam({ skipSuccessModal: true });
+                    if (!saved) return;
+                }
                 const shareUrl = getQuizExamUrl(currentQuiz.id, currentQuiz.title);
                 window.open(shareUrl, '_blank');
             } else {
-                alert("Vui lòng bấm 'Xuất bản ngay' để tạo link xem trước.");
+                alert("Vui lòng bấm 'Xuất bản đề thi' để tạo link xem trước.");
             }
         }
 

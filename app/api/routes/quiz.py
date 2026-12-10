@@ -5,7 +5,7 @@ Endpoint declarations for Quiz Fetching, Creation, Publishing, and Draft Discard
 
 from typing import Optional
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Response
 
 from app.schemas.quiz import DiscardDraftRequest, SaveQuizRequest, VerifyQuizPasswordRequest
 from app.services.quiz_service import quiz_service
@@ -47,8 +47,10 @@ async def save_quiz(request: SaveQuizRequest):
 
 
 @router.get("/get_quiz/{quiz_id}", summary="Lấy dữ liệu bài thi qua ID (Bảo mật chống F12)")
-async def get_quiz(quiz_id: str, teacher_token: Optional[str] = None):
+async def get_quiz(quiz_id: str, response: Response, teacher_token: Optional[str] = None):
     """Truy vấn đề thi theo ID với cơ chế bảo mật chống xem trước đáp án."""
+    response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
+    response.headers["Pragma"] = "no-cache"
     return quiz_service.get_quiz(quiz_id=quiz_id, teacher_token=teacher_token)
 
 
