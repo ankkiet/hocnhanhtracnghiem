@@ -51,11 +51,13 @@ class AnswerKeyMap(dict):
             for c in candidates:
                 if c in self.part3:
                     return self.part3[c]
-            for c in candidates:
-                if c in self and isinstance(self[c], (str, int, float)) and not isinstance(self[c], dict):
-                    s = str(self[c]).strip()
-                    if len(s) <= 25 and not re.match(r'^[A-F]$', s, re.IGNORECASE):
-                        return s
+            has_structured_parts = bool(self.part1 or self.part2 or self.part3 or self.part4)
+            if not has_structured_parts:
+                for c in candidates:
+                    if c in self and isinstance(self[c], (str, int, float)) and not isinstance(self[c], dict):
+                        s = str(self[c]).strip()
+                        if len(s) <= 25 and not re.match(r'^[A-F]$', s, re.IGNORECASE):
+                            return s
             if linear_num is not None and linear_num in self.part3:
                 return self.part3[linear_num]
 
@@ -257,18 +259,29 @@ def extract_answer_key_from_doc(doc, full_text: str = "") -> AnswerKeyMap:
             # Dạng B: Bảng 2 hàng kế tiếp (Hàng trên: Câu 1, Câu 2... Hàng dưới: Đáp án)
             matched_dang_b = False
             if num_rows >= 2:
-                for r_idx in range(num_rows - 1):
+                r_idx = 0
+                while r_idx < num_rows - 1:
                     row_top = [c.text.strip() for c in table.rows[r_idx].cells]
                     row_bot = [c.text.strip() for c in table.rows[r_idx + 1].cells]
 
-                    # Bắt buộc hàng trên/dưới phải chứa từ khóa 'Câu' hoặc 'Đáp án'
-                    has_cau_top = any(re.search(r'\b(?:Câu|Bài|Question)\b', c, re.IGNORECASE) for c in row_top)
-                    has_ak_header = any(k in (' '.join(row_top) + ' ' + ' '.join(row_bot)).lower() for k in ['đáp án', 'đ/a', 'chọn', 'kết quả', 'lệnh hỏi', 'đ/s'])
-                    if not (has_cau_top or has_ak_header):
+                    first_top = row_top[0].lower() if row_top else ""
+                    first_bot = row_bot[0].lower() if row_bot else ""
+                    top_is_ans_label = any(k in first_top for k in ['đáp án', 'đáp số', 'đ/a', 'chọn', 'kết quả', 'phương án'])
+                    bot_is_q_label = bool(re.search(r'\b(?:Câu|Bài|Question|STT)\b', first_bot, re.IGNORECASE))
+                    if top_is_ans_label or bot_is_q_label:
+                        r_idx += 1
                         continue
 
+                    # Bắt buộc hàng trên phải chứa từ khóa 'Câu' hoặc cột 0 là STT/Bài, hoặc hàng dưới có nhãn đáp án rõ ràng
+                    has_cau_top = any(re.search(r'\b(?:Câu|Bài|Question|STT)\b', c, re.IGNORECASE) for c in row_top)
+                    has_ak_bot = any(k in first_bot for k in ['đáp án', 'đáp số', 'đ/a', 'chọn', 'kết quả', 'lệnh hỏi', 'đ/s', 'phương án'])
+                    if not (has_cau_top or has_ak_bot):
+                        r_idx += 1
+                        continue
+
+                    pair_matched = False
                     for c_top, c_bot in zip(row_top, row_bot):
-                        num_m = re.search(r'(?:Câu\s*)?(\d+)', c_top)
+                        num_m = re.fullmatch(r'(?:Câu\s*|Bài\s*|Question\s*|Q\s*)?(\d+)[\.\:\)]?', c_top.strip(), re.IGNORECASE)
                         if not num_m or not c_bot:
                             continue
                         q_num = int(num_m.group(1))
@@ -281,6 +294,7 @@ def extract_answer_key_from_doc(doc, full_text: str = "") -> AnswerKeyMap:
                             if tf_dict and any(tf_dict.values()):
                                 ak.set_answer(2, q_num, tf_dict)
                                 matched_dang_b = True
+                                pair_matched = True
                                 continue
 
                         # Chuỗi 4 chữ Đ/S liên tục (ví dụ: Đ S Đ S hoặc Đ-S-Đ-S)
@@ -293,6 +307,7 @@ def extract_answer_key_from_doc(doc, full_text: str = "") -> AnswerKeyMap:
                                 'd': seq_tf[3].lower() in ['đ', 'đúng']
                             })
                             matched_dang_b = True
+                            pair_matched = True
                             continue
 
                         # 2. MCQ: A, B, C, D
@@ -300,6 +315,7 @@ def extract_answer_key_from_doc(doc, full_text: str = "") -> AnswerKeyMap:
                         if ans_m and len(c_bot.strip()) <= 3:
                             ak.set_answer(1, q_num, ans_m.group(1).upper())
                             matched_dang_b = True
+                            pair_matched = True
                             continue
 
                         # 3. Trả lời ngắn: 12.5, 12,5, -3, 1/2 v.v.
@@ -311,7 +327,10 @@ def extract_answer_key_from_doc(doc, full_text: str = "") -> AnswerKeyMap:
                                 clean_sa = clean_sa.replace(',', '.')
                             ak.set_answer(3, q_num, clean_sa)
                             matched_dang_b = True
+                            pair_matched = True
                             continue
+
+                    r_idx += 2 if pair_matched else 1
 
                 if matched_dang_b:
                     continue
@@ -409,24 +428,39 @@ def extract_answer_key_from_doc(doc, full_text: str = "") -> AnswerKeyMap:
                 continue
 
             lines = chunk.strip().split('\n')
-            # Dò bảng tab 2 dòng liên tiếp (Dòng 1: Câu/1/2/3, Dòng 2: Chọn/A/B/C hoặc Đáp án/12/8)
-            for li in range(len(lines) - 1):
-                l1_clean = re.sub(r'<[^>]+>', '', lines[li]).strip()
-                l2_clean = re.sub(r'<[^>]+>', '', lines[li+1]).strip()
-                p1 = [p.strip() for p in l1_clean.split('\t') if p.strip()]
-                p2 = [p.strip() for p in l2_clean.split('\t') if p.strip()]
-                if len(p1) >= 2 and len(p2) >= 2 and abs(len(p1) - len(p2)) <= 1:
-                    nums = [int(re.search(r'\d+', p).group(0)) for p in p1 if re.search(r'\d+', p)]
-                    if len(nums) >= 2:
-                        ans_items = p2[1:] if len(p2) > len(nums) else p2
+            # Dò bảng tab hoặc markdown pipe (|) 2 dòng liên tiếp (Dòng 1: Câu/1/2/3, Dòng 2: Chọn/A/B/C hoặc Đáp án/12/8)
+            def _split_key_row(raw_line: str) -> List[str]:
+                cleaned = re.sub(r'<[^>]+>', '', raw_line).strip()
+                if '|' in cleaned and cleaned.count('|') >= 2:
+                    return [p.strip() for p in cleaned.strip('|').split('|') if p.strip()]
+                return [p.strip() for p in cleaned.split('\t') if p.strip()]
+
+            li = 0
+            while li < len(lines) - 1:
+                p1 = _split_key_row(lines[li])
+                p2 = _split_key_row(lines[li + 1])
+                first_p1 = p1[0].lower() if p1 else ""
+                first_p2 = p2[0].lower() if p2 else ""
+                p1_is_ans = any(k in first_p1 for k in ['đáp án', 'đáp số', 'đ/a', 'chọn', 'kết quả', 'phương án'])
+                p2_is_q = bool(re.search(r'\b(?:Câu|Bài|Question|STT)\b', first_p2, re.IGNORECASE))
+                if not p1_is_ans and not p2_is_q and len(p1) >= 2 and len(p2) >= 2 and abs(len(p1) - len(p2)) <= 1:
+                    q_cells = p1[1:] if len(p1) > len(p2) or re.search(r'^(?:câu|bài|stt)\b', first_p1, re.I) else p1
+                    ans_items = p2[1:] if len(p2) > len(q_cells) or any(k in first_p2 for k in ['đáp án', 'đáp số', 'đ/a', 'chọn', 'kết quả']) else p2
+                    nums = [int(m.group(1)) for p in q_cells if (m := re.fullmatch(r'(?:Câu\s*|Bài\s*)?(\d+)[\.\:\)]?', p.strip(), re.I))]
+                    if len(nums) >= 1 and len(nums) == len(q_cells):
                         for q_n, a_val in zip(nums, ans_items):
                             a_clean = a_val.strip()
                             if current_part == 3 or (len(a_clean) <= 15 and re.search(r'^\-?\d+', a_clean) and not re.search(r'^[A-F]$', a_clean, re.I)):
+                                if re.match(r'^-?\d+,\d+$', a_clean):
+                                    a_clean = a_clean.replace(',', '.')
                                 ak.set_answer(3, q_n, a_clean)
                             else:
                                 m_c = re.search(r'^[A-F]$', a_clean, re.I)
                                 if m_c:
                                     ak.set_answer(1, q_n, m_c.group(0).upper())
+                        li += 2
+                        continue
+                li += 1
 
             for line in lines:
                 line_str = line.strip()

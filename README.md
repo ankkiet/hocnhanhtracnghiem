@@ -403,7 +403,7 @@ Kiểm thử bao gồm:
 
 * **Nghiêm cấm mọi hành vi sao chép, trích xuất, phân phối lại, chỉnh sửa hoặc khai thác thương mại** dưới bất kỳ hình thức nào khi chưa có sự đồng ý bằng văn bản từ tác giả / chủ sở hữu.
 
-* **Email liên hệ & Cấp phép:** [kiet0905478167@gmail.com](mailto:kiet0905478167@gmail.com)
+* **Email liên hệ & cấp phép:** [admin@hocnhanhtn.online](mailto:admin@hocnhanhtn.online)
 
 * Website chính thức: [hocnhanhtn.online](https://hocnhanhtn.online/)
 

@@ -29,6 +29,8 @@ dist/
 .env.*
 *.env
 !.env.example
+.dev.vars
+.dev.vars.*
 .venv*/
 .venv*
 env/
@@ -38,11 +40,19 @@ ENV/
 *.key
 *.cert
 *.crt
+*.p12
+*.pfx
 
 # --- Firebase Service Account Keys ---
 *firebase-adminsdk*.json
 *serviceAccountKey*.json
+*service-account*.json
+*credentials*.json
 firebase-adminsdk.json
+.firebase/
+firebase-debug.log*
+firestore-debug.log*
+ui-debug.log*
 
 # --- Python Bytecode & Runtime Caches ---
 __pycache__/
@@ -67,6 +77,11 @@ pip-wheel-metadata/
 .terser-cache/
 .parcel-cache/
 .turbo/
+.tox/
+.nox/
+.eslintcache
+.stylelintcache
+.npm/
 
 # --- IDEs, Tooling & OS Metadata ---
 .vscode/
@@ -97,6 +112,9 @@ Desktop.ini
 .chat/
 .system_generated/
 .user_uploaded/
+.claude/
+.codex/
+.opencode/
 node_modules/
 package-lock.json.bak
 
@@ -138,6 +156,9 @@ tmp/
 *.rej
 *.patch
 *.diff
+*.backup
+*.backup.*
+*-backup.html
 debug_*.py
 debug_*.js
 temp_*.py

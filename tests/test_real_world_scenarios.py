@@ -209,7 +209,7 @@ class TestRealisticScenarios(unittest.TestCase):
 
         student_token = create_access_token({"sub": "student_01", "username": "stu", "role": "student"})
         teacher_token = create_access_token({"sub": "teacher_01", "username": "teach", "role": "teacher"})
-        admin_token = create_access_token({"sub": "admin_01", "username": "kiet0905478167@gmail.com", "role": "admin"})
+        admin_token = create_access_token({"sub": "admin_01", "username": "admin@hocnhanhtn.online", "role": "admin"})
 
         # Giả lập Firestore trả về user tương ứng
         def mock_user_doc(col):
@@ -222,7 +222,7 @@ class TestRealisticScenarios(unittest.TestCase):
                 elif "teacher" in uid:
                     doc.to_dict.return_value = {"role": "teacher", "status": "approved"}
                 else:
-                    doc.to_dict.return_value = {"role": "admin", "username": "kiet0905478167@gmail.com", "status": "approved"}
+                    doc.to_dict.return_value = {"role": "admin", "username": "admin@hocnhanhtn.online", "status": "approved"}
                 return doc
             m = MagicMock()
             m.document.side_effect = doc_getter

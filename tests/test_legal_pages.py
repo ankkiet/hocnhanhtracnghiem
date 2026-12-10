@@ -40,7 +40,8 @@ def test_adsense_compliance_in_privacy():
     assert "DART" in content
     assert "adssettings.google.com" in content
     assert "aboutads.info/choices" in content
-    assert "kiet0905478167@gmail.com" in content
+    assert "khieunai@hocnhanhtn.online" in content
+    assert "kiet0905478167@gmail.com" not in content
 
 
 def test_contact_page_structure():
@@ -49,7 +50,10 @@ def test_contact_page_structure():
     with open(contact_path, "r", encoding="utf-8") as f:
         content = f.read()
     
-    assert "kiet0905478167@gmail.com" in content
+    assert "hotro@hocnhanhtn.online" in content
+    assert "khieunai@hocnhanhtn.online" in content
+    assert "admin@hocnhanhtn.online" in content
+    assert "kiet0905478167@gmail.com" not in content
     assert "24 - 48" in content
     assert "<form" in content
     assert 'name="email"' in content

@@ -1,4 +1,27 @@
 
+import re
+
+MATH_NS = "{http://schemas.openxmlformats.org/officeDocument/2006/math}"
+
+OVERLINE_CHARS = {
+    '\u0305', '\u0304', '\u00af', '\u203e', '\u2015',
+    '\u2014', '\u2013', '\u2500', '\u23af', '\u02c9'
+}
+UNDERLINE_CHARS = {'_', '\u0332', '\u0333'}
+BAR_GROUP_CHARS = OVERLINE_CHARS | UNDERLINE_CHARS
+
+
+def _is_ooxml_flag_enabled(pr_node, flag_name: str) -> bool:
+    """Kiểm tra cờ boolean trong OOXML (*Pr): thẻ rỗng hoặc m:val='1'/'true'/'on' là True."""
+    els = pr_node.xpath(f'./*[local-name()="{flag_name}"]')
+    if not els:
+        return False
+    val = els[0].get(f'{MATH_NS}val')
+    if val is None:
+        return True
+    return str(val).strip().lower() in ('1', 'true', 'on')
+
+
 # Bộ từ điển chuyển đổi ký tự Unicode Toán/Hóa học sang LaTeX
 MATH_SYM_MAP = {
     'π': '\\pi ', 'α': '\\alpha ', 'β': '\\beta ', 'γ': '\\gamma ', 'Δ': '\\Delta ', 
@@ -106,12 +129,38 @@ def parse_omath(node):
             return f"\\xleftarrow{{{e_text}}}" if pos == 'bot' else f"\\xleftarrow[{e_text}]{{}}"
         elif chr_val in ['⇌', '\\rightleftharpoons']:
             return f"\\xrightleftharpoons{{{e_text}}}" if pos == 'bot' else f"\\xrightleftharpoons[{e_text}]{{}}"
-        elif chr_val == '︷':
+        elif chr_val in ('︷', '⏞'):
             return f"\\overbrace{{{e_text}}}"
-        elif chr_val == '︸':
+        elif chr_val in ('︸', '⏟'):
             return f"\\underbrace{{{e_text}}}"
+        elif chr_val in BAR_GROUP_CHARS:
+            return f"\\underline{{{e_text}}}" if pos == 'bot' else f"\\overline{{{e_text}}}"
         else:
             return f"\\underset{{{chr_val}}}{{{e_text}}}" if pos == 'bot' else f"\\overset{{{chr_val}}}{{{e_text}}}"
+    elif tag == 'bar':  # Thanh ngang trên/dưới (Overbar / Underbar)
+        barPr = node.xpath('./*[local-name()="barPr"]')
+        pos = "top"
+        if barPr:
+            pos_el = barPr[0].xpath('./*[local-name()="pos"]')
+            if pos_el:
+                pos = pos_el[0].get(f'{MATH_NS}val', 'top')
+        e = node.xpath('./*[local-name()="e"]')
+        e_text = parse_omath(e[0]) if e else ""
+        return f"\\underline{{{e_text}}}" if pos == 'bot' else f"\\overline{{{e_text}}}"
+    elif tag == 'borderBox':  # Khung viền (trường hợp chỉ giữ cạnh trên/dưới)
+        boxPr = node.xpath('./*[local-name()="borderBoxPr"]')
+        e = node.xpath('./*[local-name()="e"]')
+        e_text = parse_omath(e[0]) if e else ""
+        if boxPr:
+            hide_top = _is_ooxml_flag_enabled(boxPr[0], 'hideTop')
+            hide_bot = _is_ooxml_flag_enabled(boxPr[0], 'hideBot')
+            hide_left = _is_ooxml_flag_enabled(boxPr[0], 'hideLeft')
+            hide_right = _is_ooxml_flag_enabled(boxPr[0], 'hideRight')
+            if not hide_top and hide_bot and hide_left and hide_right:
+                return f"\\overline{{{e_text}}}"
+            if hide_top and not hide_bot and hide_left and hide_right:
+                return f"\\underline{{{e_text}}}"
+        return e_text
     elif tag == 'undOvr':  # Mũi tên có chữ cả trên lẫn dưới
         e = node.xpath('./*[local-name()="e"]')
         und = node.xpath('./*[local-name()="und"]')
@@ -161,20 +210,41 @@ def parse_omath(node):
         left_delim = "\\left\\{" if begChr == "{" else (f"\\left{begChr}" if begChr else "")
         right_delim = "\\right\\}" if endChr == "}" else ("\\right." if endChr == "" else f"\\right{endChr}")
         return f"{left_delim} {inner} {right_delim}"
-    elif tag == 'acc':  # Vector, Mũ
+    elif tag == 'acc':  # Vector, Mũ, Gạch ngang trên đầu
         accPr = node.xpath('./*[local-name()="accPr"]')
         chr_val = ""
+        double_overline = False
         if accPr:
             chr_el = accPr[0].xpath('./*[local-name()="chr"]')
             if chr_el:
-                c = chr_el[0].get('{http://schemas.openxmlformats.org/officeDocument/2006/math}val', '')
-                if c in ['⃗', '→']: chr_val = "\\vec"
-                elif c == '̂': chr_val = "\\hat"
-                elif c == '̅': chr_val = "\\overline"
+                c = chr_el[0].get(f'{MATH_NS}val', '')
+                if c in ('\u20d7', '→', '⟶'):
+                    chr_val = "\\vec"
+                elif c in ('\u0302', '^', '\u02c6'):
+                    chr_val = "\\hat"
+                elif c == '\u033f':
+                    double_overline = True
+                elif c in OVERLINE_CHARS:
+                    chr_val = "\\overline"
+                elif c in ('\u0303', '~', '\u02dc'):
+                    chr_val = "\\tilde"
+                elif c == '\u0307':
+                    chr_val = "\\dot"
+                elif c == '\u0308':
+                    chr_val = "\\ddot"
         e = node.xpath('./*[local-name()="e"]')
-        return f"{chr_val}{{{parse_omath(e[0]) if e else ''}}}" if chr_val else (parse_omath(e[0]) if e else "")
+        e_text = parse_omath(e[0]) if e else ""
+        if double_overline:
+            return f"\\overline{{\\overline{{{e_text}}}}}"
+        return f"{chr_val}{{{e_text}}}" if chr_val else e_text
     elif tag == 't':  # Text và Ký tự đặc biệt
         text = node.text or ""
+        if '\u0305' in text or '\u0304' in text:
+            text = re.sub(
+                r'(?:[^\u0304\u0305][\u0304\u0305])+',
+                lambda m: "\\overline{" + m.group(0).replace('\u0304', '').replace('\u0305', '') + "}",
+                text,
+            )
         for k, v in MATH_SYM_MAP.items():
             text = text.replace(k, v)
         return text

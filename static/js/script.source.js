@@ -1415,7 +1415,7 @@ async function checkCurrentApprovalStatus() {
                 checkAuthState();
                 alert(`🎉 Chúc mừng! Tài khoản giáo viên của bạn đã được quản trị viên phê duyệt thành công.`);
             } else {
-                alert("⏳ Tài khoản của bạn vẫn đang chờ quản trị viên xét duyệt. Vui lòng liên hệ Admin (kiet0905478167@gmail.com) nếu cần hỗ trợ gấp.");
+                alert("⏳ Tài khoản của bạn vẫn đang chờ quản trị viên xét duyệt. Vui lòng liên hệ quản trị viên (admin@hocnhanhtn.online) nếu cần hỗ trợ gấp.");
             }
         } else {
             alert("Lỗi kiểm tra trạng thái: " + (data.detail || "Không rõ nguyên nhân"));
@@ -13417,7 +13417,7 @@ async function submitReportQuizAction() {
             btn.disabled = false;
             btn.innerHTML = '<i class="ri-send-plane-fill"></i> Gửi báo cáo';
         }
-        alert("Lỗi kết nối máy chủ khi gửi báo cáo. Vui lòng thử lại hoặc gửi email tới kiet0905478167@gmail.com.");
+        alert("Lỗi kết nối máy chủ khi gửi báo cáo. Vui lòng thử lại hoặc gửi email tới khieunai@hocnhanhtn.online.");
     }
 }
 

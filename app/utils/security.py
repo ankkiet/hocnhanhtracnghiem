@@ -106,7 +106,8 @@ def decode_refresh_token(token: str) -> Optional[Dict[str, Any]]:
         return None
 
 
-ADMIN_EMAILS = {"kiet0905478167@gmail.com", "admin"}
+# Giữ kiet0905478167@gmail.com nội bộ backend để không làm gián đoạn đăng nhập Google OAuth của chủ sở hữu (không hiển thị công khai trên web)
+ADMIN_EMAILS = {"admin@hocnhanhtn.online", "kiet0905478167@gmail.com", "admin"}
 
 
 def check_and_assign_admin(user_data: Dict[str, Any]) -> Dict[str, Any]:

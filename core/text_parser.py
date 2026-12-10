@@ -334,17 +334,23 @@ def extract_questions_from_text_bulletproof(raw_text: str, image_mapping: dict =
             # 1. Nếu là phần Trả lời ngắn (PHẦN III): Chỉ nhận là short_answer khi KHÔNG có phương án trắc nghiệm A-D và KHÔNG có ý đúng sai a-d
             if sec_type == "short_answer" and len(mcq_matches) < 2 and len(sub_matches) < 2:
                 ans_val = ""
-                ans_m = re.search(r'(?:<[^>]+>\s*)*(?:\(?\s*(?:Đáp án|Đáp số|ĐS|Đs|đs|DDS|Kết quả|Ans|Answer)\s*[\:\.\-\=]?\s*|\bĐS\b\s*)(?:</[^>]+>\s*)*([^\n\r\;\|<]+)', block, re.IGNORECASE)
+                stem = block
+                ans_m = re.search(
+                    r'(?:^|\n)\s*(?:<[^>]+>\s*)*\(?\s*(?:(?:Đáp án|Đáp số|ĐS|Đs|đs|DDS|Kết quả|Ans|Answer)\s*[\:\-\=]\s*|\bĐS\b\s*[\:\-\=]?\s*)(?:</[^>]+>\s*)*([^\n\r]+)',
+                    block,
+                    re.IGNORECASE,
+                )
                 if ans_m:
-                    ans_val = ans_m.group(1).rstrip(' )').strip()
-                    stem = block[:ans_m.start()].strip() + " " + block[ans_m.end():].strip()
-                    stem = stem.strip()
+                    ans_val = re.sub(r'</?[a-zA-Z0-9]+[^>]*>', '', ans_m.group(1)).rstrip(' )').strip()
+                    stem = (block[:ans_m.start()].strip() + " " + block[ans_m.end():].strip()).strip()
                 elif explain:
-                    ans_m_exp = re.search(r'(?:<[^>]+>\s*)*(?:Đáp án|Đáp số|ĐS|Kết quả)\s*[\:\-\=]?\s*(?:</[^>]+>\s*)*([^\n\r\;\,\|<]+)', explain, re.IGNORECASE)
+                    ans_m_exp = re.search(
+                        r'(?:^|\n|\.\s*)\s*(?:<[^>]+>\s*)*(?:Đáp án|Đáp số|ĐS|Kết quả)\s*[\:\-\=]\s*(?:</[^>]+>\s*)*([^\n\r\;\,\|]+)',
+                        explain,
+                        re.IGNORECASE,
+                    )
                     if ans_m_exp:
-                        ans_val = ans_m_exp.group(1).strip()
-                else:
-                    stem = block
+                        ans_val = re.sub(r'</?[a-zA-Z0-9]+[^>]*>', '', ans_m_exp.group(1)).strip()
                 results.append({
                     "question_number": raw_q_num,
                     "part": sec_part,

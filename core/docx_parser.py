@@ -1694,7 +1694,7 @@ def is_answer_key_table(table: Table) -> bool:
 
 
 
-    if len(table.rows) == 2:
+    if len(table.rows) >= 2:
 
         r0 = [c.text.strip() for c in table.rows[0].cells]
 
@@ -1703,18 +1703,16 @@ def is_answer_key_table(table: Table) -> bool:
         if r0 and r1:
             has_header_pair = (
                 any(k in r0[0].lower() for k in ['câu', 'bài', 'tt', 'stt']) and
-                any(k in r1[0].lower() for k in ['đáp án', 'chọn', 'đ/a', 'kết quả', 'phương án'])
+                any(k in r1[0].lower() for k in ['đáp án', 'đáp số', 'chọn', 'đ/a', 'kết quả', 'phương án'])
             )
             if has_header_pair:
                 return True
 
-        nums = [c for c in r0 if re.search(r'(?:Câu\s*)?\d+', c)]
-
-        ans_chars = [c for c in r1 if re.match(r'^[A-FĐS]$', c, re.IGNORECASE) or re.search(r'^[a-d][\.\:\)\ blank\/\-\s]*(?:Đ|S)', c, re.IGNORECASE)]
-
-        if len(nums) >= 3 and len(ans_chars) >= len(nums) * 0.7:
-
-            return True
+        if len(table.rows) == 2:
+            nums = [c for c in r0 if re.search(r'(?:Câu\s*)?\d+', c)]
+            ans_chars = [c for c in r1 if re.match(r'^[A-FĐS]$', c, re.IGNORECASE) or re.search(r'^[a-d][\.\:\)\ blank\/\-\s]*(?:Đ|S)', c, re.IGNORECASE)]
+            if len(nums) >= 3 and len(ans_chars) >= len(nums) * 0.7:
+                return True
 
 
 

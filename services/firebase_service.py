@@ -218,8 +218,8 @@ def _seed_default_admins(db_client):
             })
             logger.info("Đã khởi tạo tài khoản Quản trị viên (Admin) mặc định.")
 
-        # 2. Đảm bảo tài khoản Quản trị viên kiet0905478167@gmail.com luôn có quyền Admin cao nhất
-        admin_email = "kiet0905478167@gmail.com"
+        # 2. Đảm bảo tài khoản Quản trị viên admin@hocnhanhtn.online luôn có quyền Admin cao nhất
+        admin_email = "admin@hocnhanhtn.online"
         kiet_users = query_where(db_client.collection('users'), 'username', admin_email).limit(1).get()
         if not kiet_users:
             kiet_by_email = query_where(db_client.collection('users'), 'email', admin_email).limit(1).get()
