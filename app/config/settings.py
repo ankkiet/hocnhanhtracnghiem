@@ -136,6 +136,65 @@ class Settings:
         raw = os.getenv("AI_CROSS_CHECK_MODE", "independent").strip().lower()
         return "dual" if raw in ("dual", "parallel") else "independent"
 
+    # Hệ thống gửi email tự động (Transactional Email: Resend / Brevo)
+    @property
+    def EMAIL_PROVIDER(self) -> str:
+        return (os.getenv("EMAIL_PROVIDER", "resend").strip().lower() or "resend")
+
+    @property
+    def EMAIL_API_KEY(self) -> str:
+        direct_key = os.getenv("EMAIL_API_KEY", "").strip()
+        if direct_key:
+            return direct_key
+        if self.EMAIL_PROVIDER == "brevo":
+            return os.getenv("BREVO_API_KEY", "").strip()
+        return os.getenv("RESEND_API_KEY", "").strip()
+
+    @property
+    def EMAIL_FROM(self) -> str:
+        return (
+            os.getenv("EMAIL_FROM", "HocNhanhTN <no-reply@mail.hocnhanhtn.online>").strip()
+            or "HocNhanhTN <no-reply@mail.hocnhanhtn.online>"
+        )
+
+    @property
+    def EMAIL_REPLY_TO(self) -> str:
+        return os.getenv("EMAIL_REPLY_TO", "hotro@hocnhanhtn.online").strip() or "hotro@hocnhanhtn.online"
+
+    @property
+    def EMAIL_SUPPORT_ADDRESS(self) -> str:
+        return os.getenv("EMAIL_SUPPORT_ADDRESS", "hotro@hocnhanhtn.online").strip() or "hotro@hocnhanhtn.online"
+
+    @property
+    def EMAIL_COMPLAINT_ADDRESS(self) -> str:
+        return os.getenv("EMAIL_COMPLAINT_ADDRESS", "khieunai@hocnhanhtn.online").strip() or "khieunai@hocnhanhtn.online"
+
+    @property
+    def EMAIL_ADMIN_ADDRESS(self) -> str:
+        return os.getenv("EMAIL_ADMIN_ADDRESS", "admin@hocnhanhtn.online").strip() or "admin@hocnhanhtn.online"
+
+    @property
+    def EMAIL_TIMEOUT_SECONDS(self) -> float:
+        try:
+            return max(1.0, float(os.getenv("EMAIL_TIMEOUT_SECONDS", "8.0")))
+        except ValueError:
+            return 8.0
+
+    @property
+    def EMAIL_MAX_RETRIES(self) -> int:
+        try:
+            return max(0, int(os.getenv("EMAIL_MAX_RETRIES", "2")))
+        except ValueError:
+            return 2
+
+    @property
+    def PASSWORD_RESET_OTP_TTL_MINUTES(self) -> int:
+        try:
+            val = int(os.getenv("PASSWORD_RESET_OTP_TTL_MINUTES", "15"))
+            return max(5, min(60, val))
+        except ValueError:
+            return 15
+
     # CORS origins list
     @property
     def CORS_ALLOW_ORIGINS(self) -> List[str]:

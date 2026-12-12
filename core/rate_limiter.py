@@ -77,6 +77,39 @@ class RateLimiter:
             _RATE_LIMIT_STORAGE[key] = valid_timestamps
 
 
+def enforce_sliding_window_limit(
+    key: str,
+    times: int,
+    seconds: int,
+    error_message_prefix: str = "Bạn đang thao tác quá nhanh.",
+) -> None:
+    """Kiểm tra giới hạn tần suất theo khóa tùy biến (email, IP, tài nguyên) bằng cửa sổ trượt."""
+    if not RATE_LIMIT_ENABLED:
+        return
+
+    now = time.time()
+    window_start = now - seconds
+
+    with _LOCK:
+        timestamps = _RATE_LIMIT_STORAGE.get(key, [])
+        valid_timestamps = [ts for ts in timestamps if ts > window_start]
+
+        if len(valid_timestamps) >= times:
+            oldest_ts = valid_timestamps[0]
+            retry_after = max(1, int(oldest_ts + seconds - now))
+            logger.warning(
+                f"RateLimiter: Khóa '{key}' vượt quá giới hạn ({len(valid_timestamps)}/{times} trong {seconds}s)."
+            )
+            raise HTTPException(
+                status_code=429,
+                detail=f"{error_message_prefix} Vui lòng thử lại sau {retry_after} giây.",
+                headers={"Retry-After": str(retry_after)},
+            )
+
+        valid_timestamps.append(now)
+        _RATE_LIMIT_STORAGE[key] = valid_timestamps
+
+
 def clear_rate_limits():
     """Hàm tiện ích dọn sạch bộ nhớ đếm rate limit."""
     with _LOCK:

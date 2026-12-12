@@ -4,6 +4,8 @@ Forwards to app.api.routes.auth and app.schemas.auth.
 """
 
 from app.api.routes.auth import (
+    ConfirmPasswordResetRequest,
+    ForgotPasswordRequest,
     GoogleAuthRequest,
     LoginRequest,
     RefreshTokenRequest,
@@ -11,6 +13,7 @@ from app.api.routes.auth import (
     SelectRoleRequest,
     UpdateProfileRequest,
     check_approval_status,
+    forgot_password,
     get_auth_config,
     get_current_google_client_id,
     get_current_user_profile,
@@ -19,8 +22,10 @@ from app.api.routes.auth import (
     login,
     refresh_token,
     register,
+    reset_password,
     router,
     select_role,
+    submit_legal_report,
     update_profile,
     verify_google_payload,
 )
@@ -36,6 +41,8 @@ __all__ = [
     "SelectRoleRequest",
     "RoleSelectionRequest",
     "UpdateProfileRequest",
+    "ForgotPasswordRequest",
+    "ConfirmPasswordResetRequest",
     "get_auth_config",
     "google_login",
     "select_role",
@@ -45,6 +52,9 @@ __all__ = [
     "register",
     "login",
     "refresh_token",
+    "forgot_password",
+    "reset_password",
+    "submit_legal_report",
     "get_current_google_client_id",
     "verify_google_payload",
 ]

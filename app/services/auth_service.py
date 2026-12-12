@@ -1,17 +1,25 @@
+import hashlib
+import hmac
 import os
+import secrets
 import sys
 import time
 from datetime import datetime, timezone
 from typing import Any, Dict, Optional
 
 import httpx
-from fastapi import HTTPException
+from fastapi import BackgroundTasks, HTTPException
 from google.auth.transport import requests as google_requests
 from google.oauth2 import id_token as google_id_token
 
+from app.config.settings import settings
+from app.services.email_service import email_service
+from app.services.email_templates import is_valid_email
 from core.logging_config import get_logger
+from core.rate_limiter import enforce_sliding_window_limit
 from core.security import (
     ADMIN_EMAILS,
+    SECRET_KEY,
     create_access_token,
     create_refresh_token,
     decode_refresh_token,
@@ -789,7 +797,248 @@ class AuthService:
             "message": "Đã xóa vĩnh viễn tài khoản và toàn bộ dữ liệu cá nhân của bạn theo Nghị định 13/2023/NĐ-CP."
         }
 
-    def submit_legal_report(self, req_data: Dict[str, Any]) -> Dict[str, Any]:
+    @staticmethod
+    def _password_reset_doc_id(email: str) -> str:
+        """Tạo Document ID ổn định từ email để chỉ giữ 1 mã OTP hoạt động cho mỗi email."""
+        return hashlib.sha256(email.encode("utf-8")).hexdigest()
+
+    @staticmethod
+    def _hash_reset_otp(email: str, salt: str, otp: str) -> str:
+        """Băm mã OTP bằng HMAC-SHA256 kèm salt và SECRET_KEY, không bao giờ lưu plaintext."""
+        message = f"{email}:{salt}:{otp}".encode("utf-8")
+        return hmac.new(SECRET_KEY.encode("utf-8"), message, hashlib.sha256).hexdigest()
+
+    @staticmethod
+    def _generate_numeric_otp(length: int = 6) -> str:
+        """Sinh mã OTP số ngẫu nhiên an toàn bằng secrets."""
+        return f"{secrets.randbelow(10 ** length):0{length}d}"
+
+    def request_password_reset(
+        self,
+        email: str,
+        client_ip: str = "",
+        background_tasks: Optional[BackgroundTasks] = None,
+    ) -> Dict[str, Any]:
+        """
+        Tiếp nhận yêu cầu quên mật khẩu và gửi mã OTP 6 số (dùng 1 lần, có thời hạn ngắn).
+        - Rate limit theo email và IP để chống spam trước khi truy vấn tài khoản.
+        - Không tiết lộ email có tồn tại trong hệ thống hay không.
+        """
+        clean_email = (email or "").strip().lower()
+        if not is_valid_email(clean_email):
+            raise HTTPException(status_code=400, detail="Vui lòng nhập địa chỉ email hợp lệ.")
+
+        enforce_sliding_window_limit(
+            key=f"pwd_reset_email:{clean_email}",
+            times=3,
+            seconds=900,
+            error_message_prefix="Bạn đã gửi quá nhiều yêu cầu đặt lại mật khẩu cho email này.",
+        )
+        if client_ip:
+            enforce_sliding_window_limit(
+                key=f"pwd_reset_ip:{client_ip}",
+                times=10,
+                seconds=900,
+                error_message_prefix="Bạn đã gửi quá nhiều yêu cầu đặt lại mật khẩu.",
+            )
+
+        db = _get_db()
+        if db is None:
+            raise HTTPException(status_code=500, detail="Chưa kết nối cơ sở dữ liệu")
+
+        generic_response = {
+            "status": "success",
+            "message": (
+                "Nếu email này tồn tại và sử dụng đăng nhập bằng mật khẩu, "
+                "mã xác nhận đặt lại mật khẩu đã được gửi. Vui lòng kiểm tra hộp thư (kể cả mục thư rác)."
+            ),
+        }
+
+        users = _fetch_single_user(_query_where(db.collection("users"), "email", clean_email))
+        if not users:
+            users = _fetch_single_user(_query_where(db.collection("users"), "username", clean_email))
+
+        if not users:
+            return generic_response
+
+        user_doc = users[0]
+        user_data = user_doc.to_dict() or {}
+        user_id = user_doc.id
+
+        # Tài khoản chỉ đăng nhập Google OAuth (chưa đặt mật khẩu) không đặt lại mật khẩu qua OTP
+        has_password_auth = bool(user_data.get("password_hash") or user_data.get("password"))
+        if not has_password_auth:
+            return generic_response
+
+        otp_code = self._generate_numeric_otp(6)
+        otp_salt = secrets.token_hex(16)
+        otp_hash = self._hash_reset_otp(clean_email, otp_salt, otp_code)
+
+        ttl_minutes = settings.PASSWORD_RESET_OTP_TTL_MINUTES
+        now_ts = time.time()
+        expires_ts = now_ts + (ttl_minutes * 60)
+        now_iso = datetime.now(timezone.utc).isoformat()
+        expires_iso = datetime.fromtimestamp(expires_ts, tz=timezone.utc).isoformat()
+
+        doc_id = self._password_reset_doc_id(clean_email)
+        token_record = {
+            "user_id": user_id,
+            "email": clean_email,
+            "otp_salt": otp_salt,
+            "otp_hash": otp_hash,
+            "expires_at": expires_ts,
+            "expires_at_iso": expires_iso,
+            "created_at": now_ts,
+            "created_at_iso": now_iso,
+            "used": False,
+            "used_at": None,
+            "attempts": 0,
+            "max_attempts": 5,
+        }
+        db.collection("password_reset_tokens").document(doc_id).set(token_record)
+
+        audit_service.record_event(
+            action="PASSWORD_RESET_REQUESTED",
+            actor_id=user_id,
+            actor_role=user_data.get("role", "student"),
+            details={"email": clean_email},
+        )
+
+        if background_tasks is not None:
+            background_tasks.add_task(
+                email_service.send_password_reset_otp,
+                clean_email,
+                otp_code,
+                user_data.get("full_name", "") or "",
+                ttl_minutes,
+            )
+
+        return generic_response
+
+    def confirm_password_reset(
+        self,
+        email: str,
+        otp: str,
+        new_password: str,
+        client_ip: str = "",
+    ) -> Dict[str, Any]:
+        """
+        Xác thực mã OTP và cập nhật mật khẩu mới.
+        - Chỉ kiểm tra với bản hash trong Firestore.
+        - Vô hiệu hóa ngay sau khi sử dụng hoặc vượt số lần thử sai cho phép.
+        """
+        clean_email = (email or "").strip().lower()
+        clean_otp = (otp or "").strip()
+        raw_password = new_password or ""
+
+        if not is_valid_email(clean_email):
+            raise HTTPException(status_code=400, detail="Vui lòng nhập địa chỉ email hợp lệ.")
+        if len(clean_otp) != 6 or not clean_otp.isdigit() or not clean_otp.isascii():
+            raise HTTPException(status_code=400, detail="Mã xác nhận phải gồm đúng 6 chữ số.")
+        if len(raw_password) < 6 or len(raw_password) > 128:
+            raise HTTPException(status_code=400, detail="Mật khẩu mới phải có từ 6 đến 128 ký tự.")
+
+        enforce_sliding_window_limit(
+            key=f"pwd_confirm_email:{clean_email}",
+            times=10,
+            seconds=900,
+            error_message_prefix="Bạn đã thử xác nhận quá nhiều lần.",
+        )
+        if client_ip:
+            enforce_sliding_window_limit(
+                key=f"pwd_confirm_ip:{client_ip}",
+                times=20,
+                seconds=900,
+                error_message_prefix="Bạn đã thử xác nhận quá nhiều lần.",
+            )
+
+        db = _get_db()
+        if db is None:
+            raise HTTPException(status_code=500, detail="Chưa kết nối cơ sở dữ liệu")
+
+        invalid_detail = "Mã xác nhận không hợp lệ hoặc đã hết hạn."
+        doc_id = self._password_reset_doc_id(clean_email)
+        token_ref = db.collection("password_reset_tokens").document(doc_id)
+        token_doc = token_ref.get()
+
+        if not token_doc.exists:
+            raise HTTPException(status_code=400, detail=invalid_detail)
+
+        token_data = token_doc.to_dict() or {}
+        if token_data.get("used"):
+            raise HTTPException(status_code=400, detail=invalid_detail)
+
+        if time.time() > float(token_data.get("expires_at") or 0):
+            raise HTTPException(status_code=400, detail=invalid_detail)
+
+        attempts = int(token_data.get("attempts") or 0)
+        max_attempts = int(token_data.get("max_attempts") or 5)
+        stored_hash = str(token_data.get("otp_hash") or "")
+        otp_salt = str(token_data.get("otp_salt") or "")
+
+        if attempts >= max_attempts or not stored_hash or not otp_salt:
+            raise HTTPException(status_code=400, detail=invalid_detail)
+
+        expected_hash = self._hash_reset_otp(clean_email, otp_salt, clean_otp)
+        if not hmac.compare_digest(expected_hash, stored_hash):
+            new_attempts = attempts + 1
+            fail_updates: Dict[str, Any] = {"attempts": new_attempts}
+            if new_attempts >= max_attempts:
+                fail_updates["used"] = True
+                fail_updates["otp_hash"] = ""
+            try:
+                token_ref.update(fail_updates)
+            except Exception as exc:
+                logger.warning(f"AuthService: Không thể cập nhật số lần thử OTP: {exc}")
+            raise HTTPException(status_code=400, detail=invalid_detail)
+
+        user_id = str(token_data.get("user_id") or "").strip()
+        if not user_id:
+            raise HTTPException(status_code=400, detail=invalid_detail)
+
+        user_ref = db.collection("users").document(user_id)
+        user_doc = user_ref.get()
+        if not user_doc.exists:
+            raise HTTPException(status_code=400, detail=invalid_detail)
+
+        user_data = user_doc.to_dict() or {}
+        now_iso = datetime.now(timezone.utc).isoformat()
+
+        # Vô hiệu hóa OTP ngay lập tức để không thể dùng lại
+        token_ref.update({
+            "used": True,
+            "used_at": now_iso,
+            "otp_hash": "",
+        })
+
+        new_hash = hash_password(raw_password)
+        user_updates: Dict[str, Any] = {
+            "password_hash": new_hash,
+            "password_updated_at": now_iso,
+        }
+        if "password" in user_data:
+            user_updates["password"] = new_hash
+
+        user_ref.update(user_updates)
+        invalidate_user_cache(user_id)
+
+        audit_service.record_event(
+            action="PASSWORD_RESET_COMPLETED",
+            actor_id=user_id,
+            actor_role=user_data.get("role", "student"),
+            details={"email": clean_email},
+        )
+
+        return {
+            "status": "success",
+            "message": "Đặt lại mật khẩu thành công! Bạn có thể đăng nhập bằng mật khẩu mới ngay bây giờ.",
+        }
+
+    def submit_legal_report(
+        self,
+        req_data: Dict[str, Any],
+        background_tasks: Optional[BackgroundTasks] = None,
+    ) -> Dict[str, Any]:
         """
         Tiếp nhận báo cáo vi phạm bản quyền (Điều 198b Luật SHTT 2022),
         nội dung vi phạm (Nghị định 147/2024/NĐ-CP) hoặc yêu cầu quyền dữ liệu cá nhân (NĐ 13/2023/NĐ-CP).
@@ -831,6 +1080,9 @@ class AuthService:
                 "quiz_id": record["quiz_id"],
             }
         )
+
+        if background_tasks is not None:
+            background_tasks.add_task(email_service.send_legal_report_emails, record)
 
         return {
             "status": "success",

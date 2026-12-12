@@ -2555,6 +2555,145 @@ async function handleRegister() {
     }
 }
 
+function showForgotPasswordStep(step) {
+    const step1 = document.getElementById('forgotPwdStep1');
+    const step2 = document.getElementById('forgotPwdStep2');
+    if (step1) step1.style.display = step === 1 ? 'block' : 'none';
+    if (step2) step2.style.display = step === 2 ? 'block' : 'none';
+}
+
+function openForgotPasswordModal() {
+    const modal = document.getElementById('forgotPasswordModal');
+    if (!modal) return;
+    const loginEmailEl = document.getElementById('email') || document.getElementById('loginUsername');
+    const forgotEmailEl = document.getElementById('forgotPwdEmail');
+    if (forgotEmailEl && loginEmailEl && loginEmailEl.value && loginEmailEl.value.includes('@')) {
+        forgotEmailEl.value = loginEmailEl.value.trim();
+    }
+    const otpEl = document.getElementById('forgotPwdOtp');
+    const newEl = document.getElementById('forgotPwdNew');
+    const confirmEl = document.getElementById('forgotPwdConfirm');
+    if (otpEl) otpEl.value = '';
+    if (newEl) newEl.value = '';
+    if (confirmEl) confirmEl.value = '';
+    showForgotPasswordStep(1);
+    modal.style.display = 'flex';
+    if (forgotEmailEl) forgotEmailEl.focus();
+}
+
+function closeForgotPasswordModal() {
+    const modal = document.getElementById('forgotPasswordModal');
+    if (modal) modal.style.display = 'none';
+}
+
+async function handleRequestPasswordResetOtp() {
+    const emailEl = document.getElementById('forgotPwdEmail');
+    const email = (emailEl ? emailEl.value : '').trim();
+    if (!email || !email.includes('@')) {
+        alert('Vui lòng nhập địa chỉ email hợp lệ.');
+        if (emailEl) emailEl.focus();
+        return;
+    }
+
+    const btn = document.getElementById('btnRequestForgotPwdOtp');
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="ri-loader-4-line ri-spin"></i> Đang gửi...';
+    }
+
+    try {
+        const res = await fetch(`${API_BASE_URL}/api/auth/forgot-password`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email })
+        });
+        const data = await res.json();
+        if (res.ok && data.status === 'success') {
+            const infoBox = document.getElementById('forgotPwdInfoBox');
+            if (infoBox && data.message) {
+                infoBox.textContent = data.message;
+            }
+            showForgotPasswordStep(2);
+            const otpEl = document.getElementById('forgotPwdOtp');
+            if (otpEl) otpEl.focus();
+        } else {
+            alert('Lỗi: ' + (data.detail || data.message || 'Không thể gửi mã xác nhận lúc này.'));
+        }
+    } catch (e) {
+        alert('Lỗi kết nối máy chủ khi gửi yêu cầu đặt lại mật khẩu.');
+    } finally {
+        if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="ri-mail-send-line"></i> Gửi mã xác nhận';
+        }
+    }
+}
+
+async function handleConfirmPasswordReset() {
+    const email = (document.getElementById('forgotPwdEmail')?.value || '').trim();
+    const otp = (document.getElementById('forgotPwdOtp')?.value || '').trim();
+    const newPassword = (document.getElementById('forgotPwdNew')?.value || '');
+    const confirmPassword = (document.getElementById('forgotPwdConfirm')?.value || '');
+
+    if (!/^\d{6}$/.test(otp)) {
+        alert('Vui lòng nhập đúng mã xác nhận gồm 6 chữ số.');
+        document.getElementById('forgotPwdOtp')?.focus();
+        return;
+    }
+    if (newPassword.length < 6) {
+        alert('Mật khẩu mới phải có tối thiểu 6 ký tự.');
+        document.getElementById('forgotPwdNew')?.focus();
+        return;
+    }
+    if (newPassword !== confirmPassword) {
+        alert('Mật khẩu xác nhận không khớp.');
+        document.getElementById('forgotPwdConfirm')?.focus();
+        return;
+    }
+
+    const btn = document.getElementById('btnConfirmForgotPwd');
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="ri-loader-4-line ri-spin"></i> Đang cập nhật...';
+    }
+
+    try {
+        const res = await fetch(`${API_BASE_URL}/api/auth/reset-password`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                email,
+                otp,
+                new_password: newPassword
+            })
+        });
+        const data = await res.json();
+        if (res.ok && data.status === 'success') {
+            closeForgotPasswordModal();
+            const loginEmailEl = document.getElementById('email') || document.getElementById('loginUsername');
+            if (loginEmailEl) loginEmailEl.value = email;
+            const loginPwdEl = document.getElementById('password') || document.getElementById('loginPassword');
+            if (loginPwdEl) loginPwdEl.focus();
+            showToast(data.message || 'Đặt lại mật khẩu thành công! Bạn có thể đăng nhập ngay.', 'success');
+        } else {
+            alert('Lỗi: ' + (data.detail || data.message || 'Không thể đặt lại mật khẩu.'));
+        }
+    } catch (e) {
+        alert('Lỗi kết nối máy chủ khi đặt lại mật khẩu.');
+    } finally {
+        if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="ri-check-line"></i> Đặt lại mật khẩu';
+        }
+    }
+}
+
+window.openForgotPasswordModal = openForgotPasswordModal;
+window.closeForgotPasswordModal = closeForgotPasswordModal;
+window.showForgotPasswordStep = showForgotPasswordStep;
+window.handleRequestPasswordResetOtp = handleRequestPasswordResetOtp;
+window.handleConfirmPasswordReset = handleConfirmPasswordReset;
+
 function logout() {
     ensureNativeScrollUnlocked();
     const quizId = getCurrentQuizId();

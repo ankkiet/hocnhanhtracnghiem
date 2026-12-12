@@ -3167,7 +3167,7 @@ body.minimal-mode #publicLandingExtras {
                             <input type="checkbox" id="rememberMe" checked />
                             <label for="rememberMe" style="cursor: pointer;">Ghi nhớ đăng nhập</label>
                         </div>
-                        <span class="span" onclick="alert('Vui lòng liên hệ bộ phận hỗ trợ (hotro@hocnhanhtn.online) để được hỗ trợ cấp lại mật khẩu.')">Quên mật khẩu?</span>
+                        <span class="span" onclick="openForgotPasswordModal()" role="button" tabindex="0">Quên mật khẩu?</span>
                     </div>
 
                     <!-- Nút Đăng nhập -->
@@ -6577,6 +6577,68 @@ body.minimal-mode #publicLandingExtras {
             <button type="button" id="btnSubmitReportQuiz" class="btn-primary" style="margin: 0; width: auto; background: #dc2626; border: none;" onclick="submitReportQuizAction()">
                 <i class="ri-send-plane-fill"></i> Gửi báo cáo
             </button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Quên mật khẩu & đặt lại mật khẩu bằng mã OTP -->
+<div id="forgotPasswordModal" class="modal-overlay" style="display: none; z-index: 999999;" role="dialog" aria-modal="true" aria-labelledby="forgotPwdModalTitle">
+    <div class="modal-content" style="max-width: 440px; width: 92%; border-radius: 16px;">
+        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
+            <h3 id="forgotPwdModalTitle" style="margin: 0; color: #1d4ed8; font-size: 1.12rem; display: flex; align-items: center; gap: 8px;">
+                <i class="ri-lock-unlock-line"></i> Đặt lại mật khẩu
+            </h3>
+            <button type="button" onclick="closeForgotPasswordModal()" aria-label="Đóng" style="background: transparent; border: none; font-size: 22px; color: #64748b; cursor: pointer;">
+                <i class="ri-close-line"></i>
+            </button>
+        </div>
+
+        <div id="forgotPwdStep1">
+            <p style="font-size: 0.88rem; color: #475569; line-height: 1.55; margin: 0 0 14px 0;">
+                Nhập địa chỉ email đã dùng để đăng ký tài khoản mật khẩu. Hệ thống sẽ gửi mã xác nhận 6 chữ số qua email của bạn.
+            </p>
+            <div style="margin-bottom: 14px;">
+                <label for="forgotPwdEmail" style="font-weight: 600; font-size: 0.85rem; display: block; margin-bottom: 6px; color: #1e293b;">Địa chỉ email <span style="color: #dc2626;">*</span></label>
+                <input type="email" id="forgotPwdEmail" placeholder="name@domain.com" autocomplete="email" style="width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; box-sizing: border-box; font-size: 0.94rem; margin: 0;">
+            </div>
+            <p style="font-size: 0.8rem; color: #64748b; line-height: 1.5; margin: 0 0 14px 0;">
+                Lưu ý: Nếu bạn đăng nhập bằng Google, hãy bấm nút <strong>Tiếp tục với tài khoản Google</strong> thay vì đặt lại mật khẩu.
+            </p>
+            <div style="display: flex; gap: 10px; justify-content: flex-end;">
+                <button type="button" class="btn-outline" style="margin: 0; width: auto;" onclick="closeForgotPasswordModal()">Đóng</button>
+                <button type="button" id="btnRequestForgotPwdOtp" class="btn-primary" style="margin: 0; width: auto;" onclick="handleRequestPasswordResetOtp()">
+                    <i class="ri-mail-send-line"></i> Gửi mã xác nhận
+                </button>
+            </div>
+        </div>
+
+        <div id="forgotPwdStep2" style="display: none;">
+            <div id="forgotPwdInfoBox" style="background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af; padding: 10px 12px; border-radius: 8px; font-size: 0.84rem; line-height: 1.5; margin-bottom: 14px;">
+                Nếu email này tồn tại và sử dụng đăng nhập bằng mật khẩu, mã xác nhận 6 chữ số đã được gửi. Vui lòng kiểm tra hộp thư (kể cả mục thư rác).
+            </div>
+            <div style="margin-bottom: 10px;">
+                <label for="forgotPwdOtp" style="font-weight: 600; font-size: 0.85rem; display: block; margin-bottom: 5px; color: #1e293b;">Mã xác nhận 6 chữ số <span style="color: #dc2626;">*</span></label>
+                <input type="text" id="forgotPwdOtp" inputmode="numeric" maxlength="6" placeholder="Nhập 6 chữ số" autocomplete="one-time-code" style="width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; box-sizing: border-box; font-size: 1rem; letter-spacing: 3px; font-weight: 700; margin: 0;">
+            </div>
+            <div style="margin-bottom: 10px;">
+                <label for="forgotPwdNew" style="font-weight: 600; font-size: 0.85rem; display: block; margin-bottom: 5px; color: #1e293b;">Mật khẩu mới <span style="color: #dc2626;">*</span></label>
+                <input type="password" id="forgotPwdNew" placeholder="Tối thiểu 6 ký tự" autocomplete="new-password" style="width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; box-sizing: border-box; font-size: 0.94rem; margin: 0;">
+            </div>
+            <div style="margin-bottom: 14px;">
+                <label for="forgotPwdConfirm" style="font-weight: 600; font-size: 0.85rem; display: block; margin-bottom: 5px; color: #1e293b;">Xác nhận mật khẩu mới <span style="color: #dc2626;">*</span></label>
+                <input type="password" id="forgotPwdConfirm" placeholder="Nhập lại mật khẩu mới" autocomplete="new-password" style="width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; box-sizing: border-box; font-size: 0.94rem; margin: 0;">
+            </div>
+            <div style="display: flex; gap: 10px; justify-content: space-between; align-items: center; flex-wrap: wrap;">
+                <button type="button" class="btn-outline" style="margin: 0; width: auto; font-size: 0.84rem;" onclick="showForgotPasswordStep(1)">
+                    <i class="ri-arrow-left-line"></i> Gửi lại mã
+                </button>
+                <div style="display: flex; gap: 8px;">
+                    <button type="button" class="btn-outline" style="margin: 0; width: auto;" onclick="closeForgotPasswordModal()">Đóng</button>
+                    <button type="button" id="btnConfirmForgotPwd" class="btn-primary" style="margin: 0; width: auto;" onclick="handleConfirmPasswordReset()">
+                        <i class="ri-check-line"></i> Đặt lại mật khẩu
+                    </button>
+                </div>
+            </div>
         </div>
     </div>
 </div>

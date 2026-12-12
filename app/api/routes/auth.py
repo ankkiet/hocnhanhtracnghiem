@@ -5,11 +5,13 @@ Endpoint declarations for User Authentication, Registration, Role Selection, and
 
 from typing import Optional
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, BackgroundTasks, Depends, Request
 
 from app.core.dependencies import RateLimiter
 from app.schemas.auth import (
+    ConfirmPasswordResetRequest,
     DeleteAccountRequest,
+    ForgotPasswordRequest,
     GoogleAuthRequest,
     LegalReportRequest,
     LoginRequest,
@@ -19,6 +21,7 @@ from app.schemas.auth import (
     UpdateProfileRequest,
 )
 from app.services.auth_service import auth_service
+from core.rate_limiter import get_client_ip
 from services.firebase_service import get_db  # noqa: F401 (for test mocking compatibility)
 
 router = APIRouter(prefix="/api/auth", tags=["Authentication"])
@@ -147,14 +150,43 @@ async def delete_my_account(req: DeleteAccountRequest):
 
 
 @router.post(
+    "/forgot-password",
+    summary="Yêu cầu gửi mã OTP đặt lại mật khẩu qua email",
+    dependencies=[Depends(RateLimiter(times=5, seconds=300, key_prefix="auth_forgot_pwd"))],
+)
+async def forgot_password(req: ForgotPasswordRequest, request: Request, background_tasks: BackgroundTasks):
+    """Gửi mã OTP 6 số có thời hạn ngắn tới email đã đăng ký mật khẩu."""
+    return auth_service.request_password_reset(
+        email=req.email,
+        client_ip=get_client_ip(request),
+        background_tasks=background_tasks,
+    )
+
+
+@router.post(
+    "/reset-password",
+    summary="Xác nhận mã OTP và đặt lại mật khẩu mới",
+    dependencies=[Depends(RateLimiter(times=10, seconds=300, key_prefix="auth_reset_pwd"))],
+)
+async def reset_password(req: ConfirmPasswordResetRequest, request: Request):
+    """Kiểm tra mã OTP 6 số (dùng 1 lần) và cập nhật mật khẩu mới cho tài khoản."""
+    return auth_service.confirm_password_reset(
+        email=req.email,
+        otp=req.otp,
+        new_password=req.new_password,
+        client_ip=get_client_ip(request),
+    )
+
+
+@router.post(
     "/legal_report",
     summary="Gửi báo cáo bản quyền (Điều 198b Luật SHTT), nội dung vi phạm hoặc yêu cầu dữ liệu cá nhân",
     dependencies=[Depends(RateLimiter(times=10, seconds=60, key_prefix="legal_rep"))],
 )
-async def submit_legal_report(req: LegalReportRequest):
+async def submit_legal_report(req: LegalReportRequest, background_tasks: BackgroundTasks):
     """Tiếp nhận yêu cầu gỡ bỏ nội dung vi phạm bản quyền (Notice & Takedown), phản ánh nội dung hoặc liên hệ pháp lý."""
-    return auth_service.submit_legal_report(req.model_dump() if hasattr(req, "model_dump") else req.dict())
-
+    payload = req.model_dump() if hasattr(req, "model_dump") else req.dict()
+    return auth_service.submit_legal_report(payload, background_tasks=background_tasks)
 
 
 # Re-exports cho tương thích ngược nếu có module khác gọi trực tiếp

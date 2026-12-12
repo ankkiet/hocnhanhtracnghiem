@@ -73,3 +73,12 @@ class LegalReportRequest(BaseModel):
     description: str = ""
     consent_pdpd: bool = True
 
+
+class ForgotPasswordRequest(BaseModel):
+    email: str
+
+
+class ConfirmPasswordResetRequest(BaseModel):
+    email: str
+    otp: str
+    new_password: str

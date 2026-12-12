@@ -11,6 +11,7 @@ from app.services.ai_service import (
 from app.services.auth_service import AuthService, auth_service
 from app.services.cache_service import CacheService, cache_service
 from app.services.document_service import DocumentService, document_service
+from app.services.email_service import EmailSendResult, EmailService, email_service
 from app.services.firebase_service import get_db, init_firebase
 from app.services.quiz_service import QuizService, quiz_service
 from app.services.storage_service import storage_service
@@ -30,6 +31,9 @@ __all__ = [
     "admin_service",
     "DocumentService",
     "document_service",
+    "EmailService",
+    "EmailSendResult",
+    "email_service",
     "call_gemini_with_fallback",
     "generate_mcq_with_gemini",
     "generate_mcq_from_pdf",
