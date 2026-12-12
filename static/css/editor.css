@@ -3122,4 +3122,54 @@ div.ML__keyboard,
     box-shadow: 0 6px 12px -2px rgba(29, 78, 216, 0.4);
 }
 
+/* ========================================================
+   GIAO DIỆN DÙNG THỬ: CHỮ XANH NAVY (#0D3896) TRÊN NỀN KEM DỊU MẮT (#FFFDF7)
+   CHỈ ÁP DỤNG CHO CHẾ ĐỘ LÀM THỬ / LUYỆN TẬP TRONG STUDIO (#testQuizContainer)
+   ======================================================== */
+#testQuizContainer .question-box {
+    background: #FFFDF7 !important;
+    color: #0D3896;
+    border-color: #ebe3d2;
+    -webkit-font-smoothing: auto;
+}
+
+#testQuizContainer .question-box > div:first-child:not(.question-title) {
+    background: #FFFDF7 !important;
+    color: #0D3896 !important;
+    border: 1px solid #ebe3d2;
+    border-left: 3px solid #0D3896;
+}
+
+#testQuizContainer .question-title,
+#testQuizContainer .options-container,
+#testQuizContainer .option-wrapper,
+#testQuizContainer .option-practice:not(.selected):not(.correct):not(.incorrect),
+#testQuizContainer .option-practice:not(.selected):not(.correct):not(.incorrect) .opt-badge,
+#testQuizContainer .option-practice:not(.selected):not(.correct):not(.incorrect) .opt-text,
+#testQuizContainer input[type="text"] {
+    color: #0D3896;
+}
+
+#testQuizContainer .option-wrapper span {
+    color: #0D3896 !important;
+}
+
+#testQuizContainer .option-wrapper,
+#testQuizContainer .option-practice:not(.selected):not(.correct):not(.incorrect),
+#testQuizContainer input[type="text"] {
+    background: #FFFDF7;
+    border-color: #ebe3d2;
+}
+
+#testQuizContainer .option-wrapper,
+#testQuizContainer .option-practice:not(.selected):not(.correct):not(.incorrect) {
+    font-weight: 500;
+}
+
+#testQuizContainer .option-wrapper:hover,
+#testQuizContainer .option-practice:not(.selected):not(.correct):not(.incorrect):hover {
+    background: #f9f3e3;
+    border-color: #dfd2b5;
+}
+
 

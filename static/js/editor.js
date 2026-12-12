@@ -957,9 +957,54 @@ function isSyntaxHighlightColor(styleStr) {
 
 function cleanEditorClosingTags(text) {
     if (!text) return '';
-    return text.replace(/(?:\s*<\/(?:div|p|span|b|strong|u|font|mark|i|em)>)+$/gi, '')
-               .replace(/^(?:\s*<\/(?:div|p|span|b|strong|u|font|mark|i|em)>)+/gi, '')
-               .trim();
+    let s = String(text)
+        .replace(/^(?:\s*<\/(?:div|p)>\s*)+/gi, '')
+        .replace(/(?:\s*<\/(?:div|p)>\s*)+$/gi, '')
+        .trim();
+    if (!s || !s.includes('<')) return s;
+
+    const inlineTagRe = /<(\/?)(b|strong|i|em|u|s|sub|sup|mark|span|font)\b([^>]*)>/gi;
+    const stack = [];
+    let out = '';
+    let lastPos = 0;
+    let m;
+
+    while ((m = inlineTagRe.exec(s)) !== null) {
+        out += s.slice(lastPos, m.index);
+        const isClose = !!m[1];
+        const tagName = m[2].toLowerCase();
+        const attrs = m[3] || '';
+
+        if (!isClose) {
+            if (/\s*\/\s*$/.test(attrs)) {
+                out += m[0];
+            } else {
+                stack.push(tagName);
+                out += m[0];
+            }
+        } else {
+            const idx = stack.lastIndexOf(tagName);
+            if (idx !== -1) {
+                while (stack.length - 1 > idx) {
+                    const innerTag = stack.pop();
+                    out += `</${innerTag}>`;
+                }
+                stack.pop();
+                out += m[0];
+            }
+        }
+        lastPos = inlineTagRe.lastIndex;
+    }
+
+    out += s.slice(lastPos);
+    while (stack.length > 0) {
+        out += `</${stack.pop()}>`;
+    }
+
+    for (let pass = 0; pass < 2; pass++) {
+        out = out.replace(/<(b|strong|i|em|u|s|mark|span|font)\b[^>]*>\s*<\/\1>/gi, '');
+    }
+    return out.trim();
 }
 
 // ----------------------------------------------------
@@ -996,7 +1041,8 @@ function getRichEditorText(node) {
                 // Nếu là thẻ syntax highlight do editor sinh ra (prefix câu, đáp án, lời giải, phần hoặc công thức toán),
                 // tháo bỏ thẻ wrapper để parser nhận diện chính xác 100%
                 const isFormulaSpan = child.classList && (child.classList.contains('editor-formula') || child.classList.contains('editor-math'));
-                const isPrefixSpan = isFormulaSpan ||
+                const isEditorPrefixClass = child.classList && (child.classList.contains('editor-prefix') || child.classList.contains('editor-group-prefix'));
+                const isPrefixSpan = isFormulaSpan || isEditorPrefixClass ||
                                      /^(?:\[|\()?	*\s*(?:Câu|Bài|Question|Q)\s*\d+[\.\:\-\/\)]?/i.test(textContent) ||
                                      /^(?:\*\s*)?\(?\[?(?:\*?[A-Fa-f]|\*?[a-d])[\.\:\)\-\]\/]/.test(textContent) ||
                                      /^(?:Đáp án|Đáp số|ĐS|Kết quả|Ans|Answer)\s*[\:\-\=]/i.test(textContent) ||
@@ -1004,8 +1050,13 @@ function getRichEditorText(node) {
                                      /^(?:PHẦN|PART|CHƯƠNG|BÀI TẬP|I{1,3}\.|IV\.|V\.|VI{0,3}\.)\b/i.test(textContent) ||
                                      isSyntaxHighlightColor(fullStyle);
 
+                const hasBoldStyle = /font-weight\s*:\s*(?:bold|[789]00)\b/i.test(styleAttr);
+                const hasColorStyle = /(?:^|;)\s*(?:color|background(?:-color)?)\s*:/i.test(styleAttr);
+
                 if (isPrefixSpan) {
                     result += getRichEditorText(child);
+                } else if (tag === 'SPAN' && hasBoldStyle && !hasColorStyle && !colorAttr) {
+                    result += `<b>${getRichEditorText(child)}</b>`;
                 } else if (styleAttr || colorAttr) {
                     let finalStyle = styleAttr || '';
                     if (colorAttr && !finalStyle.includes('color')) {
@@ -1606,27 +1657,27 @@ function insertNewQuestionSnippet(type = 'mcq') {
 
     if (type === 'true_false' || type === 'tf' || type === 'ds') {
         promptText = 'Cho các mệnh đề sau:';
-        optionsHtml = `<div><span style="color: #059669; font-weight: bold;">*a) </span>Mệnh đề đúng</div>` +
-                      `<div><span style="color: #0ea5e9; font-weight: bold;">b) </span>Mệnh đề sai</div>` +
-                      `<div><span style="color: #059669; font-weight: bold;">*c) </span>Mệnh đề đúng</div>` +
-                      `<div><span style="color: #0ea5e9; font-weight: bold;">d) </span>Mệnh đề sai</div><div><br></div>`;
+        optionsHtml = `<div><span class="editor-prefix" style="color: #059669; font-weight: bold;">*a) </span>Mệnh đề đúng</div>` +
+                      `<div><span class="editor-prefix" style="color: #0ea5e9; font-weight: bold;">b) </span>Mệnh đề sai</div>` +
+                      `<div><span class="editor-prefix" style="color: #059669; font-weight: bold;">*c) </span>Mệnh đề đúng</div>` +
+                      `<div><span class="editor-prefix" style="color: #0ea5e9; font-weight: bold;">d) </span>Mệnh đề sai</div><div><br></div>`;
     } else if (type === 'short_answer' || type === 'sa' || type === 'ngan') {
         promptText = 'Nội dung câu hỏi trả lời ngắn...';
-        optionsHtml = `<div><span style="color: #059669; font-weight: bold;">Đáp án: </span>10</div><div><br></div>`;
+        optionsHtml = `<div><span class="editor-prefix" style="color: #059669; font-weight: bold;">Đáp án: </span>10</div><div><br></div>`;
     } else if (type === 'essay' || type === 'tl' || type === 'tuan') {
         promptText = 'Nội dung câu hỏi tự luận...';
-        optionsHtml = `<div><span style="color: #059669; font-weight: bold;">Hướng dẫn chấm: </span>Biểu điểm chi tiết...</div><div><br></div>`;
+        optionsHtml = `<div><span class="editor-prefix" style="color: #059669; font-weight: bold;">Hướng dẫn chấm: </span>Biểu điểm chi tiết...</div><div><br></div>`;
     } else {
         // Mặc định: MCQ 4 lựa chọn
         promptText = 'Nội dung câu hỏi ở đây?';
-        optionsHtml = `<div><span style="color: #059669; font-weight: bold;">*A. </span>Phương án đúng</div>` +
-                      `<div><span style="color: #7c3aed; font-weight: bold;">B. </span>Phương án hai</div>` +
-                      `<div><span style="color: #7c3aed; font-weight: bold;">C. </span>Phương án ba</div>` +
-                      `<div><span style="color: #7c3aed; font-weight: bold;">D. </span>Phương án bốn</div><div><br></div>`;
+        optionsHtml = `<div><span class="editor-prefix" style="color: #059669; font-weight: bold;">*A. </span>Phương án đúng</div>` +
+                      `<div><span class="editor-prefix" style="color: #7c3aed; font-weight: bold;">B. </span>Phương án hai</div>` +
+                      `<div><span class="editor-prefix" style="color: #7c3aed; font-weight: bold;">C. </span>Phương án ba</div>` +
+                      `<div><span class="editor-prefix" style="color: #7c3aed; font-weight: bold;">D. </span>Phương án bốn</div><div><br></div>`;
     }
 
     const tempPromptId = 'snippet_prompt_' + Date.now();
-    const snippetHtml = `<div style="margin-top: 14px;"><span style="color: #2563eb; font-weight: bold;">Câu ${nextQNum}: </span><span id="${tempPromptId}">${promptText}</span></div>${optionsHtml}`;
+    const snippetHtml = `<div style="margin-top: 14px;"><span class="editor-prefix" style="color: #2563eb; font-weight: bold;">Câu ${nextQNum}: </span><span id="${tempPromptId}">${promptText}</span></div>${optionsHtml}`;
 
     const sel = window.getSelection();
     let insertedCleanly = false;
@@ -1917,7 +1968,7 @@ function handleEditorSmartKeydown(e) {
                 if (nextLetter) {
                     e.preventDefault();
                     const newDiv = document.createElement('div');
-                    newDiv.innerHTML = `<span style="color: #7c3aed; font-weight: bold;">${nextLetter}${delim} </span>&nbsp;`;
+                    newDiv.innerHTML = `<span class="editor-prefix" style="color: #7c3aed; font-weight: bold;">${nextLetter}${delim} </span>&nbsp;`;
                     if (lineInfo.lineEl && lineInfo.lineEl.parentNode && lineInfo.lineEl !== codeEditor) {
                         lineInfo.lineEl.parentNode.insertBefore(newDiv, lineInfo.lineEl.nextSibling);
                         const newRange = document.createRange();
@@ -1926,7 +1977,7 @@ function handleEditorSmartKeydown(e) {
                         sel.removeAllRanges();
                         sel.addRange(newRange);
                     } else {
-                        document.execCommand('insertHTML', false, `<div><span style="color: #7c3aed; font-weight: bold;">${nextLetter}${delim} </span>&nbsp;</div>`);
+                        document.execCommand('insertHTML', false, `<div><span class="editor-prefix" style="color: #7c3aed; font-weight: bold;">${nextLetter}${delim} </span>&nbsp;</div>`);
                     }
                     codeEditor.dispatchEvent(new Event('input', { bubbles: true }));
                     return;
@@ -1943,7 +1994,7 @@ function handleEditorSmartKeydown(e) {
                 if (nextLetter) {
                     e.preventDefault();
                     const newDiv = document.createElement('div');
-                    newDiv.innerHTML = `<span style="color: #0ea5e9; font-weight: bold;">${nextLetter}${delim} </span>&nbsp;`;
+                    newDiv.innerHTML = `<span class="editor-prefix" style="color: #0ea5e9; font-weight: bold;">${nextLetter}${delim} </span>&nbsp;`;
                     if (lineInfo.lineEl && lineInfo.lineEl.parentNode && lineInfo.lineEl !== codeEditor) {
                         lineInfo.lineEl.parentNode.insertBefore(newDiv, lineInfo.lineEl.nextSibling);
                         const newRange = document.createRange();
@@ -1952,7 +2003,7 @@ function handleEditorSmartKeydown(e) {
                         sel.removeAllRanges();
                         sel.addRange(newRange);
                     } else {
-                        document.execCommand('insertHTML', false, `<div><span style="color: #0ea5e9; font-weight: bold;">${nextLetter}${delim} </span>&nbsp;</div>`);
+                        document.execCommand('insertHTML', false, `<div><span class="editor-prefix" style="color: #0ea5e9; font-weight: bold;">${nextLetter}${delim} </span>&nbsp;</div>`);
                     }
                     codeEditor.dispatchEvent(new Event('input', { bubbles: true }));
                     return;
@@ -2055,7 +2106,7 @@ function handleEditorSmartKeydown(e) {
             if (solMatch) {
                 const tokenLen = lineInfo.lineBefore.length - lineInfo.lineBefore.normalize('NFC').lastIndexOf(solMatch[1]);
                 replaceTokenBeforeCaret(tokenLen, '');
-                document.execCommand('insertHTML', false, `<div><span style="color: #059669; font-weight: bold;">Lời giải: </span>&nbsp;</div>`);
+                document.execCommand('insertHTML', false, `<div><span class="editor-prefix" style="color: #059669; font-weight: bold;">Lời giải: </span>&nbsp;</div>`);
                 codeEditor.dispatchEvent(new Event('input', { bubbles: true }));
                 return;
             }
@@ -2193,6 +2244,78 @@ function setupEditorEvents() {
     initEditorImageInteractions();
 
     codeEditor.addEventListener('keydown', handleEditorSmartKeydown);
+
+    // Chống lọt con trỏ vào thẻ nhãn in đậm và chống kế thừa bold khi nhấn Enter
+    codeEditor.addEventListener('beforeinput', function(e) {
+        if (e.isComposing) return;
+        const sel = window.getSelection();
+        if (!sel || !sel.rangeCount || !sel.isCollapsed) return;
+
+        if (e.inputType === 'insertText') {
+            let cur = (sel.anchorNode && sel.anchorNode.nodeType === Node.TEXT_NODE) ? sel.anchorNode.parentElement : sel.anchorNode;
+            let prefixEl = null;
+            while (cur && cur !== codeEditor) {
+                if (cur.classList && (cur.classList.contains('editor-prefix') || cur.classList.contains('editor-group-prefix'))) {
+                    prefixEl = cur;
+                    break;
+                }
+                cur = cur.parentElement;
+            }
+            if (prefixEl && prefixEl.parentNode) {
+                try {
+                    const tailRange = document.createRange();
+                    tailRange.selectNodeContents(prefixEl);
+                    tailRange.setStart(sel.anchorNode, sel.anchorOffset);
+                    if (tailRange.toString().length === 0) {
+                        const outRange = document.createRange();
+                        outRange.setStartAfter(prefixEl);
+                        outRange.collapse(true);
+                        sel.removeAllRanges();
+                        sel.addRange(outRange);
+                    }
+                } catch (err) {}
+            }
+        } else if (e.inputType === 'insertParagraph') {
+            let lineEl = sel.anchorNode;
+            while (lineEl && lineEl.parentNode && lineEl.parentNode !== codeEditor) {
+                lineEl = lineEl.parentNode;
+            }
+            if (!lineEl || lineEl === codeEditor) return;
+
+            let cur = (sel.anchorNode && sel.anchorNode.nodeType === Node.TEXT_NODE) ? sel.anchorNode.parentElement : sel.anchorNode;
+            let insideBoldOrPrefix = false;
+            while (cur && cur !== lineEl && cur !== codeEditor) {
+                const tag = cur.tagName;
+                if (tag === 'B' || tag === 'STRONG' || (cur.classList && (cur.classList.contains('editor-prefix') || cur.classList.contains('editor-group-prefix')))) {
+                    insideBoldOrPrefix = true;
+                    break;
+                }
+                cur = cur.parentElement;
+            }
+            if (!insideBoldOrPrefix && lineEl.style && /bold|[789]00/i.test(lineEl.style.fontWeight || '')) {
+                insideBoldOrPrefix = true;
+            }
+            if (!insideBoldOrPrefix) return;
+
+            try {
+                const afterRange = document.createRange();
+                afterRange.selectNodeContents(lineEl);
+                afterRange.setStart(sel.anchorNode, sel.anchorOffset);
+                if (afterRange.toString().trim().length === 0) {
+                    e.preventDefault();
+                    const newDiv = document.createElement('div');
+                    newDiv.innerHTML = '<br>';
+                    codeEditor.insertBefore(newDiv, lineEl.nextSibling);
+                    const newRange = document.createRange();
+                    newRange.setStart(newDiv, 0);
+                    newRange.collapse(true);
+                    sel.removeAllRanges();
+                    sel.addRange(newRange);
+                    codeEditor.dispatchEvent(new Event('input', { bubbles: true }));
+                }
+            } catch (err) {}
+        }
+    });
 
     // Tự động đóng gói công thức toán mới gõ thành thẻ .editor-formula khi rời con trỏ
     codeEditor.addEventListener('blur', function(e) {
@@ -2334,10 +2457,10 @@ function dataToEditorText(data) {
     let html = "";
     data.forEach((q, i) => {
         if (q.group_title && (i === 0 || q.group_title !== data[i-1].group_title)) {
-            html += `<div style="color: #b45309; font-weight: bold; margin-bottom: 5px;">${q.group_title.replace(/<br>/gi, '<br>')}</div>`;
+            html += `<div style="margin-bottom: 5px;"><span class="editor-group-prefix" style="color: #b45309; font-weight: bold;">${q.group_title.replace(/<br>/gi, '<br>')}</span></div>`;
         }
         let qClean = (q.question || '').replace(/^(?:(?:\[|\()?\s*(?:Câu|Bài|Question|Q)\s*\d+[\.\:\-\/\)]?\s*(?:\]|\))?|\d+[\.\:\)\/])\s*/i, '').replace(/<br>/gi, '<br>');
-        html += `<div style="margin-top: 10px;"><span style="color: #2563eb; font-weight: bold;">Câu ${i + 1}: </span>${qClean}</div>`;
+        html += `<div style="margin-top: 10px;"><span class="editor-prefix" style="color: #2563eb; font-weight: bold;">Câu ${i + 1}: </span>${qClean}</div>`;
         
         let qType = getRealQuestionType(q);
         if (qType === 'true_false') {
@@ -2351,17 +2474,17 @@ function dataToEditorText(data) {
                 cleanOpt = cleanOpt.replace(/\[(ĐÚNG|SAI|Đ|S)\]|\((Đúng|Sai|Đ|S)\)/gi, '').trim();
                 cleanOpt = cleanOpt.replace(/(?:[\s\t\xa0]+|(?<=[;\.\:\?!]))(?:\[(?:ĐÚNG|DUNG|SAI|Đ|S|TRUE|FALSE|T|F)\]|\((?:Đúng|Dung|Sai|Đ|S|True|False|T|F)\)|Đúng|Sai|True|False)\s*$/i, '').trim();
                 cleanOpt = cleanOpt.replace(/(?:[\t\xa0]+|[\:\-–—]\s*)([ĐS])\s*$/, '').trim();
-                let prefix = isTrue ? `<span style="color: #059669; font-weight: bold;">*${char}) </span>` : `<span style="color: #0ea5e9; font-weight: bold;">${char}) </span>`;
+                let prefix = isTrue ? `<span class="editor-prefix" style="color: #059669; font-weight: bold;">*${char}) </span>` : `<span class="editor-prefix" style="color: #0ea5e9; font-weight: bold;">${char}) </span>`;
                 html += `<div>${prefix}${cleanOpt}</div>`;
             });
         } else if (qType === 'essay') {
             let ca = (q.correct_answer !== undefined && q.correct_answer !== null) ? String(q.correct_answer).trim() : '';
             if (ca) {
-                html += `<div><span style="color: #059669; font-weight: bold;">Hướng dẫn chấm: </span>${ca}</div>`;
+                html += `<div><span class="editor-prefix" style="color: #059669; font-weight: bold;">Hướng dẫn chấm: </span>${ca}</div>`;
             }
         } else if (qType === 'short_answer') {
             let ca = (q.correct_answer !== undefined && q.correct_answer !== null) ? String(q.correct_answer).trim() : '';
-            html += `<div><span style="color: #059669; font-weight: bold;">Đáp án: </span>${ca}</div>`;
+            html += `<div><span class="editor-prefix" style="color: #059669; font-weight: bold;">Đáp án: </span>${ca}</div>`;
         } else {
             // MCQ (4 lựa chọn)
             (q.options || []).forEach((opt) => {
@@ -2375,15 +2498,15 @@ function dataToEditorText(data) {
                 }
                 let optText = opt.replace(/<br>/gi, '<br>');
                 if (isCorrect) {
-                    optText = optText.replace(/^([A-F])([\.\:\)])/, '<span style="color: #059669; font-weight: bold;">*$1$2</span>');
+                    optText = optText.replace(/^([A-F])([\.\:\)])/, '<span class="editor-prefix" style="color: #059669; font-weight: bold;">*$1$2</span>');
                 } else {
-                    optText = optText.replace(/^([A-F])([\.\:\)])/, '<span style="color: #7c3aed; font-weight: bold;">$1$2</span>');
+                    optText = optText.replace(/^([A-F])([\.\:\)])/, '<span class="editor-prefix" style="color: #7c3aed; font-weight: bold;">$1$2</span>');
                 }
                 html += `<div>${optText}</div>`;
             });
         }
         if (q.explain && q.explain.trim()) {
-            html += `<div><span style="color: #16a34a; font-style: italic;">Lời giải: </span>${q.explain.replace(/<br>/gi, '<br>')}</div>`;
+            html += `<div><span class="editor-prefix" style="color: #16a34a; font-style: italic;">Lời giải: </span>${q.explain.replace(/<br>/gi, '<br>')}</div>`;
         }
         html += `<br>`;
     });
@@ -3643,13 +3766,13 @@ function insertQuestionTemplate(type = 'mcq') {
     const nextQNum = currentData.length + 1;
     let template = "";
     if (type === 'essay') {
-        template = `<br><br><div><span style="color: #2563eb; font-weight: bold;">Câu ${nextQNum}: </span>Nội dung câu hỏi tự luận ở đây (trình bày, giải thích, chứng minh hoặc tính toán)...</div><div><span style="color: #059669; font-weight: bold;">Hướng dẫn chấm: </span>Nội dung hướng dẫn chấm hoặc biểu điểm chi tiết...</div><br>`;
+        template = `<br><br><div><span class="editor-prefix" style="color: #2563eb; font-weight: bold;">Câu ${nextQNum}: </span>Nội dung câu hỏi tự luận ở đây (trình bày, giải thích, chứng minh hoặc tính toán)...</div><div><span class="editor-prefix" style="color: #059669; font-weight: bold;">Hướng dẫn chấm: </span>Nội dung hướng dẫn chấm hoặc biểu điểm chi tiết...</div><br>`;
     } else if (type === 'true_false') {
-        template = `<br><br><div><span style="color: #2563eb; font-weight: bold;">Câu ${nextQNum}: </span>Nội dung câu hỏi đúng / sai ở đây...</div><div><span style="color: #059669; font-weight: bold;">*a) </span>Mệnh đề đúng thứ nhất</div><div><span style="color: #0ea5e9; font-weight: bold;">b) </span>Mệnh đề sai thứ hai</div><div><span style="color: #059669; font-weight: bold;">*c) </span>Mệnh đề đúng thứ ba</div><div><span style="color: #0ea5e9; font-weight: bold;">d) </span>Mệnh đề sai thứ tư</div><br>`;
+        template = `<br><br><div><span class="editor-prefix" style="color: #2563eb; font-weight: bold;">Câu ${nextQNum}: </span>Nội dung câu hỏi đúng / sai ở đây...</div><div><span class="editor-prefix" style="color: #059669; font-weight: bold;">*a) </span>Mệnh đề đúng thứ nhất</div><div><span class="editor-prefix" style="color: #0ea5e9; font-weight: bold;">b) </span>Mệnh đề sai thứ hai</div><div><span class="editor-prefix" style="color: #059669; font-weight: bold;">*c) </span>Mệnh đề đúng thứ ba</div><div><span class="editor-prefix" style="color: #0ea5e9; font-weight: bold;">d) </span>Mệnh đề sai thứ tư</div><br>`;
     } else if (type === 'short_answer') {
-        template = `<br><br><div><span style="color: #2563eb; font-weight: bold;">Câu ${nextQNum}: </span>Nội dung câu hỏi trả lời ngắn ở đây...</div><div><span style="color: #059669; font-weight: bold;">Đáp án: </span>10</div><br>`;
+        template = `<br><br><div><span class="editor-prefix" style="color: #2563eb; font-weight: bold;">Câu ${nextQNum}: </span>Nội dung câu hỏi trả lời ngắn ở đây...</div><div><span class="editor-prefix" style="color: #059669; font-weight: bold;">Đáp án: </span>10</div><br>`;
     } else {
-        template = `<br><br><div><span style="color: #2563eb; font-weight: bold;">Câu ${nextQNum}: </span>Nội dung câu hỏi trắc nghiệm ở đây?</div><div><span style="color: #059669; font-weight: bold;">*A. </span>Đáp án đúng thứ nhất</div><div><span style="color: #7c3aed; font-weight: bold;">B. </span>Đáp án thứ hai</div><div><span style="color: #7c3aed; font-weight: bold;">C. </span>Đáp án thứ ba</div><div><span style="color: #7c3aed; font-weight: bold;">D. </span>Đáp án thứ tư</div><br>`;
+        template = `<br><br><div><span class="editor-prefix" style="color: #2563eb; font-weight: bold;">Câu ${nextQNum}: </span>Nội dung câu hỏi trắc nghiệm ở đây?</div><div><span class="editor-prefix" style="color: #059669; font-weight: bold;">*A. </span>Đáp án đúng thứ nhất</div><div><span class="editor-prefix" style="color: #7c3aed; font-weight: bold;">B. </span>Đáp án thứ hai</div><div><span class="editor-prefix" style="color: #7c3aed; font-weight: bold;">C. </span>Đáp án thứ ba</div><div><span class="editor-prefix" style="color: #7c3aed; font-weight: bold;">D. </span>Đáp án thứ tư</div><br>`;
     }
     
     editor.innerHTML += template;
@@ -6333,7 +6456,8 @@ function formatDoc(cmd, value = null) {
     if (!editor) return;
     restoreEditorSelection();
     try {
-        document.execCommand('styleWithCSS', false, true);
+        const cssCommands = ['foreColor', 'hiliteColor', 'backColor'];
+        document.execCommand('styleWithCSS', false, cssCommands.includes(cmd));
         document.execCommand(cmd, false, value);
     } catch (e) {
         console.warn('execCommand failed for:', cmd, e);
@@ -7883,10 +8007,29 @@ function initEditorImageInteractions() {
             }
         }
 
-        // Tự động tô màu công thức toán khi dán văn bản có công thức
+        // Chống dán HTML rác mang style in đậm từ Word/Web; chỉ giữ HTML khi có <table> hoặc <img>
         if (e.clipboardData) {
+            const htmlData = e.clipboardData.getData('text/html') || '';
+            const hasTableOrImage = /<(?:table|img)\b/i.test(htmlData);
+            if (hasTableOrImage) {
+                e.preventDefault();
+                const wrapper = document.createElement('div');
+                wrapper.innerHTML = htmlData;
+                wrapper.querySelectorAll('[style]').forEach(el => {
+                    if (!el.closest('table')) {
+                        el.style.removeProperty('font-weight');
+                        if (!el.getAttribute('style') || !el.getAttribute('style').trim()) {
+                            el.removeAttribute('style');
+                        }
+                    }
+                });
+                document.execCommand('insertHTML', false, highlightFormulasInHtml(wrapper.innerHTML));
+                editor.dispatchEvent(new Event('input', { bubbles: true }));
+                saveDraftToSession();
+                return;
+            }
             const text = e.clipboardData.getData('text/plain');
-            if (text && (text.includes('$') || text.includes('\\(') || text.includes('\\['))) {
+            if (text) {
                 e.preventDefault();
                 const safeText = escapeHtml(text).replace(/\r\n|\r|\n/g, '<br>');
                 const formattedHtml = highlightFormulasInHtml(safeText);

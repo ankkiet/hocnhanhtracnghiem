@@ -8441,3 +8441,162 @@ body.exam-mode img {
     background: #475569;
     color: #f8fafc;
 }
+
+/* ========================================================
+   GIAO DIỆN DÙNG THỬ: CHỮ XANH NAVY (#0D3896) TRÊN NỀN KEM DỊU MẮT (#FFFDF7)
+   CHỈ ÁP DỤNG CHO NỘI DUNG BÀI THI THỬ & LUYỆN TẬP
+   ======================================================== */
+:root {
+    --exam-content-bg: #FFFDF7;
+    --exam-content-text: #0D3896;
+}
+
+/* 1. Thẻ câu hỏi đang làm bài (Thi thử & Luyện tập - không ảnh hưởng chế độ Soạn thảo/Xem trước) */
+#quiz-container .azota-question-card {
+    background: var(--exam-content-bg);
+    color: var(--exam-content-text);
+    border-color: #ebe3d2;
+    -webkit-font-smoothing: auto;
+}
+
+/* Tiêu đề phần / đoạn văn chung (group_title) trong đề */
+#quiz-container .azota-question-card > div:first-child:not(.azota-q-header),
+#quiz-container .review-question-card > div:first-child:not(.review-q-header) {
+    background: var(--exam-content-bg) !important;
+    color: var(--exam-content-text) !important;
+    border: 1px solid #ebe3d2;
+    border-left: 3px solid var(--exam-content-text);
+}
+
+/* Số thứ tự câu & nội dung đề bài (bao gồm văn bản, danh sách, công thức MathJax) */
+#quiz-container .azota-question-card .azota-q-num,
+#quiz-container .azota-question-card .azota-q-num-badge {
+    color: var(--exam-content-text);
+}
+
+#quiz-container .azota-question-card .question-title,
+#quiz-container .azota-question-card .azota-q-text,
+#quiz-container .azota-question-card .azota-q-text p,
+#quiz-container .azota-question-card .azota-q-text li,
+#quiz-container .azota-question-card .azota-q-text blockquote,
+#quiz-container .azota-question-card .azota-q-text mjx-container {
+    color: var(--exam-content-text);
+}
+
+/* Phương án trắc nghiệm 4 lựa chọn (giữ nguyên màu .selected / .correct / .incorrect) */
+#quiz-container .azota-question-card .azota-opt-item,
+#quiz-container .azota-question-card .option-practice {
+    background: var(--exam-content-bg);
+    color: var(--exam-content-text);
+    border-color: #ebe3d2;
+    font-weight: 500;
+}
+
+#quiz-container .azota-question-card .azota-opt-item:hover,
+#quiz-container .azota-question-card .option-practice:hover {
+    background: #f9f3e3;
+    border-color: #dfd2b5;
+}
+
+#quiz-container .azota-question-card .azota-opt-item:not(.selected):not(.correct):not(.incorrect) .azota-opt-badge,
+#quiz-container .azota-question-card .option-practice:not(.selected):not(.correct):not(.incorrect) .opt-badge,
+#quiz-container .azota-question-card .azota-opt-item:not(.selected):not(.correct):not(.incorrect) .opt-text,
+#quiz-container .azota-question-card .option-practice:not(.selected):not(.correct):not(.incorrect) .opt-text {
+    color: var(--exam-content-text);
+}
+
+/* Dạng Đúng / Sai (giữ nguyên màu nút Đúng / Sai khi chọn hoặc chấm điểm) */
+#quiz-container .azota-question-card .azota-tf-row {
+    background: var(--exam-content-bg);
+    border-color: #ebe3d2;
+}
+
+#quiz-container .azota-question-card .azota-tf-row:hover {
+    background: #f9f3e3;
+    border-color: #dfd2b5;
+}
+
+#quiz-container .azota-question-card .azota-tf-statement,
+#quiz-container .azota-question-card .azota-tf-badge {
+    color: var(--exam-content-text);
+}
+
+#quiz-container .azota-question-card .azota-tf-statement {
+    font-weight: 500;
+}
+
+/* Dạng Trả lời ngắn & Tự luận (giữ nguyên màu .correct / .incorrect) */
+#quiz-container .azota-question-card .azota-sa-box,
+#quiz-container .azota-question-card .azota-essay-box {
+    background: var(--exam-content-bg);
+}
+
+#quiz-container .azota-question-card .azota-sa-input:not(.correct):not(.incorrect),
+#quiz-container .azota-question-card .azota-essay-input {
+    background: var(--exam-content-bg);
+    color: var(--exam-content-text);
+}
+
+#quiz-container .azota-question-card .azota-math-preview .preview-render {
+    color: var(--exam-content-text);
+}
+
+/* Bảng biểu trong nội dung câu hỏi / đáp án / lời giải */
+#quiz-container .azota-question-card .quiz-table,
+#quiz-container .azota-question-card .quiz-content-table,
+#quiz-container .review-question-card .quiz-table,
+#quiz-container .review-question-card .quiz-content-table {
+    background-color: var(--exam-content-bg);
+    color: var(--exam-content-text);
+}
+
+#quiz-container .azota-question-card .quiz-table th,
+#quiz-container .azota-question-card .quiz-table td,
+#quiz-container .azota-question-card .quiz-content-table th,
+#quiz-container .azota-question-card .quiz-content-table td,
+#quiz-container .review-question-card .quiz-table th,
+#quiz-container .review-question-card .quiz-table td,
+#quiz-container .review-question-card .quiz-content-table th,
+#quiz-container .review-question-card .quiz-content-table td {
+    color: var(--exam-content-text) !important;
+}
+
+/* Lời giải chi tiết trong chế độ luyện tập */
+#quiz-container .azota-question-card .pract-explain-box {
+    background: var(--exam-content-bg);
+    color: var(--exam-content-text);
+}
+
+/* 2. Thẻ xem lại chi tiết bài làm sau khi nộp (giữ nguyên màu trạng thái đúng/sai/chưa làm) */
+#quiz-container .review-question-card {
+    background: var(--exam-content-bg);
+    color: var(--exam-content-text);
+    border-color: #ebe3d2;
+    -webkit-font-smoothing: auto;
+}
+
+#quiz-container .review-question-card .review-q-number,
+#quiz-container .review-question-card .review-q-text,
+#quiz-container .review-question-card .review-explain-body,
+#quiz-container .review-question-card .review-tf-text,
+#quiz-container .review-question-card .review-tf-char {
+    color: var(--exam-content-text);
+}
+
+#quiz-container .review-question-card .review-opt-item:not(.is-correct):not(.is-user-wrong) {
+    background: var(--exam-content-bg);
+    color: var(--exam-content-text);
+}
+
+#quiz-container .review-question-card .review-opt-item:not(.is-correct):not(.is-user-wrong) .review-opt-badge,
+#quiz-container .review-question-card .review-opt-item:not(.is-correct):not(.is-user-wrong) .review-opt-content {
+    color: var(--exam-content-text);
+}
+
+#quiz-container .review-question-card .review-tf-item:not(.is-correct):not(.is-wrong) {
+    background: var(--exam-content-bg);
+}
+
+#quiz-container .review-question-card .review-explain-box {
+    background: var(--exam-content-bg);
+}

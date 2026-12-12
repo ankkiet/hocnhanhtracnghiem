@@ -272,10 +272,18 @@ def extract_answer_key_from_doc(doc, full_text: str = "") -> AnswerKeyMap:
                         r_idx += 1
                         continue
 
-                    # Bắt buộc hàng trên phải chứa từ khóa 'Câu' hoặc cột 0 là STT/Bài, hoặc hàng dưới có nhãn đáp án rõ ràng
+                    # Bắt buộc hàng trên phải chứa từ khóa 'Câu' hoặc cột 0 là STT/Bài, hoặc hàng dưới có nhãn đáp án rõ ràng,
+                    # hoặc là cặp hàng số câu / đáp án chữ cái A-F thuần túy (>= 3 ô, >= 80% khớp)
                     has_cau_top = any(re.search(r'\b(?:Câu|Bài|Question|STT)\b', c, re.IGNORECASE) for c in row_top)
                     has_ak_bot = any(k in first_bot for k in ['đáp án', 'đáp số', 'đ/a', 'chọn', 'kết quả', 'lệnh hỏi', 'đ/s', 'phương án'])
-                    if not (has_cau_top or has_ak_bot):
+                    top_non_empty = [c for c in row_top if c]
+                    bot_non_empty = [c for c in row_bot if c]
+                    is_pure_mcq_pair = (
+                        len(top_non_empty) >= 3 and len(bot_non_empty) >= 3
+                        and sum(1 for v in top_non_empty if re.fullmatch(r'(?:Câu\s*)?\d+[\.\:\)]?', v, re.IGNORECASE)) >= len(top_non_empty) * 0.8
+                        and sum(1 for v in bot_non_empty if re.fullmatch(r'[A-F]', v, re.IGNORECASE)) >= len(bot_non_empty) * 0.8
+                    )
+                    if not (has_cau_top or has_ak_bot or is_pure_mcq_pair):
                         r_idx += 1
                         continue
 
@@ -412,23 +420,29 @@ def extract_answer_key_from_doc(doc, full_text: str = "") -> AnswerKeyMap:
             ans_section = full_text
 
     if ans_section:
-        part_splits = re.split(r'(\bPHẦN\s+(?:III|II|I|3|2|1)\b[^\n]*)', ans_section, flags=re.IGNORECASE)
+        part_splits = re.split(r'([^\n]*\bPHẦN\s+(?:III|II|I|3|2|1)\b[^\n]*)', ans_section, flags=re.IGNORECASE)
 
         current_part = None
         for chunk in part_splits:
             chunk_upper = chunk.upper()
-            if re.search(r'\bPHẦN\s+(?:III|3)\b|TRẢ LỜI NGẮN', chunk_upper):
-                current_part = 3
-                continue
-            elif re.search(r'\bPHẦN\s+(?:II|2)\b|ĐÚNG SAI|ĐÚNG - SAI', chunk_upper):
-                current_part = 2
-                continue
-            elif re.search(r'\bPHẦN\s+(?:I|1)\b|NHIỀU LỰA CHỌN|NHIỀU PHƯƠNG ÁN', chunk_upper):
-                current_part = 1
-                continue
+            is_header_line = bool(re.search(r'\bPHẦN\s+(?:III|II|I|3|2|1)\b', chunk_upper)) and len(chunk.strip()) <= 120
+            if is_header_line:
+                if re.search(r'\bPHẦN\s+(?:III|3)\b|TRẢ LỜI NGẮN', chunk_upper):
+                    current_part = 3
+                    continue
+                elif ("TRẮC NGHIỆM" in chunk_upper or "NHIỀU LỰA CHỌN" in chunk_upper or "NHIỀU PHƯƠNG ÁN" in chunk_upper) and not any(k in chunk_upper for k in ["ĐÚNG SAI", "ĐÚNG - SAI", "ĐÚNG – SAI", "DUNG SAI"]):
+                    current_part = 1
+                    continue
+                elif re.search(r'\bPHẦN\s+(?:II|2)\b|ĐÚNG\s*[-–/]?\s*SAI', chunk_upper):
+                    current_part = 2
+                    continue
+                elif re.search(r'\bPHẦN\s+(?:I|1)\b|NHIỀU LỰA CHỌN|NHIỀU PHƯƠNG ÁN', chunk_upper):
+                    current_part = 1
+                    continue
 
             lines = chunk.strip().split('\n')
             # Dò bảng tab hoặc markdown pipe (|) 2 dòng liên tiếp (Dòng 1: Câu/1/2/3, Dòng 2: Chọn/A/B/C hoặc Đáp án/12/8)
+            # hoặc bảng Đúng/Sai dạng cột: a | b | c | d + các hàng số câu | Đ | S | Đ | S
             def _split_key_row(raw_line: str) -> List[str]:
                 cleaned = re.sub(r'<[^>]+>', '', raw_line).strip()
                 if '|' in cleaned and cleaned.count('|') >= 2:
@@ -439,6 +453,32 @@ def extract_answer_key_from_doc(doc, full_text: str = "") -> AnswerKeyMap:
             while li < len(lines) - 1:
                 p1 = _split_key_row(lines[li])
                 p2 = _split_key_row(lines[li + 1])
+
+                # Kiểm tra bảng Đúng/Sai dạng header [a, b, c, d] hoặc [Câu, a, b, c, d]
+                p1_lower = [c.lower() for c in p1]
+                if len(p1_lower) >= 4 and p1_lower[-4:] == ['a', 'b', 'c', 'd']:
+                    tf_row_li = li + 1
+                    parsed_tf_table = False
+                    while tf_row_li < len(lines):
+                        row_vals = _split_key_row(lines[tf_row_li])
+                        if len(row_vals) >= 5 and re.fullmatch(r'(?:Câu\s*)?\d+[\.\:\)]?', row_vals[0], re.IGNORECASE):
+                            q_num_m = re.search(r'\d+', row_vals[0])
+                            tf_vals = [v.lower() for v in row_vals[1:5]]
+                            if q_num_m and all(v in ['đ', 's', 'đúng', 'sai', 't', 'f', '✓', '✔'] for v in tf_vals):
+                                ak.set_answer(2, int(q_num_m.group(0)), {
+                                    'a': tf_vals[0] in ['đ', 'đúng', 't', '✓', '✔'],
+                                    'b': tf_vals[1] in ['đ', 'đúng', 't', '✓', '✔'],
+                                    'c': tf_vals[2] in ['đ', 'đúng', 't', '✓', '✔'],
+                                    'd': tf_vals[3] in ['đ', 'đúng', 't', '✓', '✔'],
+                                })
+                                parsed_tf_table = True
+                                tf_row_li += 1
+                                continue
+                        break
+                    if parsed_tf_table:
+                        li = tf_row_li
+                        continue
+
                 first_p1 = p1[0].lower() if p1 else ""
                 first_p2 = p2[0].lower() if p2 else ""
                 p1_is_ans = any(k in first_p1 for k in ['đáp án', 'đáp số', 'đ/a', 'chọn', 'kết quả', 'phương án'])
@@ -510,46 +550,72 @@ def extract_answer_key_from_doc(doc, full_text: str = "") -> AnswerKeyMap:
 
 def separate_answer_key_from_text(full_text: str) -> Tuple[str, str, AnswerKeyMap]:
     """
-    Phát hiện và tách khối BẢNG ĐÁP ÁN ở cuối văn bản:
+    Phát hiện và tách khối BẢNG ĐÁP ÁN ở cuối hoặc giữa văn bản:
     Trả về: (văn_bản_câu_hỏi_đã_lược_bỏ_bảng_đáp_án, văn_bản_bảng_đáp_án_gốc, AnswerKeyMap)
     Giúp AI chỉ bóc tách câu hỏi thực sự, không bị nhầm bảng đáp án thành câu hỏi.
     """
+    ak_blocks = list(re.finditer(r'\[ANSWER_KEY_START\](.*?)\[ANSWER_KEY_END\]', full_text, re.DOTALL))
+    blocks_ans_raw = "\n\n".join(b.group(1).strip() for b in ak_blocks) if ak_blocks else ""
+    working_text = re.sub(r'\[ANSWER_KEY_START\].*?\[ANSWER_KEY_END\]', '', full_text, flags=re.DOTALL).strip() if ak_blocks else full_text
+
     section_patterns = [
-        r'(?:^|\n)\s*(?:<[^>]+>\s*)*(?:[-=~_*#]{2,}\s*)?(?:BẢNG\s+ĐÁP\s+ÁN|BANG\s+DAP\s+AN|BẢNG\s+ĐÁP\s+SỐ|ANSWER\s+KEY|HƯỚNG\s+DẪN\s+CHẤM|ĐÁP\s+ÁN\s+CHI\s+TIẾT|ĐÁP\s+ÁN\s+VÀ\s+LỜI\s+GIẢI)[^\n]*(?:\n|$)',
+        r'(?:^|\n)\s*(?:<[^>]+>\s*)*(?:[-=~_*#]{2,}\s*)?(?:BẢNG\s+ĐÁP\s+ÁN|BANG\s+DAP\s+AN|BẢNG\s+ĐÁP\s+SỐ|ANSWER\s+KEY|HƯỚNG\s+DẪN\s+CHẤM|ĐÁP\s+ÁN\s+CHI\s+TIẾT|ĐÁP\s+ÁN\s+VÀ\s+LỜI\s+GIẢI|ĐÁP\s+ÁN\s+(?:TRẮC\s+NGHIỆM|LỰA\s+CHỌN))[^\n]*(?:\n|$)',
         r'(?:^|\n)\s*(?:<[^>]+>\s*)*(?:[-=~_*#]{2,}\s*)?(?:ĐÁP\s+ÁN|DAP\s+AN)\s*[:\-]?\s*(?:[-=~_*#]{2,})?\s*(?:</[^>]+>\s*)*(?:\n|$)'
     ]
-    
+
     found_pos = -1
     for p in section_patterns:
-        for m in re.finditer(p, full_text, re.IGNORECASE):
+        for m in re.finditer(p, working_text, re.IGNORECASE):
             pos = m.start()
             # Bảng đáp án nằm ở phần thân dưới tài liệu (> 20% độ dài văn bản)
-            if pos > len(full_text) * 0.2:
+            if pos > len(working_text) * 0.2:
                 if found_pos == -1 or pos < found_pos:
                     found_pos = pos
 
     if found_pos != -1:
-        tail_text = full_text[found_pos:]
-        # Kiểm tra xem sau found_pos có tiêu đề PHẦN câu hỏi mới không (bỏ qua nếu là tiêu đề phân mục của chính bảng đáp án)
-        next_sec_m = re.search(r'(?:^|\n)\s*(?:<[^>]+>\s*)*((?:PHẦN\s+(?:III|II|I|3|2|1)|(?:III|II|I)\.|\bPHẦN\s+THỨ\b)[^\n]*)', tail_text[100:], re.IGNORECASE)
-        if next_sec_m:
+        tail_text = working_text[found_pos:]
+        first_nl = tail_text.find('\n')
+        search_offset = first_nl if first_nl != -1 else len(tail_text)
+        # Kiểm tra xem sau found_pos có tiêu đề PHẦN câu hỏi mới thực sự không
+        # (bỏ qua các tiêu đề phân mục PHẦN I / II / III của chính bảng đáp án)
+        sec_iter = list(re.finditer(
+            r'(?:^|\n)\s*(?:<[^>]+>\s*)*((?:PHẦN\s+(?:IV|III|II|I|4|3|2|1)|(?:IV|III|II|I)\.|\bPHẦN\s+THỨ\b)[^\n]*)',
+            tail_text[search_offset:],
+            re.IGNORECASE
+        ))
+        for s_idx, next_sec_m in enumerate(sec_iter):
             matched_h = next_sec_m.group(1).upper()
-            if not any(k in matched_h for k in ['ĐÁP ÁN', 'DAP AN', 'LỜI GIẢI', 'HƯỚNG DẪN', 'THANG ĐIỂM']):
-                cut_end = found_pos + 100 + next_sec_m.start()
-                ans_raw = full_text[found_pos:cut_end].strip()
-                text_questions = full_text[:found_pos].strip() + "\n\n" + full_text[cut_end:].strip()
-                text_questions = re.sub(r'\[ANSWER_KEY_START\].*?\[ANSWER_KEY_END\]', '', text_questions, flags=re.DOTALL).strip()
+            if any(k in matched_h for k in ['ĐÁP ÁN', 'DAP AN', 'LỜI GIẢI', 'HƯỚNG DẪN', 'THANG ĐIỂM']):
+                continue
+            after_start = search_offset + next_sec_m.end()
+            after_end = search_offset + sec_iter[s_idx + 1].start() if s_idx + 1 < len(sec_iter) else len(tail_text)
+            sec_body = tail_text[after_start:after_end]
+            has_real_options = (
+                len(re.findall(r'(?:^|\n)\s*(?:<[^>]+>\s*)*\*?[A-D][\.\:\)]\s+\S+', sec_body)) >= 2
+                or len(re.findall(r'(?:^|\n)\s*(?:<[^>]+>\s*)*\*?[a-d][\)\.\:]\s+\S+', sec_body)) >= 2
+            )
+            has_long_q_stem = any(
+                len(qm.group(0).strip()) > 45 and not re.search(r'[a-d]\s*[\-\:\.]\s*[ĐS]\b', qm.group(0), re.IGNORECASE)
+                for qm in re.finditer(r'(?:^|\n)\s*(?:<[^>]+>\s*)*(?:Câu|Bài|Question|Q)\s*\d+[^\n]+', sec_body, re.IGNORECASE)
+            )
+            if has_real_options or has_long_q_stem:
+                cut_end = found_pos + search_offset + next_sec_m.start()
+                ans_raw = working_text[found_pos:cut_end].strip()
+                if blocks_ans_raw:
+                    ans_raw = f"{blocks_ans_raw}\n\n{ans_raw}".strip()
+                text_questions = (working_text[:found_pos].strip() + "\n\n" + working_text[cut_end:].strip()).strip()
                 ak = extract_answer_key_from_doc(None, ans_raw)
                 return text_questions, ans_raw, ak
 
-        text_questions = full_text[:found_pos].strip()
-        ans_raw = full_text[found_pos:].strip()
-        text_questions = re.sub(r'\[ANSWER_KEY_START\].*?\[ANSWER_KEY_END\]', '', text_questions, flags=re.DOTALL).strip()
+        text_questions = working_text[:found_pos].strip()
+        ans_raw = working_text[found_pos:].strip()
+        if blocks_ans_raw:
+            ans_raw = f"{blocks_ans_raw}\n\n{ans_raw}".strip()
         ak = extract_answer_key_from_doc(None, ans_raw)
-        
+
         # Chỉ tách khi thực sự tìm thấy cấu trúc bảng đáp án hợp lệ hoặc có từ khóa rõ ràng
         is_explicit_header = any(k in ans_raw.upper() for k in ["BẢNG ĐÁP ÁN", "BANG DAP AN", "ANSWER KEY", "HƯỚNG DẪN CHẤM"])
-        has_subsequent_questions = bool(re.search(r'(?:^|\n)\s*(?:<[^>]+>\s*)*(?:Câu|Bài|Question|Q)\s*\d+[\.\:\-\/\)]', tail_text[10:], re.IGNORECASE))
+        has_subsequent_questions = bool(re.search(r'(?:^|\n)\s*(?:<[^>]+>\s*)*(?:Câu|Bài|Question|Q)\s*\d+[\.\:\-\/\)]', tail_text[search_offset:], re.IGNORECASE))
         if has_subsequent_questions and len(ak) == 0:
             has_clear_ak = False
         else:
@@ -557,13 +623,9 @@ def separate_answer_key_from_text(full_text: str) -> Tuple[str, str, AnswerKeyMa
         if has_clear_ak:
             return text_questions, ans_raw, ak
 
-    # Nếu không có header từ section_patterns, kiểm tra các marker [ANSWER_KEY_START]...[ANSWER_KEY_END]
-    ak_blocks = list(re.finditer(r'\[ANSWER_KEY_START\](.*?)\[ANSWER_KEY_END\]', full_text, re.DOTALL))
     if ak_blocks:
-        ans_raw = "\n\n".join(b.group(1).strip() for b in ak_blocks)
-        text_questions = re.sub(r'\[ANSWER_KEY_START\].*?\[ANSWER_KEY_END\]', '', full_text, flags=re.DOTALL).strip()
-        ak = extract_answer_key_from_doc(None, ans_raw)
-        return text_questions, ans_raw, ak
+        ak = extract_answer_key_from_doc(None, blocks_ans_raw)
+        return working_text, blocks_ans_raw, ak
 
     # Nếu không tìm thấy header rõ ràng hoặc không có đáp án thực sự trong phần đuôi
     ak = extract_answer_key_from_doc(None, full_text)
@@ -642,6 +704,31 @@ def reconcile_quiz_with_answer_key(quiz_data: List[Dict[str, Any]], answer_key: 
 
     part_counters = {'mcq': 0, 'true_false': 0, 'short_answer': 0, 'essay': 0}
 
+    def _extract_raw_num(q_it: Dict[str, Any]):
+        rn = q_it.get("question_number")
+        if rn is None:
+            rqid = q_it.get("question_id") or q_it.get("id") or q_it.get("stt")
+            if rqid is not None:
+                try:
+                    rn = int(re.search(r'\d+', str(rqid)).group(0))
+                except Exception:
+                    pass
+        if rn is None:
+            qt = q_it.get('question', '')
+            nm = re.search(r'^(?:(?:\[|\()?\s*(?:Câu|Bài|Question|Q)\s*(\d+)|\s*(\d+)[\.\:\)])', qt, re.IGNORECASE)
+            if nm:
+                rn = int(nm.group(1) or nm.group(2))
+        return rn
+
+    raw_num_counts: Dict[Tuple[str, int], int] = {}
+    for q_it in quiz_data:
+        if not isinstance(q_it, dict):
+            continue
+        qt_bucket = q_it.get('type', 'mcq')
+        rn = _extract_raw_num(q_it)
+        if rn is not None:
+            raw_num_counts[(qt_bucket, rn)] = raw_num_counts.get((qt_bucket, rn), 0) + 1
+
     for idx, q_item in enumerate(quiz_data):
         if not isinstance(q_item, dict):
             continue
@@ -650,19 +737,7 @@ def reconcile_quiz_with_answer_key(quiz_data: List[Dict[str, Any]], answer_key: 
         linear_num = idx + 1
 
         # Cố gắng tìm số thứ tự gốc trong đề bài nếu có
-        raw_num = q_item.get("question_number")
-        if raw_num is None:
-            raw_q_id = q_item.get("question_id") or q_item.get("id") or q_item.get("stt")
-            if raw_q_id is not None:
-                try:
-                    raw_num = int(re.search(r'\d+', str(raw_q_id)).group(0))
-                except Exception:
-                    pass
-        if raw_num is None:
-            q_text = q_item.get('question', '')
-            num_m = re.search(r'^(?:(?:\[|\()?\s*(?:Câu|Bài|Question|Q)\s*(\d+)|\s*(\d+)[\.\:\)])', q_text, re.IGNORECASE)
-            if num_m:
-                raw_num = int(num_m.group(1) or num_m.group(2))
+        raw_num = _extract_raw_num(q_item)
 
         # Rà soát bảo vệ tối cao: Nếu options chứa các phương án chữ in hoa A, B, C, D -> 100% là MCQ
         opts = q_item.get('options', [])
@@ -728,6 +803,18 @@ def reconcile_quiz_with_answer_key(quiz_data: List[Dict[str, Any]], answer_key: 
             part_num=part_num,
             raw_num=raw_num
         )
+
+        has_duplicate_raw_num = raw_num is not None and raw_num_counts.get((q_type, raw_num), 0) > 1
+        existing_ca = q_item.get('correct_answer')
+        has_existing_direct_ans = (
+            not q_item.get('is_ai_suggested')
+            and (
+                (isinstance(existing_ca, dict) and len(existing_ca) > 0)
+                or (isinstance(existing_ca, str) and len(existing_ca.strip()) > 0)
+            )
+        )
+        if has_duplicate_raw_num and has_existing_direct_ans:
+            continue
 
         if official_ans is not None:
             q_item['is_ai_suggested'] = False

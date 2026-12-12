@@ -10,6 +10,28 @@ from core.docx_parser import replace_placeholders, split_merged_options
 from services.ai_service import clean_option_text, parse_tf_answer
 
 
+def _strip_trailing_subheadings(opt_text: str) -> str:
+    """Loại bỏ dòng tiêu đề mức độ nhận thức hoặc tiêu đề bảng đáp án bị dính vào cuối phương án."""
+    if not opt_text:
+        return opt_text
+    subhead_re = re.compile(
+        r'^(?:(?:\d+\.\d+|[A-D]\.|[IVX]+\.)\s*(?:Nhận\s*biết|Biết|Thông\s*hiểu|Vận\s*dụng(?:\s*cao)?)\b|(?:BẢNG\s+)?ĐÁP\s+ÁN\s+(?:TRẮC\s*NGHIỆM|LỰA\s*CHỌN|PHẦN)\b).*$',
+        re.IGNORECASE
+    )
+    lines = opt_text.splitlines()
+    while lines:
+        last_line = lines[-1].strip()
+        if not last_line:
+            lines.pop()
+            continue
+        plain_line = re.sub(r'<[^>]+>', '', last_line).strip()
+        if subhead_re.match(plain_line):
+            lines.pop()
+            continue
+        break
+    return "\n".join(lines).strip()
+
+
 def extract_explain_from_block(text: str) -> tuple:
     """
     Trích xuất lời giải từ khối văn bản chứa câu hỏi (chuẩn Bộ GD&ĐT).
@@ -209,17 +231,20 @@ def extract_questions_from_text_bulletproof(raw_text: str, image_mapping: dict =
             content = raw_text[sec_start:sec_end].strip()
 
             h_upper = header.upper()
-            if "TỰ LUẬN" in h_upper or "TU LUAN" in h_upper or re.search(r'\b(?:PHẦN\s+(?:IV|4)|IV\.)\b', h_upper):
+            if "TỰ LUẬN" in h_upper or "TU LUAN" in h_upper or re.search(r'\b(?:PHẦN\s+IV|IV\.)\b', h_upper):
                 sec_type = "essay"
                 part_num = 4
-            elif "III" in h_upper or "TRẢ LỜI NGẮN" in h_upper:
+            elif "TRẢ LỜI NGẮN" in h_upper or "TRA LOI NGAN" in h_upper or re.search(r'\b(?:PHẦN\s+III|III\.)\b', h_upper):
                 sec_type = "short_answer"
                 part_num = 3
-            elif "II" in h_upper or "ĐÚNG SAI" in h_upper or "ĐÚNG - SAI" in h_upper:
+            elif "ĐÚNG SAI" in h_upper or "ĐÚNG - SAI" in h_upper or "ĐÚNG/SAI" in h_upper or "DUNG SAI" in h_upper or re.search(r'\b(?:PHẦN\s+II|II\.)\b', h_upper):
                 sec_type = "true_false"
                 part_num = 2
-            else:
+            elif "NHIỀU LỰA CHỌN" in h_upper or "NHIỀU PHƯƠNG ÁN" in h_upper or re.search(r'\b(?:PHẦN\s+I\b|I\.)', h_upper):
                 sec_type = "mcq"
+                part_num = 1
+            else:
+                sec_type = None
                 part_num = 1
             sections.append({
                 "header": header,
@@ -410,35 +435,47 @@ def extract_questions_from_text_bulletproof(raw_text: str, image_mapping: dict =
                         opt_end = len(block)
 
                     opt_content_raw = block[opt_start:opt_end].strip()
-                    if j < len(sub_matches[:4]) - 1:
-                        last_nl = opt_content_raw.rfind('\n')
-                        if last_nl != -1:
-                            opt_content_raw = opt_content_raw[:last_nl].strip()
+                    if j == len(sub_matches[:4]) - 1:
+                        opt_content_raw = _strip_trailing_subheadings(opt_content_raw)
 
+                    opt_plain_tail = re.sub(r'</?(?:MARK|b|strong|i|u|span|font)\b[^>]*>', '', opt_content_raw, flags=re.IGNORECASE).strip()
                     m_end_tf = re.search(
                         r'(?:[\s\t\xa0]+|(?<=[;\.\:\?!]))(\[(?:ĐÚNG|DUNG|SAI|Đ|S|TRUE|FALSE|T|F)\]|\((?:Đúng|Dung|Sai|Đ|S|True|False|T|F)\)|Đúng|Sai|True|False)\s*$',
-                        opt_content_raw,
+                        opt_plain_tail,
                         re.IGNORECASE
                     )
                     trailing_tf = None
                     if m_end_tf:
                         tf_str = re.sub(r'[\[\]\(\)]', '', m_end_tf.group(1)).upper()
                         trailing_tf = True if ('Đ' in tf_str or 'D' in tf_str or 'TRUE' in tf_str or tf_str == 'T') else False
-                        opt_content_raw = opt_content_raw[:m_end_tf.start()].strip()
+                        marker_re = re.escape(m_end_tf.group(1))
+                        opt_content_raw = re.sub(
+                            rf'(?:[\s\t\xa0]+|(?<=[;\.\:\?!]))?(?:<(?:MARK|b|strong|i|u|span|font)\b[^>]*>\s*)*{marker_re}(?:\s*</(?:MARK|b|strong|i|u|span|font)>)*\s*$',
+                            '',
+                            opt_content_raw,
+                            flags=re.IGNORECASE
+                        ).strip()
                     else:
-                        m_sep_tf = re.search(r'(?:[\t\xa0]+|[\:\-–—]\s*|(?<=[;\.\:\?!])\s*)([ĐS])\s*$', opt_content_raw)
+                        m_sep_tf = re.search(r'(?:[\t\xa0]+|[\:\-–—]\s*|(?<=[;\.\:\?!])\s*)([ĐS])\s*$', opt_plain_tail)
                         if m_sep_tf:
                             trailing_tf = (m_sep_tf.group(1) == 'Đ')
-                            opt_content_raw = opt_content_raw[:m_sep_tf.start()].strip()
+                            marker_re = re.escape(m_sep_tf.group(1))
+                            opt_content_raw = re.sub(
+                                rf'(?:[\t\xa0]+|[\:\-–—]\s*|(?<=[;\.\:\?!])\s*)(?:<(?:MARK|b|strong|i|u|span|font)\b[^>]*>\s*)*{marker_re}(?:\s*</(?:MARK|b|strong|i|u|span|font)>)*\s*$',
+                                '',
+                                opt_content_raw
+                            ).strip()
 
                     clean_text, is_corr, is_fls, ext_char = clean_option_text(opt_content_raw)
                     options.append(f"{char}) {clean_text}")
-                    if is_corr:
+                    if trailing_tf is not None:
+                        opt_tf_marks[char] = trailing_tf
+                    elif is_fls and not is_corr:
+                        opt_tf_marks[char] = False
+                    elif is_corr:
                         opt_tf_marks[char] = True
                     elif is_fls:
                         opt_tf_marks[char] = False
-                    elif trailing_tf is not None:
-                        opt_tf_marks[char] = trailing_tf
 
                 if explicit_ans:
                     tf_dict = explicit_ans
@@ -521,6 +558,8 @@ def extract_questions_from_text_bulletproof(raw_text: str, image_mapping: dict =
                     opt_start = opt_m.end()
                     opt_end = mcq_matches[j+1].start() if j+1 < len(mcq_matches) else len(block)
                     opt_content_raw = block[opt_start:opt_end].strip()
+                    if j == len(mcq_matches[:4]) - 1:
+                        opt_content_raw = _strip_trailing_subheadings(opt_content_raw)
 
                     prefix_raw = opt_m.group(1)
                     full_opt_text = prefix_raw + " " + opt_content_raw
@@ -577,6 +616,8 @@ def extract_questions_from_text_bulletproof(raw_text: str, image_mapping: dict =
                         start = mcq_matches[k_idx].start()
                         end = mcq_matches[k_idx+1].start() if k_idx+1 < len(mcq_matches) else len(block)
                         raw_k = block[start:end]
+                        if k_idx == len(mcq_matches[:4]) - 1:
+                            raw_k = _strip_trailing_subheadings(raw_k)
                         cleaned_k = re.sub(r'<(?:b|strong)\b[^>]*>\s*</(?:b|strong)>', '', raw_k, flags=re.IGNORECASE)
                         cleaned_k = re.sub(r'\*\*\s*\*\*', '', cleaned_k)
                         content_after_marker = re.sub(r'^\s*(?:<(?:b|strong)\b[^>]*>\s*)*\*?[A-Fa-f][\.\:\)](?:\s*</(?:b|strong)>)*\s*', '', cleaned_k.strip(), flags=re.IGNORECASE)

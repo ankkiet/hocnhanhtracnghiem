@@ -643,7 +643,7 @@ def test_editor_status_bar_responsiveness_and_cache_buster():
         html = f.read()
 
     # Phải có cache buster mới (không dùng bản cũ 20261112)
-    assert 'href="/editor.css?v=20261115_mac_statusbar_v2"' in html
+    assert 'href="/editor.css?v=20261212_exam_navy3_v1"' in html
 
     # Thẻ editorStatusBar phải có thuộc tính inline chống vỡ layout khi mạng chậm hoặc chưa nạp kịp CSS
     assert 'id="editorStatusBar"' in html

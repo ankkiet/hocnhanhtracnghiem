@@ -458,6 +458,82 @@ def clean_subscripts_and_formulas(text: str) -> str:
 
 
 
+INLINE_BALANCE_TAG_RE = re.compile(r'<(/?)(b|strong|i|em|u|s|sub|sup)\b([^>]*)>', re.IGNORECASE)
+
+
+def balance_inline_html_tags(text: str) -> str:
+    """Cân bằng thẻ định dạng inline (b, strong, i, em, u, s, sub, sup): xóa thẻ đóng mồ côi và tự đóng thẻ hở."""
+    if not text or not isinstance(text, str) or '<' not in text:
+        return text
+
+    out: List[str] = []
+    stack: List[str] = []
+    last_pos = 0
+
+    for m in INLINE_BALANCE_TAG_RE.finditer(text):
+        out.append(text[last_pos:m.start()])
+        is_close = bool(m.group(1))
+        tag_name = m.group(2).lower()
+        attrs = m.group(3) or ''
+
+        if not is_close:
+            if attrs.strip().endswith('/'):
+                out.append(m.group(0))
+            else:
+                stack.append(tag_name)
+                out.append(m.group(0))
+        else:
+            if tag_name in stack:
+                idx = len(stack) - 1 - stack[::-1].index(tag_name)
+                while len(stack) - 1 > idx:
+                    inner_tag = stack.pop()
+                    out.append(f'</{inner_tag}>')
+                stack.pop()
+                out.append(m.group(0))
+            # Thẻ đóng mồ côi không có thẻ mở tương ứng -> bỏ qua
+        last_pos = m.end()
+
+    out.append(text[last_pos:])
+    while stack:
+        out.append(f'</{stack.pop()}>')
+
+    result = ''.join(out)
+    for _ in range(2):
+        result = re.sub(r'<(b|strong|i|em|u|s)\b[^>]*>\s*</\1>', '', result, flags=re.IGNORECASE)
+    return result
+
+
+def strip_outer_whole_bold(text: str) -> str:
+    """Gỡ bỏ cặp <b>...</b> hoặc <strong>...</strong> chỉ khi bao trùm toàn bộ chuỗi từ đầu đến cuối."""
+    if not text or not isinstance(text, str):
+        return text
+
+    current = text.strip()
+    bold_tag_re = re.compile(r'<(/?)(b|strong)\b[^>]*>', re.IGNORECASE)
+    while current:
+        m_open = re.match(r'^<(b|strong)\b[^>]*>', current, re.IGNORECASE)
+        if not m_open:
+            break
+        depth = 0
+        matched_close_start = -1
+        matched_end = -1
+        for m in bold_tag_re.finditer(current):
+            is_close = bool(m.group(1))
+            if not is_close:
+                depth += 1
+            else:
+                depth -= 1
+                if depth == 0:
+                    matched_close_start = m.start()
+                    matched_end = m.end()
+                    break
+        if matched_end == len(current) and matched_close_start >= m_open.end():
+            current = current[m_open.end():matched_close_start].strip()
+        else:
+            break
+    return current
+
+
 def clean_question_prefix(text: str) -> str:
     """Loại bỏ tiền tố 'Câu 1:', 'Câu 1.', 'Bài 1:', '1.', '[Câu 1]' khỏi nội dung câu hỏi, đồng thời cân bằng các thẻ đóng mở HTML."""
     if not text or not isinstance(text, str):
@@ -478,14 +554,16 @@ def clean_question_prefix(text: str) -> str:
             flags=re.IGNORECASE
         )
 
-    # Cân bằng thẻ đóng mồ côi nếu mở đầu bằng một thẻ đóng (ví dụ: Acid linoleic (LA)</b>)
+    # Chỉ khôi phục thẻ mở i/em/u nếu mở đầu bằng thẻ đóng, không tự bọc <b> toàn câu khi cắt <b>Câu X.
     first_close = re.search(r'</([a-zA-Z0-9]+)>', cleaned)
     first_open = re.search(r'<([a-zA-Z0-9]+)(?:\s+[^>]*)?>', cleaned)
     if first_close and (not first_open or first_close.start() < first_open.start()):
         tag = first_close.group(1).lower()
-        if tag in ['b', 'strong', 'i', 'em', 'u']:
+        if tag in ['i', 'em', 'u']:
             cleaned = f'<{tag}>{cleaned}'
 
+    cleaned = balance_inline_html_tags(cleaned)
+    cleaned = strip_outer_whole_bold(cleaned)
     return cleaned.strip()
 
 
@@ -506,6 +584,8 @@ def clean_option_text(opt: str) -> tuple:
         return "", False, False, ""
 
     opt_str = str(opt).strip()
+
+    opt_plain = re.sub(r'</?(?:MARK|b|strong|i|u|span|font)\b[^>]*>', '', opt_str, flags=re.IGNORECASE).strip()
 
     # 1. Phát hiện đánh dấu Đúng theo chuẩn Bộ GD&ĐT và chuẩn HocNhanhTN
     has_leading_asterisk = bool(re.match(r'^\s*[\(\[]?\s*\*\s*[A-Fa-f\d]', opt_str) or re.match(r'^\s*\*\s*[\(\[]?[A-Fa-f\d]', opt_str))
@@ -531,29 +611,37 @@ def clean_option_text(opt: str) -> tuple:
     has_phonetic_underline = bool(re.search(r'\b\w+<u>\w+</u>|\b\w*<u>[a-zA-Z]{1,2}</u>\w+\b', opt_str))
     has_underline_tag = bool(re.search(r'</?u>', opt_str, re.IGNORECASE)) and not has_phonetic_underline
     has_star = '*' in opt_str[:15]
-    has_tick = any(c in opt_str for c in ['✓', '✔', '☑'])
+    has_tick = any(c in opt_plain for c in ['✓', '✔', '☑'])
 
-    has_correct_tag = bool(re.search(r'\[(ĐÚNG|DUNG|Đ|TRUE|T)\]|\((Đúng|Dung|Đ|True|T)\)|✓|✔|☑', opt_str, re.IGNORECASE))
-    is_correct = has_leading_asterisk or has_underline_marker or has_mark_prefix or has_correct_tag or has_mark_tag or has_underline_tag or has_star or has_tick
+    # Phát hiện nhãn chữ tường minh trên opt_plain (ưu tiên cao hơn tín hiệu màu/thẻ <MARK>)
+    has_explicit_true = bool(re.search(r'\[(ĐÚNG|DUNG|Đ|TRUE|T)\]|\((Đúng|Dung|Đ|True|T)\)|✓|✔|☑', opt_plain, re.IGNORECASE))
+    has_explicit_false = bool(re.search(r'\[(SAI|S|FALSE|F)\]|\((Sai|S|False|F)\)|✗|✘', opt_plain, re.IGNORECASE))
 
-        # Phát hiện đánh dấu ở cuối dòng (ví dụ \tĐ, \tS, - Đ, - S, - Đúng, - Sai, : Đúng, : Sai)
-    trailing_corr_m = re.search(r'(?:[\t\|]|[\-–—\:\;]\s*|\s{2,}|\s*-\s*|\s*:\s*)(Đúng|ĐÚNG|DUNG|dung|Đ)\s*$', opt_str, re.IGNORECASE)
-    trailing_fls_m = re.search(r'(?:[\t\|]|[\-–—\:\;]\s*|\s{2,}|\s*-\s*|\s*:\s*)(Sai|SAI|S)\s*$', opt_str, re.IGNORECASE)
+    # Phát hiện đánh dấu ở cuối dòng (ví dụ \tĐ, \tS, - Đ, - S, - Đúng, - Sai, : Đúng, : Sai)
+    trailing_corr_m = re.search(r'(?:[\t\|]|[\-–—\:\;]\s*|\s{2,}|\s*-\s*|\s*:\s*)(Đúng|ĐÚNG|DUNG|dung|Đ)\s*$', opt_plain, re.IGNORECASE)
+    trailing_fls_m = re.search(r'(?:[\t\|]|[\-–—\:\;]\s*|\s{2,}|\s*-\s*|\s*:\s*)(Sai|SAI|S)\s*$', opt_plain, re.IGNORECASE)
 
-    has_correct_tag = bool(re.search(r'\[(ĐÚNG|DUNG|Đ|TRUE|T)\]|\((Đúng|Dung|Đ|True|T)\)|✓|✔|☑', opt_str, re.IGNORECASE))
-    is_correct = has_leading_asterisk or has_underline_marker or has_mark_prefix or has_correct_tag or has_mark_tag or has_underline_tag or has_star or has_tick or bool(trailing_corr_m)
+    explicit_t = has_explicit_true or bool(trailing_corr_m)
+    explicit_f = has_explicit_false or bool(trailing_fls_m)
 
-    is_false = bool(re.search(r'\[(SAI|S|FALSE|F)\]|\((Sai|S|False|F)\)|✗|✘', opt_str, re.IGNORECASE)) or bool(trailing_fls_m)
-
-    if trailing_fls_m:
+    if explicit_f and not explicit_t:
         is_correct = False
         is_false = True
-    elif trailing_corr_m:
+    elif explicit_t and not explicit_f:
         is_correct = True
         is_false = False
+    else:
+        is_correct = has_leading_asterisk or has_underline_marker or has_mark_prefix or has_mark_tag or has_underline_tag or has_star or has_tick
+        is_false = explicit_f
+        if trailing_fls_m:
+            is_correct = False
+            is_false = True
+        elif trailing_corr_m:
+            is_correct = True
+            is_false = False
 
     # Phát hiện đánh dấu Đúng/Sai dạng [ Đúng / Sai ] - ĐÚNG / SAI
-    tf_bracket_tag = re.search(r'\[\s*(?:Đúng|Đ)\s*[/|\\]\s*(?:Sai|S)\s*\](?:\s*[\-–—\:]\s*(ĐÚNG|SAI|Đ|S|True|False))?', opt_str, re.IGNORECASE)
+    tf_bracket_tag = re.search(r'\[\s*(?:Đúng|Đ)\s*[/|\\]\s*(?:Sai|S)\s*\](?:\s*[\-–—\:]\s*(ĐÚNG|SAI|Đ|S|True|False))?', opt_plain, re.IGNORECASE)
     if tf_bracket_tag:
         tag_val = (tf_bracket_tag.group(1) or '').upper()
         if tag_val in ['ĐÚNG', 'Đ', 'TRUE']:
@@ -566,6 +654,8 @@ def clean_option_text(opt: str) -> tuple:
     # 2. Xóa các thẻ đánh dấu explicit [ĐÚNG], [SAI], [ Đúng / Sai ], checkmarks và đánh dấu Đ/S ở đuôi
     cleaned = re.sub(r'\[\s*(?:Đúng|Đ)\s*[/|\\]\s*(?:Sai|S)\s*\](?:\s*[\-–—\:]\s*(?:ĐÚNG|SAI|Đ|S|True|False))?', '', opt_str, flags=re.IGNORECASE).strip()
     cleaned = re.sub(r'\[(ĐÚNG|DUNG|SAI|Đ|S|TRUE|FALSE|T|F)\]|\((Đúng|Dung|Sai|Đ|S|True|False|T|F)\)|✓|✔|✗|✘', '', cleaned, flags=re.IGNORECASE).strip()
+    for _ in range(3):
+        cleaned = re.sub(r'<(MARK|b|strong|i|u|span|font)\b[^>]*>\s*</\1>', '', cleaned, flags=re.IGNORECASE).strip()
     if trailing_corr_m:
         cleaned = re.sub(r'(?:[\t\|]|[\-–—\:\;]\s*|\s{2,}|\s*-\s*|\s*:\s*)(?:Đúng|ĐÚNG|DUNG|dung|Đ)\s*$', '', cleaned, flags=re.IGNORECASE).strip()
     if trailing_fls_m:
@@ -853,13 +943,13 @@ def normalize_question_data(item: Dict[str, Any], use_ai: bool = True) -> Dict[s
     q_clean = clean_question_prefix(raw_q)
     # Loại bỏ thẻ MARK khỏi nội dung câu hỏi để tránh tự động highlight màu nền
     q_cleaned = re.sub(r'</?MARK>', '', (q_clean or raw_q), flags=re.IGNORECASE)
-    item["question"] = clean_subscripts_and_formulas(q_cleaned)
+    item["question"] = strip_outer_whole_bold(balance_inline_html_tags(clean_subscripts_and_formulas(q_cleaned)))
 
     # 3. Chuẩn hóa group_title & explain
     if "group_title" in item:
         gt = str(item.get("group_title", "")).strip()
         item["group_title"] = clean_subscripts_and_formulas(gt)
-    item["explain"] = clean_subscripts_and_formulas(str(item.get("explain", ""))).strip()
+    item["explain"] = balance_inline_html_tags(clean_subscripts_and_formulas(str(item.get("explain", "")))).strip()
 
     raw_type = str(item.get("type", "")).lower().strip()
 
@@ -1025,7 +1115,7 @@ def normalize_question_data(item: Dict[str, Any], use_ai: bool = True) -> Dict[s
             clean_text, is_corr, is_fls, ext_char = clean_option_text(opt)
             if not clean_text and ('<img' in str(opt).lower() or '[img_' in str(opt).lower()):
                 clean_text = re.sub(r'^\s*[\(\[]?[a-d][\)\.\:\-\]\/]\s*', '', str(opt), flags=re.IGNORECASE).strip()
-            clean_text = clean_subscripts_and_formulas(clean_text)
+            clean_text = balance_inline_html_tags(clean_subscripts_and_formulas(clean_text))
 
             char_key = ['a', 'b', 'c', 'd'][idx]
 
@@ -1033,7 +1123,11 @@ def normalize_question_data(item: Dict[str, Any], use_ai: bool = True) -> Dict[s
 
             normalized_options.append(f"{pref}{clean_text}")
 
-            if is_corr:
+            if is_fls and not is_corr:
+
+                opt_tf_marks[char_key] = False
+
+            elif is_corr:
 
                 opt_tf_marks[char_key] = True
 
@@ -1164,7 +1258,7 @@ def normalize_question_data(item: Dict[str, Any], use_ai: bool = True) -> Dict[s
             clean_text, is_corr, _, ext_char = clean_option_text(opt)
             if not clean_text and ('<img' in str(opt).lower() or '[img_' in str(opt).lower()):
                 clean_text = re.sub(r'^\s*[\(\[]?[A-Fa-f\d][\)\.\:\-\]\/]\s*', '', str(opt), flags=re.IGNORECASE).strip()
-            clean_text = clean_subscripts_and_formulas(clean_text)
+            clean_text = balance_inline_html_tags(clean_subscripts_and_formulas(clean_text))
 
             pref = prefixes[idx] if idx < len(prefixes) else ""
 
@@ -1272,7 +1366,7 @@ def chunk_marked_text(marked_text: str, questions_per_chunk: int = 15) -> List[s
 
     """Chia nhỏ văn bản dựa trên các mốc câu hỏi để chống quá tải RAM và giới hạn token AI."""
 
-    q_regex = r'(?:^|\n)\s*(?:Câu|Bài|Question|Q)\s*\d+\s*[\.\:\-\)]|(?:^|\n)\s*\d+\s*[\.\:\)]'
+    q_regex = r'(?:^|\n)\s*(?:<[^>]+>\s*)*(?:Câu|Bài|Question|Q)\s*\d+\s*[\.\:\-\)]|(?:^|\n)\s*(?:<[^>]+>\s*)*\d+[\.\:\)](?=\s|<|$)'
 
     matches = list(re.finditer(q_regex, marked_text, re.IGNORECASE))
 
@@ -1736,7 +1830,7 @@ async def generate_mcq_with_gemini(
     num_keys = max(1, len(valid_keys))
 
     # Đếm số câu hỏi sơ bộ trong văn bản để chia đều khối lượng công việc cho các API Key
-    q_regex = r'(?:^|\n)\s*(?:Câu|Bài|Question|Q)\s*\d+\s*[\.\:\-\)]|(?:^|\n)\s*\d+\s*[\.\:\)]'
+    q_regex = r'(?:^|\n)\s*(?:<[^>]+>\s*)*(?:Câu|Bài|Question|Q)\s*\d+\s*[\.\:\-\)]|(?:^|\n)\s*(?:<[^>]+>\s*)*\d+[\.\:\)](?=\s|<|$)'
     detected_count = len(re.findall(q_regex, marked_text, re.IGNORECASE))
 
     # Tối ưu kích thước từng phần (chunk) theo số lượng Worker (API Keys):
@@ -1781,7 +1875,7 @@ async def generate_mcq_with_gemini(
         "Tuyệt đối KHÔNG tự ý giải lại đề để thay đổi đáp án của tác giả. "
         "5. QUY TẮC BẮT BUỘC PHÂN BIỆT 3 DẠNG CÂU HỎI (CHUẨN GDPT 2018):\n"
         "   - CÂU TRẮC NGHIỆM NHIỀU LỰA CHỌN (type: 'mcq'): BẮT BUỘC có các lựa chọn bắt đầu bằng CHỮ IN HOA 'A.', 'B.', 'C.', 'D.' (hoặc 'A)', 'B)', 'C)', 'D)'). Thí sinh chọn 1 trong 4 lựa chọn. BẮT BUỘC gán type: 'mcq', 'options': ['A. ...', 'B. ...', 'C. ...', 'D. ...'], 'correct_answer': 'X. ...' (chuỗi, ví dụ 'A. Lựa chọn 1'). TUYỆT ĐỐI KHÔNG GÁN type: 'true_false' và KHÔNG ĐƯỢC gán correct_answer dạng object/dict!\n"
-        "   - CÂU TRẮC NGHIỆM ĐÚNG / SAI (type: 'true_false'): BẮT BUỘC có 4 ý/mệnh đề bắt đầu bằng CHỮ THƯỜNG 'a)', 'b)', 'c)', 'd)' (hoặc 'a.', 'b.', 'c.', 'd.'). Mỗi ý được đánh giá Đúng hoặc Sai độc lập. BẮT BUỘC gán type: 'true_false', 'options': ['a) ...', 'b) ...', 'c) ...', 'd) ...'], 'correct_answer': {'a': bool, 'b': bool, 'c': bool, 'd': bool}. Khi phương án hoặc nội dung được gạch chân (thẻ <u>), tô đỏ/highlight (thẻ <MARK>), hoặc có dấu *, ý đó là Đúng (true), các ý KHÔNG có dấu hiệu là Sai (false). Hỗ trợ đầy đủ tiền tố ma trận [0, NB], [1, TH], [2, VD], [3, VDC] trong các ý. TUYỆT ĐỐI KHÔNG GÁN type: 'mcq' và KHÔNG GÁN type: 'short_answer'!\n"
+        "   - CÂU TRẮC NGHIỆM ĐÚNG / SAI (type: 'true_false'): BẮT BUỘC có 4 ý/mệnh đề bắt đầu bằng CHỮ THƯỜNG 'a)', 'b)', 'c)', 'd)' (hoặc 'a.', 'b.', 'c.', 'd.'). Mỗi ý được đánh giá Đúng hoặc Sai độc lập. BẮT BUỘC gán type: 'true_false', 'options': ['a) ...', 'b) ...', 'c) ...', 'd) ...'], 'correct_answer': {'a': bool, 'b': bool, 'c': bool, 'd': bool}. Nếu cuối mệnh đề có ghi tường minh (Đ)/(Đúng) hoặc (S)/(Sai), BẮT BUỘC ưu tiên đúng theo nhãn chữ (Đ)/(S) đó (tuyệt đối không đổi (S) thành true chỉ vì định dạng màu/thẻ). Khi không có nhãn chữ, nếu phương án hoặc nội dung được gạch chân (thẻ <u>), tô đỏ/highlight (thẻ <MARK>), hoặc có dấu *, ý đó là Đúng (true), các ý KHÔNG có dấu hiệu là Sai (false). Hỗ trợ đầy đủ tiền tố ma trận [0, NB], [1, TH], [2, VD], [3, VDC] trong các ý. TUYỆT ĐỐI KHÔNG GÁN type: 'mcq' và KHÔNG GÁN type: 'short_answer'!\n"
         "   - CÂU TRẢ LỜI NGẮN (short_answer): CHỈ DÀNH RIÊNG cho câu tự luận/tính toán điền một đáp số duy nhất (số nguyên, số thập phân, phân số, tọa độ hoặc từ ngắn), options: []. TUYỆT ĐỐI KHÔNG DÙNG CHO CÂU CÓ CÁC PHƯƠNG ÁN A, B, C, D HOẶC CÁC Ý a, b, c, d.\n"
         f"Trả về kết quả dưới dạng JSON array duy nhất.{img_reminder}"
     )
@@ -1842,7 +1936,7 @@ async def generate_mcq_with_gemini(
                - QUY TẮC XÁC ĐỊNH ĐÁP ÁN ĐÚNG/SAI CHUẨN HocNhanhTN:
                  + Cách 1: Căn cứ Bảng đáp án tổng hợp (sau chữ HẾT) hoặc Bảng đáp án chính thức được cung cấp ở trên.
                  + Cách 2: Bảng đáp án riêng đặt ngay dưới từng câu hỏi (cột Đúng / Sai có dấu x, v, 1, ✓; hoặc hàng a, b, c, d với Đ, S).
-                 + Cách 3: Gạch chân (thẻ <u>) hoặc highlight/tô màu đỏ/nền (thẻ <MARK>) hoặc dấu * hoặc dấu tick (✓, ✔, ☑) trực tiếp ở ký hiệu HOẶC ở nội dung mệnh đề:
+                 + Cách 3: Nếu cuối mệnh đề có ghi tường minh (Đ)/(Đúng) hoặc (S)/(Sai), BẮT BUỘC ưu tiên đúng theo nhãn chữ (Đ)/(S) đó (tuyệt đối không đổi (S) thành true chỉ vì định dạng màu/thẻ). Nếu không có nhãn chữ, xét gạch chân (thẻ <u>) hoặc highlight/tô màu đỏ/nền (thẻ <MARK>) hoặc dấu * hoặc dấu tick (✓, ✔, ☑) trực tiếp ở ký hiệu HOẶC ở nội dung mệnh đề:
                    * Mệnh đề CÓ bất kỳ dấu hiệu đánh dấu nào trên -> ĐÚNG (true)
                    * Mệnh đề KHÔNG CÓ dấu hiệu đánh dấu -> SAI (false)
                - Trong 'options', làm sạch các thẻ <MARK>, <u> và dấu * để hiển thị chuẩn đẹp.
@@ -1900,65 +1994,79 @@ async def generate_mcq_with_gemini(
             {chunk}
             """
 
-        try:
-            from services.ai_orchestrator import call_ai_for_task
+        from services.ai_orchestrator import call_ai_for_task
 
-            response = await call_ai_for_task(
-                task_type="mcq_extract",
-                prompt=prompt,
-                api_keys=chunk_keys,
-                system_instruction=system_instruction,
-                thinking_budget=0
-            )
+        for attempt in range(2):
+            if abort_event.is_set():
+                return None
+            try:
+                response = await call_ai_for_task(
+                    task_type="mcq_extract",
+                    prompt=prompt,
+                    api_keys=chunk_keys,
+                    system_instruction=system_instruction,
+                    thinking_budget=0
+                )
 
-            raw_text = response.text
-            # Khôi phục lại placeholder ảnh mà AI có thể đã viết sai
-            raw_text = restore_image_placeholders(raw_text)
-            fixed_raw = fix_json_latex_escapes(raw_text)
-            parsed_json = None
+                raw_text = response.text
+                # Khôi phục lại placeholder ảnh mà AI có thể đã viết sai
+                raw_text = restore_image_placeholders(raw_text)
+                fixed_raw = fix_json_latex_escapes(raw_text)
+                parsed_json = None
 
-            if json_repair is not None:
-                try:
-                    parsed_json = json_repair.loads(fixed_raw)
-                except Exception:
+                if json_repair is not None:
                     try:
-                        parsed_json = json_repair.loads(raw_text)
+                        parsed_json = json_repair.loads(fixed_raw)
+                    except Exception:
+                        try:
+                            parsed_json = json_repair.loads(raw_text)
+                        except Exception:
+                            pass
+
+                if parsed_json is None:
+                    match = re.search(r'\[\s*\{.*\}\s*\]', fixed_raw, re.DOTALL)
+                    json_text = match.group(0) if match else fixed_raw
+                    try:
+                        parsed_json = json.loads(json_text, strict=False)
                     except Exception:
                         pass
 
-            if parsed_json is None:
-                match = re.search(r'\[\s*\{.*\}\s*\]', fixed_raw, re.DOTALL)
-                json_text = match.group(0) if match else fixed_raw
-                try:
-                    parsed_json = json.loads(json_text, strict=False)
-                except Exception:
-                    pass
-
-            # Nếu AI trả về bọc trong Object {"questions": [...]}, tự động trích xuất danh sách
-            if isinstance(parsed_json, dict):
-                for k in ["questions", "data", "quiz", "result", "items", "cau_hoi", "list"]:
-                    if isinstance(parsed_json.get(k), list):
-                        parsed_json = parsed_json[k]
-                        break
-                else:
-                    if "question" in parsed_json:
-                        parsed_json = [parsed_json]
+                # Nếu AI trả về bọc trong Object {"questions": [...]}, tự động trích xuất danh sách
+                if isinstance(parsed_json, dict):
+                    for k in ["questions", "data", "quiz", "result", "items", "cau_hoi", "list"]:
+                        if isinstance(parsed_json.get(k), list):
+                            parsed_json = parsed_json[k]
+                            break
                     else:
-                        parsed_json = []
+                        if "question" in parsed_json:
+                            parsed_json = [parsed_json]
+                        else:
+                            parsed_json = []
 
-            if isinstance(parsed_json, list):
-                norm_questions = [normalize_question_data(q) for q in parsed_json if isinstance(q, dict)]
-                return reinject_missing_image_placeholders(chunk, norm_questions)
-            return None
+                if isinstance(parsed_json, list) and len(parsed_json) > 0:
+                    norm_questions = [normalize_question_data(q) for q in parsed_json if isinstance(q, dict)]
+                    if norm_questions:
+                        return reinject_missing_image_placeholders(chunk, norm_questions)
+                logger.warning(f"Chunk {idx + 1} (lần {attempt + 1}) trả về JSON rỗng hoặc không hợp lệ.")
+            except Exception as e:
+                last_chunk_error = e
+                logger.warning(f"Lỗi khi xử lý chunk {idx + 1} (lần {attempt + 1}): {e}")
+                err_str = str(e).lower()
+                is_fatal = isinstance(e, GeminiAPIException) or any(k in err_str for k in ["429", "quota", "invalid", "not valid", "no api key", "chưa cấu hình", "tất cả các key"])
+                if is_fatal:
+                    abort_event.set()
+                    return None
 
-        except Exception as e:
-            last_chunk_error = e
-            logger.warning(f"Lỗi khi xử lý chunk {idx + 1}: {e}")
-            err_str = str(e).lower()
-            is_fatal = isinstance(e, GeminiAPIException) or any(k in err_str for k in ["429", "quota", "invalid", "not valid", "no api key", "chưa cấu hình", "tất cả các key"])
-            if is_fatal:
-                abort_event.set()
-            return None
+        if not abort_event.is_set() and re.search(r'(?:Câu|Bài|Question)\s*\d+', chunk, re.IGNORECASE):
+            try:
+                from core.text_parser import extract_questions_from_text_bulletproof
+                fallback_qs = extract_questions_from_text_bulletproof(chunk)
+                if fallback_qs:
+                    logger.info(f"Chunk {idx + 1} tự động cứu hộ bằng Regex nội bộ ({len(fallback_qs)} câu).")
+                    return [normalize_question_data(q, use_ai=False) for q in fallback_qs]
+            except Exception as fb_err:
+                logger.warning(f"Fallback chunk {idx + 1} thất bại: {fb_err}")
+        return None
 
     # Thiết lập Multi-Key Worker Pool song song:
     # 1 key: 2 luồng, 2 keys: 4 luồng, 3 keys: 6 luồng, >= 4 keys: tối đa 8 luồng

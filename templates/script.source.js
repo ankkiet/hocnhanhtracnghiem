@@ -10926,9 +10926,54 @@ function dataToEditorText(data) {
 
 function cleanEditorClosingTags(text) {
     if (!text) return '';
-    return text.replace(/(?:\s*<\/(?:div|p|span|b|strong|u|font|mark|i|em)>)+$/gi, '')
-               .replace(/^(?:\s*<\/(?:div|p|span|b|strong|u|font|mark|i|em)>)+/gi, '')
-               .trim();
+    let s = String(text)
+        .replace(/^(?:\s*<\/(?:div|p)>\s*)+/gi, '')
+        .replace(/(?:\s*<\/(?:div|p)>\s*)+$/gi, '')
+        .trim();
+    if (!s || !s.includes('<')) return s;
+
+    const inlineTagRe = /<(\/?)(b|strong|i|em|u|s|sub|sup|mark|span|font)\b([^>]*)>/gi;
+    const stack = [];
+    let out = '';
+    let lastPos = 0;
+    let m;
+
+    while ((m = inlineTagRe.exec(s)) !== null) {
+        out += s.slice(lastPos, m.index);
+        const isClose = !!m[1];
+        const tagName = m[2].toLowerCase();
+        const attrs = m[3] || '';
+
+        if (!isClose) {
+            if (/\s*\/\s*$/.test(attrs)) {
+                out += m[0];
+            } else {
+                stack.push(tagName);
+                out += m[0];
+            }
+        } else {
+            const idx = stack.lastIndexOf(tagName);
+            if (idx !== -1) {
+                while (stack.length - 1 > idx) {
+                    const innerTag = stack.pop();
+                    out += `</${innerTag}>`;
+                }
+                stack.pop();
+                out += m[0];
+            }
+        }
+        lastPos = inlineTagRe.lastIndex;
+    }
+
+    out += s.slice(lastPos);
+    while (stack.length > 0) {
+        out += `</${stack.pop()}>`;
+    }
+
+    for (let pass = 0; pass < 2; pass++) {
+        out = out.replace(/<(b|strong|i|em|u|s|mark|span|font)\b[^>]*>\s*<\/\1>/gi, '');
+    }
+    return out.trim();
 }
 
 function parseEditorText(text, existingData = null) {

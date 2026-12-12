@@ -236,11 +236,17 @@ def get_auto_numbering_prefix(para, doc, counters: dict) -> str:
         pass
 
     if numFmt == "lowerLetter":
+        if counters.get('last_sub_numId') != numId:
+            counters['sub'] = 0
+            counters['last_sub_numId'] = numId
         counters['sub'] = counters.get('sub', 0) + 1
         delim = ")" if ")" in lvlText else "."
         char = chr(ord('a') + (counters['sub'] - 1) % 26)
         return f"{char}{delim} "
     elif numFmt == "upperLetter":
+        if counters.get('last_opt_numId') != numId:
+            counters['opt'] = 0
+            counters['last_opt_numId'] = numId
         counters['opt'] = counters.get('opt', 0) + 1
         delim = ")" if ")" in lvlText else "."
         char = chr(ord('A') + (counters['opt'] - 1) % 26)
@@ -256,15 +262,22 @@ def get_auto_numbering_prefix(para, doc, counters: dict) -> str:
         # thì tiền tố danh sách này thực chất là phương án A (hoặc a), KHÔNG PHẢI là số thứ tự câu hỏi 1. hay Câu 1!
         raw_p_text = para.text or ""
         if re.search(r'(?:\s+|^)[B-F][\.\:\)]', raw_p_text):
+            if counters.get('last_opt_numId') != numId:
+                counters['opt'] = 0
+                counters['last_opt_numId'] = numId
             counters['opt'] = counters.get('opt', 0) + 1
             return "A. "
         if re.search(r'(?:\s+|^)[b-d][\)\.\:]', raw_p_text):
+            if counters.get('last_sub_numId') != numId:
+                counters['sub'] = 0
+                counters['last_sub_numId'] = numId
             counters['sub'] = counters.get('sub', 0) + 1
             return "a) "
 
         if "câu" in lvlText.lower() or "bài" in lvlText.lower():
             counters['q'] = counters.get('q', 0) + 1
             counters['opt'] = 0
+            counters['sub'] = 0
             delim = ":" if ":" in lvlText else "."
             return f"Câu {counters['q']}{delim} "
         else:
@@ -1330,17 +1343,30 @@ def _process_p_element(p_element, doc, counters: dict, image_mapping: dict) -> s
 
     para = Paragraph(p_element, doc._body)
 
-    raw_text = "".join(node.text for node in para._element.iter() if node.tag.endswith('}t') and node.text)
+    raw_text = "".join(
+        node.text
+        for node in para._element.xpath('.//*[local-name()="t" and not(ancestor::*[local-name()="Fallback"])]')
+        if node.text
+    )
 
     has_text = bool(raw_text.strip())
 
-    has_media = bool(para._element.xpath('.//*[local-name()="drawing" or local-name()="pict" or local-name()="object" or local-name()="oMath"]'))
+    has_media = bool(para._element.xpath('.//*[(local-name()="drawing" or local-name()="pict" or local-name()="object" or local-name()="oMath") and not(ancestor::*[local-name()="Fallback"])]'))
 
     if not has_text and not has_media:
 
         return ""
 
+    raw_strip = raw_text.strip()
+    if re.match(r'^\s*(?:Câu\s*hỏi|Câu|Bài|Question|Q)\s*\d+', raw_strip, re.IGNORECASE):
+        counters['opt'] = 0
+        counters['sub'] = 0
 
+    is_heading_para = bool(
+        RE_GROUP_TITLE.match(raw_strip)
+        or re.match(r'^\s*(?:\d+\.\d+|[A-D]\.|[IVX]+\.)\s*(?:Nhận\s*biết|Biết|Thông\s*hiểu|Vận\s*dụng(?:\s*cao)?)\b', raw_strip, re.IGNORECASE)
+        or re.match(r'^\s*(?:BẢNG\s+)?ĐÁP\s+ÁN\b', raw_strip, re.IGNORECASE)
+    )
 
     para_text = ""
 
@@ -1348,7 +1374,7 @@ def _process_p_element(p_element, doc, counters: dict, image_mapping: dict) -> s
 
     if prefix:
 
-        para_text_strip = raw_text.strip()
+        para_text_strip = raw_strip
 
         is_numbering_text = RE_NUMBERING.match(para_text_strip)
 
@@ -1361,6 +1387,10 @@ def _process_p_element(p_element, doc, counters: dict, image_mapping: dict) -> s
 
 
     for node in para._element.xpath('.//*[local-name()="t" or local-name()="tab" or local-name()="br" or local-name()="cr" or local-name()="drawing" or local-name()="pict" or local-name()="object" or local-name()="oMath"]'):
+
+        if node.xpath('ancestor::*[local-name()="Fallback"]'):
+
+            continue
 
         if node.xpath('ancestor::*[local-name()="oMath"]') and not node.tag.endswith('}oMath'):
 
@@ -1566,11 +1596,13 @@ def _process_p_element(p_element, doc, counters: dict, image_mapping: dict) -> s
 
 
 
-            if is_red_text or is_highlighted:
+            is_explicit_false_run = bool(re.match(r'^\s*[\(\[]\s*(?:S|Sai|False|F)\s*[\)\]]\s*$', run_text, re.IGNORECASE))
+
+            if (is_red_text or is_highlighted) and not is_heading_para and not is_explicit_false_run:
 
                 para_text += f"<MARK>{formatted_text}</MARK>"
 
-            elif is_underline and re.match(r'^\s*\(?\[?\*?[A-Fa-f\d][\)\.\:\-\]\/]', run_text):
+            elif is_underline and not is_heading_para and not is_explicit_false_run and re.match(r'^\s*\(?\[?\*?[A-Fa-f\d][\)\.\:\-\]\/]', run_text):
 
                 para_text += f"<MARK>{formatted_text}</MARK>"
 
@@ -1672,6 +1704,27 @@ def is_answer_key_table(table: Table) -> bool:
             if len(nums) >= 3 and len(ans_chars) >= len(nums) * 0.7:
                 return True
 
+        if len(table.rows) >= 4 and len(table.rows) % 2 == 0 and len(table.rows[0].cells) >= 3:
+            all_pairs_valid = True
+            for r_idx in range(0, len(table.rows), 2):
+                top_vals = [c.text.strip() for c in table.rows[r_idx].cells if c.text.strip()]
+                bot_vals = [c.text.strip() for c in table.rows[r_idx + 1].cells if c.text.strip()]
+                if len(top_vals) < 3 or len(bot_vals) < 3:
+                    all_pairs_valid = False
+                    break
+                num_matches = sum(1 for v in top_vals if re.fullmatch(r'(?:Câu\s*)?\d+[\.\:\)]?', v, re.IGNORECASE))
+                ans_matches = sum(
+                    1
+                    for v in bot_vals
+                    if re.fullmatch(r'[A-F]', v, re.IGNORECASE)
+                    or re.search(r'^[a-d][\.\:\)\/\-\s]*(?:Đ|S)\b', v, re.IGNORECASE)
+                )
+                if num_matches < len(top_vals) * 0.8 or ans_matches < len(bot_vals) * 0.8:
+                    all_pairs_valid = False
+                    break
+            if all_pairs_valid:
+                return True
+
 
 
     h_texts = [c.text.strip().lower() for c in table.rows[0].cells]
@@ -1703,16 +1756,39 @@ def is_answer_key_table(table: Table) -> bool:
 
             return True
 
-    # Bảng Đúng / Sai: cột Câu và các cột a, b, c, d (hoặc Lệnh hỏi a, b, c, d)
-    has_tf_cols = any('a' in h for h in h_texts) and any('b' in h for h in h_texts) and any('c' in h for h in h_texts) and any('d' in h for h in h_texts)
-    if has_q_col and has_tf_cols:
+    # Bảng Đúng / Sai: cột Câu (hoặc cột 0 rỗng nhưng hàng dữ liệu là số câu) và các cột a, b, c, d
+    sample_rows = table.rows[1:min(6, len(table.rows))]
+    has_col0_nums = (
+        len(h_texts) >= 5
+        and h_texts[0] == ''
+        and bool(sample_rows)
+        and sum(1 for r in sample_rows if re.fullmatch(r'(?:câu\s*)?\d+[\.\:\)]?', r.cells[0].text.strip(), re.IGNORECASE)) >= max(1, int(len(sample_rows) * 0.7))
+    )
+    has_q_col_or_nums = has_q_col or has_col0_nums
+
+    col_a_idx = next((i for i, h in enumerate(h_texts) if re.fullmatch(r'a[\.\:\)]?', h)), None)
+    col_b_idx = next((i for i, h in enumerate(h_texts) if re.fullmatch(r'b[\.\:\)]?', h)), None)
+    col_c_idx = next((i for i, h in enumerate(h_texts) if re.fullmatch(r'c[\.\:\)]?', h)), None)
+    col_d_idx = next((i for i, h in enumerate(h_texts) if re.fullmatch(r'd[\.\:\)]?', h)), None)
+    tf_col_indices = [col_a_idx, col_b_idx, col_c_idx, col_d_idx]
+    has_exact_tf_cols = all(idx is not None for idx in tf_col_indices)
+
+    has_tf_cols = has_exact_tf_cols or (
+        has_q_col and any('a' in h for h in h_texts) and any('b' in h for h in h_texts) and any('c' in h for h in h_texts) and any('d' in h for h in h_texts)
+    )
+    if has_q_col_or_nums and has_tf_cols:
         tf_count = 0
-        for r in table.rows[1:min(6, len(table.rows))]:
-            for c in r.cells:
-                txt = c.text.strip().lower()
-                if txt in ['đ', 's', 'đúng', 'sai', 't', 'f', '✓', '✔']:
-                    tf_count += 1
-        if tf_count >= 2:
+        total_checked = 0
+        for r in sample_rows:
+            indices_to_check = tf_col_indices if has_exact_tf_cols else range(len(r.cells))
+            for ci in indices_to_check:
+                if ci < len(r.cells):
+                    txt = r.cells[ci].text.strip().lower()
+                    if txt:
+                        total_checked += 1
+                        if txt in ['đ', 's', 'đúng', 'sai', 't', 'f', '✓', '✔']:
+                            tf_count += 1
+        if tf_count >= 2 and (not has_exact_tf_cols or (total_checked > 0 and tf_count >= total_checked * 0.7)):
             return True
 
     return False
@@ -2251,9 +2327,19 @@ def parse_docx_to_marked_text(file_path):
         elif child.tag.endswith('}tbl'):
             tbl = Table(child, doc._body)
 
-            # 1. Kiểm tra xem có phải bảng đáp án tổng hợp ở cuối đề không
+            # 1. Kiểm tra xem có phải bảng đáp án tổng hợp ở cuối hoặc giữa đề không
             if is_answer_key_table(tbl):
-                lines = ["\n[ANSWER_KEY_START]\nBẢNG ĐÁP ÁN\n"]
+                ak_header_line = "BẢNG ĐÁP ÁN"
+                for back_idx in range(len(full_text) - 1, -1, -1):
+                    item_str = full_text[back_idx]
+                    if not item_str or not item_str.strip():
+                        continue
+                    plain_prev = re.sub(r'<[^>]+>', '', item_str).strip()
+                    if re.match(r'^(?:BẢNG\s+)?ĐÁP\s+ÁN\b', plain_prev, re.IGNORECASE):
+                        ak_header_line = plain_prev
+                        full_text.pop(back_idx)
+                    break
+                lines = [f"\n[ANSWER_KEY_START]\n{ak_header_line}\n"]
                 for r in tbl.rows:
                     row_txts = [c.text.strip() for c in r.cells if c.text.strip()]
                     lines.append("\t".join(row_txts))
@@ -2331,9 +2417,18 @@ def parse_docx_to_marked_text(file_path):
 
     raw_output = "\n".join(full_text)
 
+    raw_output = raw_output.replace("</MARK><MARK>", "")
+
     for tag in ['b', 'i', 'u', 'sup', 'sub']:
 
         raw_output = raw_output.replace(f"</{tag}> <{tag}>", " ").replace(f"</{tag}><{tag}>", "")
+
+    raw_output = re.sub(
+        r'<MARK>((?:\s*</?(?:b|strong|i|u)>\s*)*[\(\[]\s*(?:S|Sai|False|F)\s*[\)\]]\s*(?:</?(?:b|strong|i|u)>\s*)*)</MARK>',
+        r'\1',
+        raw_output,
+        flags=re.IGNORECASE
+    )
 
 
 
