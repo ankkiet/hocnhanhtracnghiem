@@ -52,7 +52,87 @@ from services.r2_service import upload_image_to_r2
 
 RE_NUMBERING = re.compile(r'^\s*(Câu\s*hỏi|Câu|Bài|Question|Q|\d+[\.\:\)]|\*?\s*[A-F][\.\:\)])', re.IGNORECASE)
 
-RE_GROUP_TITLE = re.compile(r'^\s*(PHẦN|PART|CHƯƠNG|BÀI TẬP|TEST|PRACTICE|MỨC ĐỘ|DẠNG|I{1,3}\.|IV\.|V\.|VI{0,3}\.)\b', re.IGNORECASE)
+RE_GROUP_TITLE = re.compile(
+    r'^\s*(?:'
+    r'(?:PHẦN|PHAN|PART|CHƯƠNG|CHUONG)\s+(?:(?:IV|III|II|I|VI|V|[1-9]\d?|[A-D])(?:\s*[\.\:\-\–\—\)]|\s|$)|(?:TỰ\s*LUẬN|TRẮC\s*NGHIỆM|ĐÚNG\s*[\/\-]?\s*SAI|TRẢ\s*LỜI\s*NGẮN|ĐỌC\s*HIỂU|THỨ\s+(?:NHẤT|HAI|BA|TƯ|NĂM))\b)'
+    r'|(?:Phần|Phan|Part|Chương|Chuong)\s+(?:(?:IV|III|II|I|VI|V|[1-9]\d?|[A-D])\s*[\.\:\-\–\—\)]|(?:tự\s*luận|trắc\s*nghiệm|đúng\s*[\/\-]?\s*sai|trả\s*lời\s*ngắn|đọc\s*hiểu|thứ\s+(?:nhất|hai|ba|tư|năm))\b)'
+    r'|BÀI\s+TẬP\s+(?:(?:TỰ\s*LUẬN|TRẮC\s*NGHIỆM|VẬN\s*DỤNG|THỰC\s*HÀNH)\b|(?:IV|III|II|I|VI|V|[1-9]\d?)\s*[\.\:\-\–\—])'
+    r'|TEST\s+\d+\b'
+    r'|MỨC\s+ĐỘ\s*[\:\-]?\s*(?:NHẬN\s*BIẾT|THÔNG\s*HIỂU|VẬN\s*DỤNG(?:\s*CAO)?)\b'
+    r'|(?:IV|III|II|I)\.\s+(?:[A-ZÀ-Ỹ\s]{4,}|.*(?:TRẮC\s*NGHIỆM|TỰ\s*LUẬN|ĐÚNG\s*[\/\-]?\s*SAI|TRẢ\s*LỜI\s*NGẮN|ĐỌC\s*HIỂU))'
+    r')'
+)
+
+SYMBOL_FONT_MAP: Dict[int, str] = {
+    0x22: '∀', 0x24: '∃', 0x5E: '⊥',
+    0x41: 'Α', 0x42: 'Β', 0x43: 'Χ', 0x44: 'Δ', 0x45: 'Ε', 0x46: 'Φ',
+    0x47: 'Γ', 0x48: 'Η', 0x49: 'Ι', 0x4A: 'ϑ', 0x4B: 'Κ', 0x4C: 'Λ',
+    0x4D: 'Μ', 0x4E: 'Ν', 0x4F: 'Ο', 0x50: 'Π', 0x51: 'Θ', 0x52: 'Ρ',
+    0x53: 'Σ', 0x54: 'Τ', 0x55: 'Υ', 0x56: 'ς', 0x57: 'Ω', 0x58: 'Ξ',
+    0x59: 'Ψ', 0x5A: 'Ζ',
+    0x61: 'α', 0x62: 'β', 0x63: 'χ', 0x64: 'δ', 0x65: 'ε', 0x66: 'φ',
+    0x67: 'γ', 0x68: 'η', 0x69: 'ι', 0x6A: 'ϕ', 0x6B: 'κ', 0x6C: 'λ',
+    0x6D: 'μ', 0x6E: 'ν', 0x6F: 'ο', 0x70: 'π', 0x71: 'θ', 0x72: 'ρ',
+    0x73: 'σ', 0x74: 'τ', 0x75: 'υ', 0x76: 'ϖ', 0x77: 'ω', 0x78: 'ξ',
+    0x79: 'ψ', 0x7A: 'ζ',
+    0xA3: '≤', 0xA5: '∞', 0xAB: '↔', 0xAC: '←', 0xAE: '→',
+    0xB0: '°', 0xB1: '±', 0xB3: '≥', 0xB4: '×', 0xB5: '∝',
+    0xB6: '∂', 0xB7: '·', 0xB8: '÷', 0xB9: '≠', 0xBA: '≡', 0xBB: '≈',
+    0xC7: '∩', 0xC8: '∪', 0xC9: '⊃', 0xCC: '⊂', 0xCE: '∈', 0xCF: '∉',
+    0xD0: '∠', 0xD1: '∇', 0xD6: '√', 0xDB: '⇔', 0xDE: '⇒', 0xF2: '∫',
+}
+
+
+def _decode_w_sym(node: Any) -> str:
+    """Giải mã phần tử <w:sym> (ví dụ ký hiệu μ, Δ, Ω dùng font Symbol trong Word)."""
+    font_name = ""
+    char_hex = ""
+    for attr_k, attr_v in (node.attrib or {}).items():
+        local_k = attr_k.rsplit('}', 1)[-1].lower()
+        if local_k == 'font':
+            font_name = str(attr_v or "").strip()
+        elif local_k == 'char':
+            char_hex = str(attr_v or "").strip()
+    if not char_hex:
+        return ""
+    try:
+        code = int(char_hex, 16)
+    except ValueError:
+        return ""
+    if font_name.lower() == 'symbol':
+        mapped = SYMBOL_FONT_MAP.get(code & 0xFF)
+        if mapped:
+            return mapped
+    if 0xF000 <= code <= 0xF0FF:
+        return SYMBOL_FONT_MAP.get(code & 0xFF, "")
+    try:
+        ch = chr(code)
+        return ch if ch.isprintable() else ""
+    except ValueError:
+        return ""
+
+
+def _convert_symbol_font_text(rPr: Any, text: str) -> str:
+    """Chuyển đổi ký tự từ run dùng font Symbol (ví dụ 'm' -> 'μ') sang Unicode chuẩn."""
+    if not text or rPr is None:
+        return text
+    is_symbol_font = False
+    for rf in rPr.xpath('./*[local-name()="rFonts"]'):
+        for attr_k, attr_v in (rf.attrib or {}).items():
+            local_k = attr_k.rsplit('}', 1)[-1].lower()
+            if local_k in ('ascii', 'hansi') and str(attr_v or '').strip().lower() == 'symbol':
+                is_symbol_font = True
+                break
+        if is_symbol_font:
+            break
+    if not is_symbol_font:
+        return text
+    out_chars = []
+    for ch in text:
+        code = ord(ch)
+        mapped = SYMBOL_FONT_MAP.get(code & 0xFF if 0xF000 <= code <= 0xF0FF else code)
+        out_chars.append(mapped if mapped else ch)
+    return "".join(out_chars)
 
 
 
@@ -285,6 +365,24 @@ def get_auto_numbering_prefix(para, doc, counters: dict) -> str:
             delim = ")" if ")" in lvlText else "."
             return f"{counters['dec']}{delim} "
 
+def _extract_leading_group_title(html_block: str) -> str:
+    """Chỉ trích xuất tiêu đề nhóm hợp lệ từ phần dẫn giữa hai câu hỏi hoặc đầu tài liệu."""
+    if not html_block or not html_block.strip():
+        return ""
+    plain = sanitize_group_title(html_block)
+    if not plain:
+        return ""
+    context_re = re.compile(
+        r'^\s*(?:Đọc\s+(?:đoạn\s+văn|văn\s+bản|bài\s+đọc|thông\s+tin)|Read\s+the\s+(?:following|passage)|Based\s+on\s+the\s+(?:passage|information)|Dựa\s+vào\s+(?:đoạn\s+văn|thông\s+tin\s+dưới\s+đây|bảng\s+số\s+liệu))\b',
+        re.IGNORECASE,
+    )
+    if RE_GROUP_TITLE.match(plain) or context_re.match(plain):
+        return plain
+    lines = [sanitize_group_title(line) for line in re.split(r'\r?\n|<br\s*/?>', html_block)]
+    matched = [l for l in lines if l and (RE_GROUP_TITLE.match(l) or context_re.match(l))]
+    return " ".join(matched).strip()
+
+
 def split_option_and_leading_text(text: str) -> int:
 
     """Trả về độ dài của phần đáp án (opt_part). Phần còn lại là leading_text."""
@@ -292,28 +390,32 @@ def split_option_and_leading_text(text: str) -> int:
     lines = text.split('\n')
 
     opt_lines = []
+    has_opt_content = False
 
-    
+    explain_re = re.compile(
+        r'^\s*(?:<[^>]+>\s*)*(?:Lời\s*giải|Lời\s*giải\s*chi\s*tiết|Hướng\s*dẫn\s*giải|Giải\s*thích|Hướng\s*dẫn|Phân\s*tích|HDG|Đáp\s*án|Đáp\s*số|ĐS|Ans|Answer)\s*[:\-=]',
+        re.IGNORECASE,
+    )
+    context_hint_re = re.compile(
+        r'^\s*(?:Đọc\s+(?:đoạn\s+văn|văn\s+bản|bài\s+đọc|thông\s+tin)|Read\s+the\s+(?:following|passage)|Based\s+on\s+the\s+(?:passage|information)|Dựa\s+vào\s+(?:đoạn\s+văn|thông\s+tin\s+dưới\s+đây|bảng\s+số\s+liệu))\b',
+        re.IGNORECASE,
+    )
 
     for i, line in enumerate(lines):
 
         stripped = line.strip()
 
         if stripped:
+            plain_stripped = sanitize_group_title(stripped)
+            if has_opt_content and not explain_re.match(plain_stripped):
+                is_keyword = bool(RE_GROUP_TITLE.match(plain_stripped))
+                is_context_hint = bool(context_hint_re.match(plain_stripped))
+                if is_keyword or is_context_hint:
+                    break
 
-            is_keyword = bool(re.match(r'^\s*(PHẦN|PART|CHƯƠNG|BÀI TẬP|TEST|PRACTICE|MỨC ĐỘ|DẠNG|I{1,3}\.|IV\.|V\.|VI{0,3}\.)\b', stripped, re.IGNORECASE))
-
-            is_context_hint = bool(re.match(r'^\s*(Đọc đoạn|Đọc văn bản|Read the|Based on|Dựa vào|Cho đoạn|Cho bảng|Mark the|Choose the|Indicate the|Find the|Identify the|Complete the|Select the)\b', stripped, re.IGNORECASE))
-
-            is_new_block = (i > 0 and not lines[i-1].strip() and len(stripped) > 10)
-
-            if is_keyword or is_context_hint or is_new_block:
-
-                break
+            has_opt_content = True
 
         opt_lines.append(line)
-
-        
 
     opt_str = '\n'.join(opt_lines)
 
@@ -715,7 +817,11 @@ def extract_formatting_from_docx(file_path: str) -> List[Dict[str, Any]]:
 
                 
 
-        for node in para._element.xpath('.//*[local-name()="t" or local-name()="tab" or local-name()="br" or local-name()="cr" or local-name()="drawing" or local-name()="pict" or local-name()="object" or local-name()="oMath"]'):
+        for node in para._element.xpath('.//*[local-name()="t" or local-name()="sym" or local-name()="tab" or local-name()="br" or local-name()="cr" or local-name()="drawing" or local-name()="pict" or local-name()="object" or local-name()="oMath"]'):
+
+            if node.xpath('ancestor::*[local-name()="Fallback"]'):
+
+                continue
 
             if node.xpath('ancestor::*[local-name()="oMath"]') and not node.tag.endswith('}oMath'):
 
@@ -915,17 +1021,15 @@ def extract_formatting_from_docx(file_path: str) -> List[Dict[str, Any]]:
 
                         print(f"[CẢNH BÁO] Không thể xử lý ảnh: {img_err}")
 
-            elif node.tag.endswith('}t'):
-
-                run_text = node.text
-
-                if not run_text: continue
-
-                
+            elif node.tag.endswith('}t') or node.tag.endswith('}sym'):
 
                 r = node.getparent()
 
                 rPr = r.xpath('./*[local-name()="rPr"]')[0] if r is not None and r.tag.endswith('}r') and r.xpath('./*[local-name()="rPr"]') else None
+
+                run_text = _decode_w_sym(node) if node.tag.endswith('}sym') else _convert_symbol_font_text(rPr, node.text)
+
+                if not run_text: continue
 
                 is_bold, is_italic, is_underline, is_highlighted, is_red_text, is_subscript, is_superscript = inspect_run_formatting(rPr, run_text)
 
@@ -1012,6 +1116,7 @@ def extract_formatting_from_docx(file_path: str) -> List[Dict[str, Any]]:
     state = "OUTSIDE"
 
     shared_context = ""
+    current_section_header = ""
 
     
 
@@ -1080,12 +1185,16 @@ def extract_formatting_from_docx(file_path: str) -> List[Dict[str, Any]]:
                     "explain": explain
 
                 })
+                shared_context = ""
 
                 
 
                 if lead_part_raw.strip():
 
-                    shared_context = get_html(last_idx + opt_len, match_start)
+                    extracted_grp = _extract_leading_group_title(get_html(last_idx + opt_len, match_start))
+                    if extracted_grp:
+                        shared_context = extracted_grp
+                        current_section_header = extracted_grp
 
                 current_q_start = match_end
 
@@ -1099,7 +1208,7 @@ def extract_formatting_from_docx(file_path: str) -> List[Dict[str, Any]]:
 
                     q_text_clean, explain = extract_explain_from_block(q_text)
 
-                    grp_upper = str(shared_context or '').upper()
+                    grp_upper = str(current_section_header or shared_context or '').upper()
 
                     is_essay = ("TỰ LUẬN" in grp_upper or "TU LUAN" in grp_upper or "PHẦN IV" in grp_upper or "PHẦN 4" in grp_upper) or bool(re.search(r'\(?\[?\s*Tự\s*luận\s*\]?\)?', q_text_clean, re.IGNORECASE))
 
@@ -1120,6 +1229,7 @@ def extract_formatting_from_docx(file_path: str) -> List[Dict[str, Any]]:
                         "explain": explain
 
                     })
+                    shared_context = ""
 
                 current_q_start = match_end
 
@@ -1133,7 +1243,10 @@ def extract_formatting_from_docx(file_path: str) -> List[Dict[str, Any]]:
 
                 if lead_part_raw.strip():
 
-                    shared_context = get_html(last_idx + opt_len, match_start)
+                    extracted_grp = _extract_leading_group_title(get_html(last_idx + opt_len, match_start))
+                    if extracted_grp:
+                        shared_context = extracted_grp
+                        current_section_header = extracted_grp
 
                 current_q_start = match_end
 
@@ -1251,7 +1364,7 @@ def extract_formatting_from_docx(file_path: str) -> List[Dict[str, Any]]:
 
             q_text_clean, explain = extract_explain_from_block(q_text)
 
-            grp_upper = str(shared_context or '').upper()
+            grp_upper = str(current_section_header or shared_context or '').upper()
 
             is_essay = ("TỰ LUẬN" in grp_upper or "TU LUAN" in grp_upper or "PHẦN IV" in grp_upper or "PHẦN 4" in grp_upper) or bool(re.search(r'\(?\[?\s*Tự\s*luận\s*\]?\)?', q_text_clean, re.IGNORECASE))
 
@@ -1386,7 +1499,7 @@ def _process_p_element(p_element, doc, counters: dict, image_mapping: dict) -> s
 
 
 
-    for node in para._element.xpath('.//*[local-name()="t" or local-name()="tab" or local-name()="br" or local-name()="cr" or local-name()="drawing" or local-name()="pict" or local-name()="object" or local-name()="oMath"]'):
+    for node in para._element.xpath('.//*[local-name()="t" or local-name()="sym" or local-name()="tab" or local-name()="br" or local-name()="cr" or local-name()="drawing" or local-name()="pict" or local-name()="object" or local-name()="oMath"]'):
 
         if node.xpath('ancestor::*[local-name()="Fallback"]'):
 
@@ -1566,17 +1679,15 @@ def _process_p_element(p_element, doc, counters: dict, image_mapping: dict) -> s
 
                     print(f"[CẢNH BÁO] parse_docx_to_marked_text lỗi ảnh: {img_err}")
 
-        elif node.tag.endswith('}t'):
-
-            run_text = node.text
-
-            if not run_text: continue
-
-
+        elif node.tag.endswith('}t') or node.tag.endswith('}sym'):
 
             r = node.getparent()
 
             rPr = r.xpath('./*[local-name()="rPr"]')[0] if r is not None and r.tag.endswith('}r') and r.xpath('./*[local-name()="rPr"]') else None
+
+            run_text = _decode_w_sym(node) if node.tag.endswith('}sym') else _convert_symbol_font_text(rPr, node.text)
+
+            if not run_text: continue
 
             is_bold, is_italic, is_underline, is_highlighted, is_red_text, is_subscript, is_superscript = inspect_run_formatting(rPr, run_text)
 

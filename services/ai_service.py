@@ -288,25 +288,23 @@ def fix_json_latex_escapes(json_str: str) -> str:
 
     
 
-    # 2. Bảo vệ các lệnh LaTeX phổ biến bắt đầu bằng b, f, n, r, t, s, v.v. (tránh \\f bị hiểu thành formfeed, \\t thành tab)
+    # 2. Bảo vệ các lệnh LaTeX có ký tự đầu không thuộc escape JSON chuẩn (a-e, g-m, o-q, s, v-z, A-Z)
+    # và các lệnh \u không phải unicode \uXXXX (như \uparrow, \underline, \upsilon)
+    protected = re.sub(r'(?<!\\)\\(?=[a-eg-mo-qsv-zA-Z])', r'\\\\', protected)
+    protected = re.sub(r'(?<!\\)\\(?=u(?![0-9a-fA-F]{4}))', r'\\\\', protected)
 
-    latex_sensitive = (
-
-        r'frac|sqrt|text|textbf|textit|mathrm|times|tan|tau|theta|to|'
-
-        r'nearrow|searrow|nwarrow|swarrow|uparrow|downarrow|'
-        r'neq|nu|nabla|rho|right|rightarrow|rightleftharpoons|'
-
-        r'beta|bar|begin|binom|bf|sum|prod|int|lim|vec|hat|left|ln|log|sin|cos|alpha|lambda|pi|phi|omega|gamma|delta|sigma|mu|epsilon|subset|supset|in|notin|cap|cup|forall|exists|le|ge|cdot'
-
+    # 3. Với nhóm ký tự trùng escape JSON (b, f, n, r, t), chỉ escape khi là tên lệnh LaTeX thực sự,
+    # giữ nguyên \n, \t, \r, \b, \f hợp lệ trong JSON (ví dụ: \nVậy, \na), \tSắp)
+    latex_bfnrt = (
+        r'begin|beta|bar|binom|bf|boldsymbol|bigcirc|big|Big|bigg|Bigg|bot|bullet|'
+        r'frac|forall|flat|frown|'
+        r'neq|nu|nabla|nearrow|nwarrow|neg|notin|newline|nrightarrow|nleftarrow|nleftrightarrow|nparallel|nmid|nless|ngtr|normalsize|'
+        r'rho|right|rightarrow|Rightarrow|rightleftharpoons|rangle|rceil|rfloor|rm|'
+        r'text|textbf|textit|textrm|textsf|texttt|mathrm|times|tan|tau|theta|Theta|to|tilde|top|triangle|triangledown|triangleleft|triangleright|therefore'
     )
+    protected = re.sub(rf'(?<!\\)\\(?=(?:{latex_bfnrt})(?![a-zA-ZÀ-ỹ]))', r'\\\\', protected)
 
-    # Bảo vệ toàn bộ lệnh LaTeX có 2 ký tự trở lên (như \nearrow, \searrow, \frac, \text, \begin, \rho...)
-    protected = re.sub(r'(?<!\\)\\(?=[a-zA-Z]{2,})', r'\\\\', protected)
-    protected = re.sub(rf'(?<!\\)\\(?={latex_sensitive}\b)', r'\\\\', protected)
-
-    # Bảo vệ dấu ngoặc LaTeX \\( \\) \\[ \\]
-
+    # 4. Bảo vệ dấu ngoặc LaTeX \( \) \[ \]
     protected = re.sub(r'(?<!\\)\\([()\[\]])', r'\\\\\1', protected)
     return protected
 

@@ -6288,7 +6288,7 @@ body.minimal-mode #publicLandingExtras {
                 <div class="pub-type-card" id="cardStatMcq" onclick="filterPublishType('mcq')" style="cursor: pointer; background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 10px; padding: 10px 8px; text-align: center; transition: all 0.2s;">
                     <div style="font-size: 0.72rem; font-weight: 700; color: #2563eb; text-transform: uppercase;">Trắc nghiệm</div>
                     <div id="statMcqCount" style="font-size: 1.5rem; font-weight: 800; color: #2563eb; margin: 2px 0;">0</div>
-                    <div style="font-size: 0.72rem; color: #64748b;">(A, B, C, D)</div>
+                    <div id="statMcqSub" style="font-size: 0.72rem; color: #64748b;">(A, B, C, D)</div>
                 </div>
 
                 <!-- True / False (Đ/S) -->
@@ -6313,6 +6313,25 @@ body.minimal-mode #publicLandingExtras {
                 </div>
             </div>
 
+            <!-- 2 Special Audit Filter Cards (Trắc nghiệm khác & Bất thường) -->
+            <div id="pubSpecialStatCards" class="pub-special-cards-group">
+                <div class="pub-type-card pub-type-card-warn" id="cardStatMcqOther" onclick="filterPublishType('mcq_other')">
+                    <div class="pub-special-card-head">
+                        <span><i class="ri-list-settings-line"></i> Trắc nghiệm khác</span>
+                        <span id="statMcqOtherCount" class="pub-special-count">0</span>
+                    </div>
+                    <div id="statMcqOtherSub" class="pub-special-sub">Lệch chuẩn 4 ĐA</div>
+                </div>
+
+                <div class="pub-type-card pub-type-card-danger" id="cardStatAnomaly" onclick="filterPublishType('anomaly')">
+                    <div class="pub-special-card-head">
+                        <span><i class="ri-error-warning-line"></i> Bất thường / cần kiểm tra</span>
+                        <span id="statAnomalyCount" class="pub-special-count">0</span>
+                    </div>
+                    <div id="statAnomalySub" class="pub-special-sub">Thiếu ĐA, lệch phương án</div>
+                </div>
+            </div>
+
             <!-- Instruction & Question Grid -->
             <div style="background: #f8fafc; border-radius: 12px; padding: 12px 14px; border: 1px solid #e2e8f0; margin-bottom: 14px;">
                 <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
@@ -6327,6 +6346,14 @@ body.minimal-mode #publicLandingExtras {
                 <!-- Grid of question chips -->
                 <div id="pubQuestionsGrid" style="display: flex; flex-wrap: wrap; gap: 6px; max-height: 180px; overflow-y: auto; padding: 2px;">
                     <!-- Injected by JS -->
+                </div>
+                <div id="pubQuestionsLegend" class="pub-q-legend">
+                    <span class="pub-legend-item"><span class="pub-legend-dot dot-mcq"></span> TN 4 ĐA</span>
+                    <span class="pub-legend-item"><span class="pub-legend-dot dot-other"></span> TN khác</span>
+                    <span class="pub-legend-item"><span class="pub-legend-dot dot-tf"></span> Đ/S</span>
+                    <span class="pub-legend-item"><span class="pub-legend-dot dot-sa"></span> TLN</span>
+                    <span class="pub-legend-item"><span class="pub-legend-dot dot-essay"></span> TL</span>
+                    <span class="pub-legend-item"><span class="pub-legend-dot dot-anomaly"></span> Bất thường</span>
                 </div>
             </div>
 
@@ -7489,7 +7516,7 @@ body.minimal-mode #publicLandingExtras {
     });
 </script>
 <script src="/hc-select.js?v=20261113_ui_v2"></script>
-<script src="/script.js?v=20261210_fix_publish_save_v2"></script>
+<script src="/script.js?v=20261215_fix_group_title_v1"></script>
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/ScrollTrigger.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/lenis@1.3.26/dist/lenis.min.js" defer></script>

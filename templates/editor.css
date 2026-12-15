@@ -3172,4 +3172,230 @@ div.ML__keyboard,
     border-color: #dfd2b5;
 }
 
+/* ========================================================
+   THANH CƠ CẤU ĐỀ TƯƠNG TÁC & ĐỊNH VỊ CÂU BẤT THƯỜNG (PREVIEW)
+   ======================================================== */
+.preview-structure-box {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 10px 14px;
+    margin-bottom: 16px;
+    font-variant-numeric: tabular-nums;
+}
+
+.preview-stat-pills-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+}
+
+.preview-structure-title {
+    font-weight: 600;
+    color: #111827;
+    font-size: 0.88rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.preview-stat-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #334155;
+    font-size: 0.82rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    font-family: inherit;
+}
+
+.preview-stat-pill:hover {
+    border-color: #2563eb;
+    background: #eff6ff;
+    color: #1d4ed8;
+}
+
+.preview-stat-pill.active {
+    background: #2563eb;
+    border-color: #1d4ed8;
+    color: #ffffff;
+}
+
+.preview-stat-pill.pill-warn {
+    border-color: #fcd34d;
+    background: #fffbeb;
+    color: #92400e;
+}
+
+.preview-stat-pill.pill-warn:hover,
+.preview-stat-pill.pill-warn.active {
+    border-color: #d97706;
+    background: #d97706;
+    color: #ffffff;
+}
+
+.preview-stat-pill.pill-other {
+    border-color: #fdba74;
+    background: #fff7ed;
+    color: #c2410c;
+}
+
+.preview-stat-pill.pill-other:hover,
+.preview-stat-pill.pill-other.active {
+    border-color: #ea580c;
+    background: #ea580c;
+    color: #ffffff;
+}
+
+.preview-stat-pill.pill-anomaly {
+    border-color: #fca5a5;
+    background: #fef2f2;
+    color: #b91c1c;
+    font-weight: 600;
+}
+
+.preview-stat-pill.pill-anomaly:hover,
+.preview-stat-pill.pill-anomaly.active {
+    border-color: #dc2626;
+    background: #dc2626;
+    color: #ffffff;
+}
+
+.preview-jump-drawer {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px dashed #cbd5e1;
+}
+
+.preview-jump-drawer-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.preview-jump-drawer-title {
+    font-size: 0.82rem;
+    color: #0f172a;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.preview-jump-drawer-hint {
+    font-size: 0.76rem;
+    color: #64748b;
+    font-weight: 400;
+}
+
+.preview-jump-drawer-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.preview-drawer-btn {
+    padding: 3px 9px;
+    border-radius: 6px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #334155;
+    font-size: 0.76rem;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+    transition: all 0.15s ease;
+}
+
+.preview-drawer-btn:hover {
+    border-color: #2563eb;
+    color: #1d4ed8;
+}
+
+.preview-drawer-btn.active {
+    background: #eff6ff;
+    border-color: #2563eb;
+    color: #1d4ed8;
+}
+
+.preview-jump-chips-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    max-height: 140px;
+    overflow-y: auto;
+    padding: 2px 0;
+}
+
+.preview-jump-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border-radius: 7px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #1e293b;
+    font-size: 0.79rem;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+    transition: all 0.15s ease;
+}
+
+.preview-jump-chip:hover {
+    border-color: #2563eb;
+    background: #eff6ff;
+    color: #1d4ed8;
+    transform: translateY(-1px);
+}
+
+.preview-jump-chip.is-other {
+    border-color: #fdba74;
+    background: #fff7ed;
+    color: #9a3412;
+}
+
+.preview-jump-chip.is-abnormal {
+    border-color: #fca5a5;
+    background: #fef2f2;
+    color: #991b1b;
+}
+
+.preview-jump-chip-tag {
+    font-size: 0.71rem;
+    font-weight: 600;
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: rgba(15, 23, 42, 0.07);
+}
+
+.preview-anomaly-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: #fef2f2;
+    color: #b91c1c;
+    border: 1px solid #fca5a5;
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-size: 0.76rem;
+    font-weight: 600;
+    margin-left: 6px;
+}
+
+.question-box-abnormal {
+    border-left-color: #ef4444 !important;
+}
+
 

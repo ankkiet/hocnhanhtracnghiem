@@ -205,11 +205,62 @@ def extract_questions_from_text_bulletproof(raw_text: str, image_mapping: dict =
             break
 
     # 2. Phân đoạn theo các PHẦN (nếu đề có PHẦN I, PHẦN II, PHẦN III, PHẦN IV / TỰ LUẬN)
-    section_split_pat = re.compile(
-        r'(?:^|\n)\s*(?:<[^>]+>\s*)*((?:PHẦN\s+(?:IV|III|II|I|4|3|2|1)\b|PHẦN\s+TỰ\s*LUẬN\b|PHẦN\s+[A-D]\b|(?:IV|III|II|I)\.|\bPHẦN\s+THỨ\b|\bPHẦN\s+TỰ\s*LUẬN\b)[^\n]*)',
+    q_split_pattern = re.compile(
+        r'(?:^|\n)\s*(?:<[^>]+>\s*)*(?:(?:\[|\()?\s*(?:Câu\s*hỏi|Câu|Bài|Question|Q)\s*(\d*)[\.\:\-\/\)]?\s*(?:\]|\))?|(?<![a-zA-Z0-9])(\d+)[\.\:\)\/])(?:\s+|<[^>]+>|$)',
         re.IGNORECASE
     )
-    section_matches = list(section_split_pat.finditer(raw_text))
+
+    section_split_pat = re.compile(
+        r'(?:^|\n)\s*(?:<[^>]+>\s*)*('
+        r'(?:PHẦN|PHAN|PART|CHƯƠNG|CHUONG)\s+(?:'
+        r'(?:IV|III|II|I|VI|V|[1-4]|[A-D])(?:\s*[\.\:\-\–\—\)]|\s|$)'
+        r'|(?:TỰ\s*LUẬN|TRẮC\s*NGHIỆM|ĐÚNG\s*[\/\-]?\s*SAI|TRẢ\s*LỜI\s*NGẮN|ĐỌC\s*HIỂU|THỨ\s+(?:NHẤT|HAI|BA|TƯ|NĂM))\b'
+        r')[^\n]*'
+        r'|(?:Phần|Phan|Part|Chương|Chuong)\s+(?:'
+        r'(?:IV|III|II|I|VI|V|[1-4]|[A-D])\s*[\.\:\-\–\—\)]'
+        r'|(?:tự\s*luận|trắc\s*nghiệm|đúng\s*[\/\-]?\s*sai|trả\s*lời\s*ngắn|đọc\s*hiểu|thứ\s+(?:nhất|hai|ba|tư|năm))\b'
+        r')[^\n]*'
+        r'|(?:IV|III|II|I)\.\s+[^\n]+'
+        r')'
+    )
+    raw_section_matches = list(section_split_pat.finditer(raw_text))
+
+    sec_keyword_re = re.compile(
+        r'(?:TRẮC\s*NGHIỆM|TỰ\s*LUẬN|ĐÚNG\s*[\/\-]?\s*SAI|TRẢ\s*LỜI\s*NGẮN|ĐỌC\s*HIỂU|'
+        r'MULTIPLE\s*CHOICE|READING|WRITING|LISTENING|NHẬN\s*BIẾT|THÔNG\s*HIỂU|VẬN\s*DỤNG|ĐẠI\s*SỐ|HÌNH\s*HỌC)',
+        re.IGNORECASE
+    )
+    opt_line_re = re.compile(
+        r'(?:^|\n)\s*(?:<[^>]+>\s*)*(?:\[\s*\d*\s*,?\s*(?:NB|TH|VD|VDC)\s*\]\s*)?(?:<[^>]+>\s*)*(?:\*\s*)?\(?\[?(?:\*?[A-D]|\*?[a-d])(?:</[^>]+>)*[\.\:\)]',
+    )
+
+    section_matches = []
+    for idx, sm in enumerate(raw_section_matches):
+        cand_plain = re.sub(r'</?[a-zA-Z0-9]+[^>]*>', ' ', sm.group(1))
+        cand_plain = re.sub(r'\s+', ' ', cand_plain).strip()
+        next_start = raw_section_matches[idx + 1].start() if idx + 1 < len(raw_section_matches) else len(raw_text)
+        seg_after = raw_text[sm.end():next_start]
+
+        q_after = q_split_pattern.search(seg_after)
+        before_first_q = seg_after[:q_after.start()] if q_after else seg_after
+        has_opt_before_q = bool(opt_line_re.search(before_first_q))
+
+        is_roman_only = bool(re.match(r'^(?:IV|III|II|I)\.\s+', cand_plain))
+        is_all_caps_head = bool(re.match(r'^(?:PHẦN|PHAN|PART|CHƯƠNG|CHUONG)\b', cand_plain))
+
+        if is_roman_only:
+            after_roman = re.sub(r'^(?:IV|III|II|I)\.\s+', '', cand_plain).strip()
+            letters_only = re.sub(r'[^A-Za-zÀ-ỹ]', '', after_roman)
+            is_upper_title = len(letters_only) >= 4 and letters_only.isupper()
+            if not (sec_keyword_re.search(after_roman) or is_upper_title):
+                continue
+            if not q_after or has_opt_before_q:
+                continue
+        elif not is_all_caps_head:
+            if not q_after or has_opt_before_q:
+                continue
+
+        section_matches.append(sm)
 
     sections = []
     if section_matches and section_matches[0].start() > 0:
@@ -231,16 +282,16 @@ def extract_questions_from_text_bulletproof(raw_text: str, image_mapping: dict =
             content = raw_text[sec_start:sec_end].strip()
 
             h_upper = header.upper()
-            if "TỰ LUẬN" in h_upper or "TU LUAN" in h_upper or re.search(r'\b(?:PHẦN\s+IV|IV\.)\b', h_upper):
+            if "TỰ LUẬN" in h_upper or "TU LUAN" in h_upper or re.search(r'\b(?:PHẦN\s+(?:IV|4)|IV\.)\b', h_upper):
                 sec_type = "essay"
                 part_num = 4
-            elif "TRẢ LỜI NGẮN" in h_upper or "TRA LOI NGAN" in h_upper or re.search(r'\b(?:PHẦN\s+III|III\.)\b', h_upper):
+            elif "TRẢ LỜI NGẮN" in h_upper or "TRA LOI NGAN" in h_upper or re.search(r'\b(?:PHẦN\s+(?:III|3)|III\.)\b', h_upper):
                 sec_type = "short_answer"
                 part_num = 3
-            elif "ĐÚNG SAI" in h_upper or "ĐÚNG - SAI" in h_upper or "ĐÚNG/SAI" in h_upper or "DUNG SAI" in h_upper or re.search(r'\b(?:PHẦN\s+II|II\.)\b', h_upper):
+            elif "ĐÚNG SAI" in h_upper or "ĐÚNG - SAI" in h_upper or "ĐÚNG/SAI" in h_upper or "DUNG SAI" in h_upper or re.search(r'\b(?:PHẦN\s+(?:II|2)|II\.)\b', h_upper):
                 sec_type = "true_false"
                 part_num = 2
-            elif "NHIỀU LỰA CHỌN" in h_upper or "NHIỀU PHƯƠNG ÁN" in h_upper or re.search(r'\b(?:PHẦN\s+I\b|I\.)', h_upper):
+            elif "NHIỀU LỰA CHỌN" in h_upper or "NHIỀU PHƯƠNG ÁN" in h_upper or re.search(r'\b(?:PHẦN\s+(?:I|1)\b|I\.)', h_upper):
                 sec_type = "mcq"
                 part_num = 1
             else:
@@ -259,11 +310,6 @@ def extract_questions_from_text_bulletproof(raw_text: str, image_mapping: dict =
             "part": 1,
             "content": raw_text
         })
-
-    q_split_pattern = re.compile(
-        r'(?:^|\n)\s*(?:<[^>]+>\s*)*(?:(?:\[|\()?\s*(?:Câu\s*hỏi|Câu|Bài|Question|Q)\s*(\d*)[\.\:\-\/\)]?\s*(?:\]|\))?|(?<![a-zA-Z0-9])(\d+)[\.\:\)\/])(?:\s+|<[^>]+>|$)',
-        re.IGNORECASE
-    )
 
     mcq_opt_pattern = re.compile(
         r'(?:^|\n|\t|\s{2,}|(?<=[;\.\:\?!])\s*|(?<=[\)\}\]\'\"\>])\s*|(?<=\s)(?=[B-F](?:<[^>]+>\s*)*[\.\:\)\/\-]))'

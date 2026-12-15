@@ -465,7 +465,7 @@ def test_frontend_retry_session_security_and_sync():
 
     with open("templates/index.html", "r", encoding="utf-8") as f:
         index_html = f.read()
-    assert "/script.js?v=20261210_fix_publish_save_v2" in index_html
+    assert "/script.js?v=20261215_fix_group_title_v1" in index_html
     assert "/style.css?v=20261212_exam_navy3_v1" in index_html
     assert "script.js?v=20261117_submissions_v1" not in index_html
 

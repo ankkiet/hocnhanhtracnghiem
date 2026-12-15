@@ -1403,11 +1403,75 @@ body.minimal-mode.quiz-completed #quiz-container {
     background: #fffbeb;
     border-color: #d97706;
 }
+.pub-q-btn.btn-q-essay {
+    border-color: #d8b4fe;
+    background: #ffffff;
+    color: #7e22ce;
+}
+.pub-q-btn.btn-q-essay:hover {
+    background: #faf5ff;
+    border-color: #9333ea;
+}
+.pub-q-btn.btn-q-mcq-other {
+    position: relative;
+    border-color: #fb923c !important;
+    background: #fff7ed;
+    color: #c2410c;
+}
+.pub-q-btn.btn-q-mcq-other:hover {
+    background: #ffedd5;
+    border-color: #ea580c !important;
+}
+.pub-q-btn.btn-q-anomaly {
+    position: relative;
+    border-color: #f87171 !important;
+    background: #fef2f2;
+    color: #b91c1c;
+}
+.pub-q-btn.btn-q-anomaly:hover {
+    background: #fee2e2;
+    border-color: #dc2626 !important;
+}
+.pub-q-btn.btn-q-mcq-other::after,
+.pub-q-btn.btn-q-anomaly::after {
+    content: "";
+    position: absolute;
+    top: -3px;
+    right: -3px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    border: 1.5px solid #ffffff;
+}
+.pub-q-btn.btn-q-mcq-other::after {
+    background: #ea580c;
+}
+.pub-q-btn.btn-q-anomaly::after {
+    background: #dc2626;
+}
+.pub-q-btn.pub-q-pill {
+    width: auto;
+    height: auto;
+    padding: 5px 10px;
+    gap: 6px;
+    font-size: 0.8rem;
+}
+.pub-q-reason {
+    font-size: 0.71rem;
+    font-weight: 600;
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: rgba(15, 23, 42, 0.08);
+}
 .pub-q-btn.active-viewing {
     background: #2563eb !important;
     color: #ffffff !important;
     border-color: #1d4ed8 !important;
     box-shadow: 0 0 0 3px rgba(37,99,235,0.35) !important;
+}
+.pub-q-btn.active-viewing .pub-q-reason {
+    background: rgba(255, 255, 255, 0.22);
+    color: #ffffff;
 }
 
 .pub-type-card.active {
@@ -1415,6 +1479,106 @@ body.minimal-mode.quiz-completed #quiz-container {
     border-color: #2563eb !important;
     box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.2);
 }
+
+.pub-special-cards-group {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+    margin-bottom: 14px;
+    font-variant-numeric: tabular-nums;
+}
+@media (max-width: 540px) {
+    .pub-special-cards-group {
+        grid-template-columns: 1fr;
+    }
+}
+.pub-type-card-warn,
+.pub-type-card-danger {
+    cursor: pointer;
+    background: #f8fafc;
+    border: 1.5px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 9px 12px;
+    text-align: left;
+    transition: all 0.2s;
+}
+.pub-type-card-warn.has-issues {
+    background: #fff7ed;
+    border-color: #fdba74;
+}
+.pub-type-card-danger.has-issues {
+    background: #fef2f2;
+    border-color: #fca5a5;
+}
+.pub-type-card-warn.no-issues,
+.pub-type-card-danger.no-issues {
+    opacity: 0.85;
+}
+.pub-type-card-warn.active {
+    background: #ffedd5 !important;
+    border-color: #ea580c !important;
+    box-shadow: 0 0 0 2px rgba(234, 88, 12, 0.2);
+}
+.pub-type-card-danger.active {
+    background: #fee2e2 !important;
+    border-color: #dc2626 !important;
+    box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.2);
+}
+.pub-special-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: #334155;
+}
+.pub-type-card-warn.has-issues .pub-special-card-head {
+    color: #c2410c;
+}
+.pub-type-card-danger.has-issues .pub-special-card-head {
+    color: #b91c1c;
+}
+.pub-special-count {
+    font-size: 1.08rem;
+    font-weight: 800;
+}
+.pub-special-sub {
+    font-size: 0.72rem;
+    color: #64748b;
+    margin-top: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.pub-q-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px dashed #e2e8f0;
+    font-size: 0.72rem;
+    color: #475569;
+}
+.pub-legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+.pub-legend-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 3px;
+    display: inline-block;
+    border: 1px solid transparent;
+}
+.pub-legend-dot.dot-mcq { background: #dbeafe; border-color: #93c5fd; }
+.pub-legend-dot.dot-other { background: #ffedd5; border-color: #fb923c; }
+.pub-legend-dot.dot-tf { background: #d1fae5; border-color: #6ee7b7; }
+.pub-legend-dot.dot-sa { background: #fef3c7; border-color: #fcd34d; }
+.pub-legend-dot.dot-essay { background: #f3e8ff; border-color: #d8b4fe; }
+.pub-legend-dot.dot-anomaly { background: #fee2e2; border-color: #f87171; }
 
 /* ========================================================
    GOOGLE SIGN-IN & AUTH STYLES

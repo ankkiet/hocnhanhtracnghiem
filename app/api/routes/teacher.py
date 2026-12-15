@@ -1,4 +1,5 @@
 import asyncio
+import copy
 import datetime
 import json
 import logging
@@ -576,6 +577,157 @@ def _parse_ai_check_json(raw_text: str) -> Optional[Dict[str, Any]]:
     return None
 
 
+_NOOP_AI_ACTIONS = {
+    "none", "keep", "ok", "valid", "pass", "skip",
+    "no_change", "nochange", "unchanged", "ignore", "no_action",
+}
+
+
+def _is_noop_ai_reason(reason: Any) -> bool:
+    """Trả về True nếu lý do AI nêu rõ câu hỏi đã đầy đủ / không cần chỉnh sửa."""
+    reason_lower = re.sub(r"\s+", " ", str(reason or "").strip().lower())
+    if not reason_lower:
+        return False
+
+    noop_phrases = (
+        "không cần chỉnh sửa",
+        "không cần sửa",
+        "không cần thay đổi",
+        "không cần bổ sung",
+        "không cần thêm lời giải",
+        "không cần làm gì",
+        "không có lỗi",
+        "không phát hiện lỗi",
+        "đã đạt chuẩn",
+        "đã đầy đủ",
+        "đã có lời giải đầy đủ",
+        "đã có lời giải thích đầy đủ",
+        "no change",
+        "no changes",
+        "no edits needed",
+        "already complete",
+    )
+    actionable_overrides = (
+        "nhưng",
+        "tuy nhiên",
+        "chỉ cần",
+        "chỉ bổ sung",
+        "cần bổ sung",
+        "cần thêm",
+        "cần sửa",
+        "nên bổ sung",
+        "nên sửa",
+        "thiếu lời giải",
+        "chưa có lời giải",
+        "đã bổ sung",
+        "đã thêm",
+        "đã sửa",
+        "đã chỉnh sửa",
+        "đã cập nhật",
+    )
+    return any(p in reason_lower for p in noop_phrases) and not any(
+        o in reason_lower for o in actionable_overrides
+    )
+
+
+def _norm_text_for_diff(val: Any) -> str:
+    return re.sub(r"\s+", " ", str(val or "").strip())
+
+
+def _norm_answer_for_diff(val: Any) -> Any:
+    if isinstance(val, dict):
+        return {str(k).strip().lower(): bool(v) for k, v in val.items()}
+    return _norm_text_for_diff(val)
+
+
+def _has_effective_question_change(
+    orig_q: Dict[str, Any],
+    corrected_q: Dict[str, Any],
+    normalize_fn,
+) -> bool:
+    """So sánh nội dung thực chất sau chuẩn hóa để loại bỏ đề xuất trùng hệt câu gốc."""
+    orig_copy = copy.deepcopy(orig_q) if isinstance(orig_q, dict) else {}
+    corr_copy = copy.deepcopy(corrected_q) if isinstance(corrected_q, dict) else {}
+
+    for meta_key in ("group_title", "passage"):
+        if meta_key not in corr_copy or corr_copy.get(meta_key) is None:
+            if meta_key in orig_copy and orig_copy.get(meta_key) is not None:
+                corr_copy[meta_key] = orig_copy[meta_key]
+
+    norm_orig = normalize_fn(orig_copy, use_ai=False)
+    norm_corr = normalize_fn(corr_copy, use_ai=False)
+
+    if str(norm_orig.get("type") or "").strip().lower() != str(norm_corr.get("type") or "").strip().lower():
+        return True
+    if _norm_text_for_diff(norm_orig.get("question")) != _norm_text_for_diff(norm_corr.get("question")):
+        return True
+    orig_opts = [_norm_text_for_diff(o) for o in (norm_orig.get("options") or [])]
+    corr_opts = [_norm_text_for_diff(o) for o in (norm_corr.get("options") or [])]
+    if orig_opts != corr_opts:
+        return True
+    if _norm_answer_for_diff(norm_orig.get("correct_answer")) != _norm_answer_for_diff(norm_corr.get("correct_answer")):
+        return True
+    if _norm_text_for_diff(norm_orig.get("explain")) != _norm_text_for_diff(norm_corr.get("explain")):
+        return True
+    if _norm_text_for_diff(norm_orig.get("group_title")) != _norm_text_for_diff(norm_corr.get("group_title")):
+        return True
+    if _norm_text_for_diff(norm_orig.get("passage")) != _norm_text_for_diff(norm_corr.get("passage")):
+        return True
+    return False
+
+
+def _is_missing_explain_only_prompt(custom_prompt: str) -> bool:
+    """Chỉ True khi yêu cầu chỉ nhằm bổ sung lời giải cho các câu chưa có lời giải."""
+    prompt_lower = str(custom_prompt or "").strip().lower()
+    if not prompt_lower:
+        return False
+
+    has_explain_kw = any(
+        kw in prompt_lower
+        for kw in (
+            "lời giải",
+            "giải thích",
+            "hướng dẫn giải",
+            "explain",
+            "hdg",
+            "giải chi tiết",
+            "tạo giải",
+            "viết giải",
+            "thêm giải",
+        )
+    )
+    has_missing_qualifier = any(
+        kw in prompt_lower
+        for kw in (
+            "chưa có lời giải",
+            "thiếu lời giải",
+            "chưa có giải",
+            "thiếu giải",
+            "chưa giải",
+        )
+    )
+    has_broader_scope = any(
+        kw in prompt_lower
+        for kw in (
+            "rà soát",
+            "kiểm tra lỗi",
+            "chính tả",
+            "latex",
+            "đáp án",
+            "xóa",
+            "đổi dạng",
+            "kết cấu",
+            "trùng",
+            "cải thiện",
+            "viết lại",
+            "nâng cấp",
+            "sửa lời giải",
+            "chi tiết hơn",
+        )
+    )
+    return has_explain_kw and has_missing_qualifier and not has_broader_scope
+
+
 @router.post("/check_quiz_ai", summary="AI kiểm tra lỗi đề thi")
 async def check_quiz_ai(req: CheckQuizRequest):
     api_keys, err_resp = _resolve_gemini_keys_optional_auth(req.teacher_token)
@@ -602,6 +754,43 @@ async def check_quiz_ai(req: CheckQuizRequest):
         custom_instructions = f"\n**YÊU CẦU ĐẶC BIỆT TỪ NGƯỜI LÀM ĐỀ:**\n{custom_prompt_raw}\n" if custom_prompt_raw else ""
         
         custom_prompt_lower = custom_prompt_raw.lower()
+        missing_explain_indices: Optional[List[int]] = None
+        if _is_missing_explain_only_prompt(custom_prompt_raw):
+            missing_explain_indices = [
+                idx
+                for idx, q in enumerate(req.quiz_data)
+                if isinstance(q, dict) and not str(q.get("explain") or "").strip()
+            ]
+            if not missing_explain_indices:
+                total_q = len(req.quiz_data)
+                normalized_all = [
+                    normalize_question_data(copy.deepcopy(q)) if isinstance(q, dict) else q
+                    for q in req.quiz_data
+                ]
+                return {
+                    "status": "success",
+                    "summary": "Tất cả câu hỏi trong đề đã có lời giải, không cần bổ sung thêm.",
+                    "stats": {
+                        "total_questions": total_q,
+                        "new_total_questions": len(normalized_all),
+                        "valid_questions": total_q,
+                        "error_count": 0,
+                        "accuracy_rate": 100.0,
+                        "category_counts": {
+                            "delete": 0,
+                            "restructure": 0,
+                            "explanation": 0,
+                            "latex": 0,
+                            "knowledge": 0,
+                            "answer": 0,
+                            "grammar_typo": 0,
+                            "format": 0,
+                        },
+                    },
+                    "feedback": [],
+                    "new_quiz_data": normalized_all,
+                }
+
         is_explain_requested = any(kw in custom_prompt_lower for kw in [
             "lời giải", "giải thích", "hướng dẫn giải", "explain", "hdg", "giải chi tiết", "tạo giải", "viết giải", "thêm giải"
         ])
@@ -643,10 +832,16 @@ async def check_quiz_ai(req: CheckQuizRequest):
             "     * 'answer': Đáp án bị sai hoặc mâu thuẫn hiển nhiên giữa câu hỏi và phương án.\n"
             "     * 'grammar_typo': Lỗi chính tả tiếng Việt, câu chữ lủng củng, thiếu dấu câu.\n"
             "     * 'format': Lỗi định dạng A, B, C, D, thiếu lựa chọn.\n"
+            "   - QUY TẮC BỎ QUA CÂU ĐẠT CHUẨN: TUYỆT ĐỐI KHÔNG đưa vào mảng 'feedback' các câu hỏi đã đạt chuẩn, đã có lời giải đầy đủ, hoặc không cần chỉnh sửa. Chỉ đưa một câu hỏi vào 'feedback' khi thực sự có thay đổi cụ thể trong 'corrected_data' hoặc action='delete'.\n"
             "Trả về DUY NHẤT một JSON Object hợp lệ (không kèm markdown ngoài khối JSON)."
         )
 
-        compacted_quiz = compact_quiz_for_ai_prompt(req.quiz_data, include_answers=True, include_explain=True)
+        compacted_quiz = compact_quiz_for_ai_prompt(
+            req.quiz_data,
+            include_answers=True,
+            include_explain=True,
+            indices=missing_explain_indices,
+        )
         needs_global_context = any(
             kw in custom_prompt_lower
             for kw in ["trùng", "lặp", "sắp xếp", "đảo", "gộp", "chia bài", "nhóm"]
@@ -689,6 +884,7 @@ async def check_quiz_ai(req: CheckQuizRequest):
         3. BẢO TOÀN ĐÁP ÁN: Giữ nguyên vẹn 100% đáp án ('correct_answer') của giáo viên trừ khi người dùng yêu cầu sửa đáp án câu đó.
         4. BẢO TOÀN CÂU HỎI: Không tự ý thêm câu hỏi mới, không tự ý xóa bớt câu hỏi. Với câu Đúng / Sai: giữ đủ 4 ý a), b), c), d).
         5. Nếu đề thi hoàn hảo và không có yêu cầu đặc biệt, trả về "feedback": [].
+        6. TUYỆT ĐỐI KHÔNG đưa vào mảng 'feedback' các câu hỏi đã đạt chuẩn, đã có lời giải đầy đủ, hoặc không cần chỉnh sửa. Chỉ đưa một câu hỏi vào 'feedback' khi thực sự có thay đổi cụ thể trong 'corrected_data' hoặc action='delete'.
         """
             try:
                 resp = await call_gemini_with_fallback(
@@ -754,19 +950,25 @@ async def check_quiz_ai(req: CheckQuizRequest):
         }
 
         if isinstance(raw_feedback, list):
+            seen_indices = set()
             for item in raw_feedback:
                 if isinstance(item, dict) and "question_index" in item:
                     try:
                         q_idx = int(item["question_index"])
-                        if 0 <= q_idx < total_q:
+                        if 0 <= q_idx < total_q and q_idx not in seen_indices:
+                            orig_q = req.quiz_data[q_idx]
                             item["question_index"] = q_idx
-                            item["original_data"] = req.quiz_data[q_idx]
-                            
-                            action = str(item.get("action", "modify")).lower()
-                            cat = str(item.get("category", "")).lower()
-                            reason_lower = str(item.get("reason", "")).lower()
+                            item["original_data"] = orig_q
+
+                            action = str(item.get("action", "modify")).strip().lower()
+                            if action in _NOOP_AI_ACTIONS:
+                                continue
+
+                            cat = str(item.get("category", "")).strip().lower()
+                            reason_raw = str(item.get("reason", ""))
+                            reason_lower = reason_raw.lower()
                             cat_name_lower = str(item.get("category_name", "")).lower()
-                            
+
                             if action == "delete" or cat == "delete" or "xóa" in cat_name_lower or "xóa" in reason_lower[:15]:
                                 action = "delete"
                                 cat = "delete"
@@ -775,60 +977,90 @@ async def check_quiz_ai(req: CheckQuizRequest):
                                 item["category_name"] = item.get("category_name") or "Yêu cầu xóa câu"
                                 item["corrected_data"] = None
                                 deleted_indices.add(q_idx)
-                            elif action == "restructure" or cat == "restructure" or "kết cấu" in cat_name_lower:
-                                action = "restructure"
-                                cat = "restructure"
-                                item["action"] = "restructure"
-                                item["category"] = "restructure"
-                                item["category_name"] = item.get("category_name") or "Thay đổi kết cấu"
-                                if "corrected_data" in item and isinstance(item["corrected_data"], dict):
-                                    item["corrected_data"] = normalize_question_data(item["corrected_data"])
                             else:
-                                item["action"] = action
+                                if _is_noop_ai_reason(reason_raw):
+                                    continue
 
-                                # Phát hiện thông minh: Tránh nhầm lẫn giữa thiếu lời giải và lỗi LaTeX/grammar
-                                is_explain_related = any(k in reason_lower or k in cat_name_lower for k in [
-                                    "lời giải", "giải thích", "hướng dẫn giải", "explain", "hdg", "thiếu giải", "chưa có giải", "bổ sung giải", "chưa giải", "cần giải"
-                                ])
-                                is_actual_latex_error = any(k in reason_lower for k in [
-                                    "cú pháp latex", "thẻ $", "kí tự latex", "lỗi latex", "mathjax", "công thức hỏng", "ngoặc nhọn", "\\frac", "\\sqrt", "chưa đóng $"
-                                ]) and not is_explain_related
+                                corrected_raw = item.get("corrected_data")
+                                if not isinstance(corrected_raw, dict):
+                                    continue
 
-                                if is_explain_related and not is_actual_latex_error:
-                                    cat = "explanation"
-                                    item["category"] = "explanation"
-                                    item["category_name"] = "Bổ sung lời giải"
-                                elif is_actual_latex_error or "latex" in cat:
-                                    cat = "latex"
-                                    item["category"] = "latex"
-                                    item["category_name"] = "Lỗi công thức LaTeX"
-                                elif cat not in valid_cats:
-                                    cat = "knowledge"
-                                    item["category"] = cat
-                                    item["category_name"] = cat_names.get(cat, "Cần sửa")
+                                corrected_copy = copy.deepcopy(corrected_raw)
+                                if action != "restructure":
+                                    for meta_key in ("group_title", "passage"):
+                                        if (meta_key not in corrected_copy or corrected_copy.get(meta_key) is None) and isinstance(orig_q, dict) and orig_q.get(meta_key) is not None:
+                                            corrected_copy[meta_key] = orig_q[meta_key]
+
+                                orig_explain_norm = _norm_text_for_diff(orig_q.get("explain")) if isinstance(orig_q, dict) else ""
+
+                                if action == "restructure" or cat == "restructure" or "kết cấu" in cat_name_lower:
+                                    action = "restructure"
+                                    cat = "restructure"
+                                    item["action"] = "restructure"
+                                    item["category"] = "restructure"
+                                    item["category_name"] = item.get("category_name") or "Thay đổi kết cấu"
+                                    item["corrected_data"] = normalize_question_data(corrected_copy)
                                 else:
-                                    item["category"] = cat
-                                    item["category_name"] = item.get("category_name") or cat_names.get(cat, "Cần sửa")
+                                    item["action"] = action
 
-                                if "corrected_data" in item and isinstance(item["corrected_data"], dict):
-                                    # Nếu là category explanation mà explain trong corrected_data bị rỗng nhưng có trong reason:
-                                    if cat == "explanation" and not item["corrected_data"].get("explain") and item.get("reason"):
-                                        item["corrected_data"]["explain"] = item["reason"]
-                                    item["corrected_data"] = normalize_question_data(item["corrected_data"])
+                                    # Phát hiện thông minh: Tránh nhầm lẫn giữa thiếu lời giải và lỗi LaTeX/grammar
+                                    is_explain_related = any(k in reason_lower or k in cat_name_lower for k in [
+                                        "lời giải", "giải thích", "hướng dẫn giải", "explain", "hdg", "thiếu giải", "chưa có giải", "bổ sung giải", "chưa giải", "cần giải"
+                                    ])
+                                    is_actual_latex_error = any(k in reason_lower for k in [
+                                        "cú pháp latex", "thẻ $", "kí tự latex", "lỗi latex", "mathjax", "công thức hỏng", "ngoặc nhọn", "\\frac", "\\sqrt", "chưa đóng $"
+                                    ]) and not is_explain_related
 
-                            if "corrected_data" in item and isinstance(item["corrected_data"], dict):
-                                orig_q = req.quiz_data[q_idx]
-                                c_data = item["corrected_data"]
-                                if orig_q.get("image") and (not c_data.get("image") or str(c_data.get("image")).strip() in ("[CÓ_HÌNH_ẢNH]", "[IMAGE_ATTACHED]")):
-                                    c_data["image"] = orig_q["image"]
-                                if orig_q.get("points") is not None and c_data.get("points") is None:
-                                    c_data["points"] = orig_q["points"]
-                                if orig_q.get("scoring") is not None and c_data.get("scoring") is None:
-                                    c_data["scoring"] = orig_q["scoring"]
+                                    # Nếu là category explanation mà explain trong corrected_data bị rỗng nhưng có trong reason (chỉ khi gốc chưa có lời giải):
+                                    if (is_explain_related and not is_actual_latex_error) and not orig_explain_norm and not corrected_copy.get("explain") and item.get("reason") and not _is_noop_ai_reason(item.get("reason")):
+                                        corrected_copy["explain"] = item["reason"]
 
+                                    normalized_corr = normalize_question_data(corrected_copy)
+                                    corr_explain_norm = _norm_text_for_diff(normalized_corr.get("explain"))
+                                    explain_changed = (orig_explain_norm != corr_explain_norm) and bool(corr_explain_norm)
+
+                                    if is_explain_related and not is_actual_latex_error and (explain_changed or not orig_explain_norm):
+                                        cat = "explanation"
+                                        item["category"] = "explanation"
+                                        item["category_name"] = "Cập nhật lời giải" if orig_explain_norm else "Bổ sung lời giải"
+                                    elif is_actual_latex_error or "latex" in cat:
+                                        cat = "latex"
+                                        item["category"] = "latex"
+                                        item["category_name"] = "Lỗi công thức LaTeX"
+                                    elif cat not in valid_cats or (cat == "explanation" and not explain_changed):
+                                        cat = "knowledge"
+                                        item["category"] = cat
+                                        item["category_name"] = cat_names.get(cat, "Cần sửa")
+                                    else:
+                                        item["category"] = cat
+                                        if cat == "explanation":
+                                            item["category_name"] = "Cập nhật lời giải" if orig_explain_norm else "Bổ sung lời giải"
+                                        else:
+                                            item["category_name"] = item.get("category_name") or cat_names.get(cat, "Cần sửa")
+
+                                    item["corrected_data"] = normalized_corr
+
+                                if isinstance(orig_q, dict) and isinstance(item.get("corrected_data"), dict):
+                                    c_data = item["corrected_data"]
+                                    if orig_q.get("image") and (not c_data.get("image") or str(c_data.get("image")).strip() in ("[CÓ_HÌNH_ẢNH]", "[IMAGE_ATTACHED]")):
+                                        c_data["image"] = orig_q["image"]
+                                    if orig_q.get("points") is not None and c_data.get("points") is None:
+                                        c_data["points"] = orig_q["points"]
+                                    if orig_q.get("scoring") is not None and c_data.get("scoring") is None:
+                                        c_data["scoring"] = orig_q["scoring"]
+
+                                if isinstance(orig_q, dict) and not _has_effective_question_change(orig_q, item["corrected_data"], normalize_question_data):
+                                    continue
+
+                            seen_indices.add(q_idx)
                             feedback_list.append(item)
                     except Exception:
                         pass
+
+        if len(raw_feedback) > 0 and len(feedback_list) == 0:
+            summary_text = "Tất cả câu hỏi trong đề đã đạt chuẩn, không cần chỉnh sửa."
+            if failed_batches_count > 0:
+                summary_text += f" (Lưu ý: {failed_batches_count}/{len(batches)} nhóm câu hỏi gặp sự cố kết nối AI khi rà soát.)"
 
         # Xây dựng hoặc chuẩn hóa new_quiz_data (bảo toàn image/points/scoring gốc)
         final_new_quiz_data = []

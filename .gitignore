@@ -11,6 +11,11 @@ quizzes.db
 *.db-wal
 *.db-shm
 *.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-journal
+*.sqlite3-wal
+*.sqlite3-shm
 
 # --- Archives & Build Artifacts ---
 *.zip
@@ -35,13 +40,21 @@ dist/
 .venv*
 env/
 venv/
+venv*/
 ENV/
+env.bak/
+venv.bak/
 *.pem
 *.key
 *.cert
 *.crt
 *.p12
 *.pfx
+*.secret
+*.secrets
+.secrets
+*client_secret*.json
+*google-credentials*.json
 
 # --- Firebase Service Account Keys ---
 *firebase-adminsdk*.json
@@ -53,6 +66,10 @@ firebase-adminsdk.json
 firebase-debug.log*
 firestore-debug.log*
 ui-debug.log*
+database-debug.log*
+pubsub-debug.log*
+storage-debug.log*
+hosting-debug.log*
 
 # --- Python Bytecode & Runtime Caches ---
 __pycache__/
@@ -82,6 +99,12 @@ pip-wheel-metadata/
 .eslintcache
 .stylelintcache
 .npm/
+.uv/
+.pytype/
+.dmypy.json
+dmypy.json
+coverage/
+.pytest_tmp/
 
 # --- IDEs, Tooling & OS Metadata ---
 .vscode/
@@ -95,6 +118,14 @@ Desktop.ini
 *.swp
 *.swo
 *~
+~$*.doc
+~$*.docx
+~$*.xls
+~$*.xlsx
+~$*.ppt
+~$*.pptx
+~WRL*.tmp
+*.lnk
 
 # --- MCP, Agentic & UI Design Tool Artifacts ---
 .codegraph/*
@@ -115,19 +146,38 @@ Desktop.ini
 .claude/
 .codex/
 .opencode/
+.mcp/
+.playwright-mcp/
+.playwright-cli/
+.agent-browser/
+.browser-use/
+.kiro/
+.trae/
+.serena/
+.specify/
+.superpowers/
+.aider*
+*.local.md
 node_modules/
 package-lock.json.bak
 
 # --- Cloudflare & Edge Build Artifacts ---
 .wrangler/
 .mf/
+.cloudflare/
+.pages/
 
 # --- Browser Automation & Test Profiles ---
 .edge*
 .chrome*
+.chromium*
+.playwright/
+playwright/.cache/
 test-results/
 playwright-report/
 blob-report/
+*.har
+trace*.zip
 *.docx.tmp
 *.tmp.docx
 tmp*.docx
@@ -142,6 +192,12 @@ test_*.pdf
 *.svg.tmp
 test_*.png
 screenshot_*.png
+debug_*.png
+debug_*.jpg
+debug_*.webp
+shot_*.png
+final_*.png
+student_*.png
 local_images/
 benchmark_report*.json
 benchmark_results*.json
@@ -150,6 +206,9 @@ benchmark_results*.json
 
 # --- Logs & Runtime Output ---
 *.log
+*.log.*
+uvicorn.log*
+server.log*
 logs/
 npm-debug.log*
 yarn-debug.log*
@@ -171,13 +230,27 @@ tmp/
 *-backup.html
 debug_*.py
 debug_*.js
+debug_*.mjs
 temp_*.py
 temp_*.js
+temp_*.mjs
 tmp_*.py
 tmp_*.js
+tmp_*.mjs
 scratch_*.py
 scratch_*.js
+scratch_*.mjs
+debug_*.html
+debug_*.json
+debug_*.txt
 test_temp_*.py
+verify_*.py
+verify_*.mjs
+repro_*.py
+repro_*.mjs
+out_*.docx
+output_*.docx
+output_*.pdf
 test_reports/
 test-artifacts/
 backup_bgd_feature/

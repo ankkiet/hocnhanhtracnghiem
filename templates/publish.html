@@ -447,6 +447,50 @@ body {
     text-overflow: ellipsis;
 }
 
+.stats-special-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 10px;
+    margin-top: 10px;
+}
+
+@media (min-width: 768px) {
+    .stats-special-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 12px;
+    }
+}
+
+.stat-card-warn.has-issues {
+    background: #fff7ed;
+    border-color: #fdba74;
+}
+
+.stat-card-warn.has-issues .stat-card-title,
+.stat-card-warn.has-issues .stat-card-val {
+    color: #c2410c;
+}
+
+.stat-card-danger.has-issues {
+    background: #fef2f2;
+    border-color: #fca5a5;
+}
+
+.stat-card-danger.has-issues .stat-card-title,
+.stat-card-danger.has-issues .stat-card-val {
+    color: #b91c1c;
+}
+
+.stat-card-warn.active {
+    background: #ffedd5;
+    border-color: #ea580c;
+}
+
+.stat-card-danger.active {
+    background: #fee2e2;
+    border-color: #dc2626;
+}
+
 /* TWO COLUMNS LAYOUT */
 .pub-layout {
     display: grid;
@@ -850,6 +894,108 @@ input[type="checkbox"]:checked + .switch-toggle::after {
     background: #f3e8ff;
 }
 
+.q-chip.chip-mcq-other {
+    position: relative;
+    border-color: #fb923c;
+    color: #c2410c;
+    background: #fff7ed;
+}
+
+.q-chip.chip-anomaly {
+    position: relative;
+    border-color: #f87171;
+    color: #b91c1c;
+    background: #fef2f2;
+}
+
+.q-chip.chip-mcq-other::after,
+.q-chip.chip-anomaly::after {
+    content: "";
+    position: absolute;
+    top: -3px;
+    right: -3px;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    border: 1px solid #ffffff;
+}
+
+.q-chip.chip-mcq-other::after {
+    background: #ea580c;
+}
+
+.q-chip.chip-anomaly::after {
+    background: #dc2626;
+}
+
+.q-chip.is-inspecting {
+    background: #1d4ed8 !important;
+    color: #ffffff !important;
+    border-color: #1e40af !important;
+    box-shadow: 0 0 0 2px rgba(29, 78, 216, 0.25);
+}
+
+.sidebar-inspector-box {
+    display: none;
+    margin-top: 12px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    font-size: 0.8rem;
+    color: #334155;
+}
+
+.sidebar-inspector-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 6px;
+}
+
+.sidebar-inspector-anomalies {
+    margin: 6px 0;
+    padding: 6px 8px;
+    border-radius: 6px;
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    color: #991b1b;
+    font-size: 0.76rem;
+    font-weight: 500;
+}
+
+.sidebar-inspector-snippet {
+    font-size: 0.78rem;
+    color: #475569;
+    line-height: 1.45;
+    max-height: 60px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.btn-inspect-studio {
+    margin-top: 8px;
+    width: 100%;
+    padding: 7px 10px;
+    border-radius: 7px;
+    border: 1px solid #bfdbfe;
+    background: #eff6ff;
+    color: #1d4ed8;
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+}
+
+.btn-inspect-studio:hover {
+    background: #dbeafe;
+}
+
 /* SIDEBAR ACTIONS */
 .action-box {
     display: flex;
@@ -1155,7 +1301,7 @@ input[type="checkbox"]:checked + .switch-toggle::after {
 
             <!-- METRIC CARDS GRID -->
             <div class="stats-cards-grid">
-                <div class="stat-card active" onclick="filterQuestionCategory('all')">
+                <div class="stat-card active" data-cat="all" onclick="filterQuestionCategory('all')">
                     <div class="stat-card-header">
                         <span class="stat-card-title">Tổng số câu</span>
                         <i class="ri-questionnaire-line stat-card-icon"></i>
@@ -1164,16 +1310,16 @@ input[type="checkbox"]:checked + .switch-toggle::after {
                     <div class="stat-card-desc">Toàn bộ đề thi</div>
                 </div>
 
-                <div class="stat-card" onclick="filterQuestionCategory('mcq')">
+                <div class="stat-card" data-cat="mcq" onclick="filterQuestionCategory('mcq')">
                     <div class="stat-card-header">
                         <span class="stat-card-title">Trắc nghiệm</span>
                         <i class="ri-checkbox-multiple-line stat-card-icon"></i>
                     </div>
                     <div class="stat-card-val" id="valMcqQ">0</div>
-                    <div class="stat-card-desc">Nhiều lựa chọn (A, B, C, D)</div>
+                    <div class="stat-card-desc" id="descMcqQ">Nhiều lựa chọn (A, B, C, D)</div>
                 </div>
 
-                <div class="stat-card" onclick="filterQuestionCategory('true_false')">
+                <div class="stat-card" data-cat="true_false" onclick="filterQuestionCategory('true_false')">
                     <div class="stat-card-header">
                         <span class="stat-card-title">Đúng / sai</span>
                         <i class="ri-check-double-line stat-card-icon"></i>
@@ -1182,7 +1328,7 @@ input[type="checkbox"]:checked + .switch-toggle::after {
                     <div class="stat-card-desc">4 ý a, b, c, d GDPT 2018</div>
                 </div>
 
-                <div class="stat-card" onclick="filterQuestionCategory('short_answer')">
+                <div class="stat-card" data-cat="short_answer" onclick="filterQuestionCategory('short_answer')">
                     <div class="stat-card-header">
                         <span class="stat-card-title">Trả lời ngắn</span>
                         <i class="ri-edit-line stat-card-icon"></i>
@@ -1191,13 +1337,34 @@ input[type="checkbox"]:checked + .switch-toggle::after {
                     <div class="stat-card-desc">Điền số / đáp số</div>
                 </div>
 
-                <div class="stat-card" onclick="filterQuestionCategory('essay')">
+                <div class="stat-card" data-cat="essay" onclick="filterQuestionCategory('essay')">
                     <div class="stat-card-header">
                         <span class="stat-card-title">Tự luận</span>
                         <i class="ri-file-text-line stat-card-icon"></i>
                     </div>
                     <div class="stat-card-val" id="valEssayQ">0</div>
                     <div class="stat-card-desc">Tự luận / tự luận tự chấm</div>
+                </div>
+            </div>
+
+            <!-- 2 THẺ LỌC CÂU TRẮC NGHIỆM KHÁC & CÂU BẤT THƯỜNG -->
+            <div class="stats-special-grid">
+                <div class="stat-card stat-card-warn" id="cardPubStatMcqOther" data-cat="mcq_other" onclick="filterQuestionCategory('mcq_other')">
+                    <div class="stat-card-header">
+                        <span class="stat-card-title">Trắc nghiệm khác</span>
+                        <i class="ri-list-settings-line stat-card-icon"></i>
+                    </div>
+                    <div class="stat-card-val" id="valMcqOtherQ">0</div>
+                    <div class="stat-card-desc" id="descMcqOtherQ">Lệch chuẩn 4 đáp án</div>
+                </div>
+
+                <div class="stat-card stat-card-danger" id="cardPubStatAnomaly" data-cat="anomaly" onclick="filterQuestionCategory('anomaly')">
+                    <div class="stat-card-header">
+                        <span class="stat-card-title">Bất thường / cần kiểm tra</span>
+                        <i class="ri-error-warning-line stat-card-icon"></i>
+                    </div>
+                    <div class="stat-card-val" id="valAnomalyQ">0</div>
+                    <div class="stat-card-desc" id="descAnomalyQ">Thiếu đáp án, lệch phương án</div>
                 </div>
             </div>
         </section>
@@ -1639,12 +1806,18 @@ input[type="checkbox"]:checked + .switch-toggle::after {
                     <div class="q-chip-grid" id="sidebarChipsGrid">
                         <!-- Chips injected by JS -->
                     </div>
+                    <div id="sidebarChipsEmptyMsg" style="display: none; padding: 8px 10px; border-radius: 7px; background: #ecfdf5; border: 1px solid #a7f3d0; color: #047857; font-size: 0.78rem; margin-top: 8px;"></div>
 
                     <div style="display: flex; gap: 10px; margin-top: 12px; font-size: 0.74rem; color: #475569; flex-wrap: wrap;">
                         <span style="display: inline-flex; align-items: center; gap: 4px;"><span style="width: 10px; height: 10px; border-radius: 2px; background: #bfdbfe; display: inline-block;"></span> TN</span>
+                        <span style="display: inline-flex; align-items: center; gap: 4px;"><span style="width: 10px; height: 10px; border-radius: 2px; background: #fdba74; display: inline-block;"></span> TN khác</span>
                         <span style="display: inline-flex; align-items: center; gap: 4px;"><span style="width: 10px; height: 10px; border-radius: 2px; background: #a7f3d0; display: inline-block;"></span> Đ/S</span>
                         <span style="display: inline-flex; align-items: center; gap: 4px;"><span style="width: 10px; height: 10px; border-radius: 2px; background: #fde68a; display: inline-block;"></span> TLN</span>
+                        <span style="display: inline-flex; align-items: center; gap: 4px;"><span style="width: 10px; height: 10px; border-radius: 2px; background: #d8b4fe; display: inline-block;"></span> TL</span>
+                        <span style="display: inline-flex; align-items: center; gap: 4px;"><span style="width: 10px; height: 10px; border-radius: 2px; background: #fca5a5; display: inline-block;"></span> Bất thường</span>
                     </div>
+
+                    <div id="sidebarQuestionInspector" class="sidebar-inspector-box"></div>
                 </div>
 
             </div>
@@ -2022,6 +2195,155 @@ input[type="checkbox"]:checked + .switch-toggle::after {
                 return 'true_false';
             }
             return 'mcq';
+        }
+
+        function analyzeQuestionAudit(q) {
+            const rawBase = getQuestionType(q);
+            const normBase = String(rawBase || 'mcq').toLowerCase().trim();
+            let baseType = 'mcq';
+            if (normBase === 'true_false' || normBase === 'tf') baseType = 'true_false';
+            else if (normBase === 'short_answer' || normBase === 'sa') baseType = 'short_answer';
+            else if (normBase === 'essay' || normBase === 'tu_luan') baseType = 'essay';
+
+            const opts = Array.isArray(q && q.options) ? q.options : [];
+            const optCount = opts.length;
+            const subType = baseType === 'mcq'
+                ? (optCount === 4 ? 'mcq4' : (optCount === 3 ? 'mcq3' : 'mcq_other'))
+                : baseType;
+
+            function hasMeaningfulContent(raw) {
+                const s = String(raw || '');
+                if (/<(?:img|table|svg|math|canvas)\b/i.test(s)) return true;
+                const textOnly = s
+                    .replace(/<[^>]+>/g, ' ')
+                    .replace(/&nbsp;/gi, ' ')
+                    .replace(/[\u00a0\u200b]/g, ' ')
+                    .trim();
+                return textOnly.length > 0;
+            }
+
+            function hasOptionMeaningfulContent(raw, prefixRegex) {
+                const s = String(raw || '');
+                if (/<(?:img|table|svg|math|canvas)\b/i.test(s)) return true;
+                const textOnly = s
+                    .replace(/<[^>]+>/g, ' ')
+                    .replace(/&nbsp;/gi, ' ')
+                    .replace(/[\u00a0\u200b]/g, ' ')
+                    .trim()
+                    .replace(prefixRegex, '')
+                    .trim();
+                return textOnly.length > 0;
+            }
+
+            const anomalies = [];
+            const shortTags = [];
+
+            const qTextRaw = String((q && q.question) || '')
+                .replace(/^(?:(?:\[|\()?\s*(?:Câu|Bài|Question|Q)\s*\d*[\.\:\-\/\)]?\s*(?:\]|\))?|\d+[\.\:\)\/])\s*/i, '');
+            if (!hasMeaningfulContent(qTextRaw)) {
+                anomalies.push('Thiếu nội dung câu hỏi');
+                shortTags.push('Trống đề');
+            }
+
+            const rawType = (q && q.type !== undefined && q.type !== null) ? String(q.type).toLowerCase().trim() : '';
+            const knownTypes = ['mcq', 'multiple_choice', 'true_false', 'tf', 'dung_sai', 'short_answer', 'sa', 'tra_loi_ngan', 'essay', 'tu_luan', 'tự luận', 'tuluan'];
+            if (rawType && !knownTypes.includes(rawType)) {
+                anomalies.push(`Loại câu hỏi không chuẩn (${String(q.type).trim()})`);
+                shortTags.push('Loại lạ');
+            }
+
+            if (baseType === 'mcq') {
+                if (optCount === 0) {
+                    anomalies.push('Trắc nghiệm chưa có phương án (0 ĐA)');
+                    shortTags.push('0 ĐA');
+                } else {
+                    if (optCount !== 4) {
+                        anomalies.push(`Trắc nghiệm có ${optCount} phương án (khác 4 ĐA)`);
+                        shortTags.push(`${optCount} ĐA`);
+                    }
+                    const hasEmptyOpt = opts.some(opt => !hasOptionMeaningfulContent(opt, /^(?:\*\s*)?(?:\[|\()?\*?[A-F](?:\]|\))?[\.\:\)]\s*/i));
+                    if (hasEmptyOpt) {
+                        anomalies.push('Có phương án bị trống nội dung');
+                        shortTags.push('ĐA trống');
+                    }
+
+                    const caRaw = (q && q.correct_answer !== undefined && q.correct_answer !== null) ? String(q.correct_answer).trim() : '';
+                    const caClean = caRaw.replace(/<[^>]+>/g, '').trim();
+                    const caLetterMatch = caClean.match(/\b([A-F])\b/i);
+                    const caLetter = caLetterMatch ? caLetterMatch[1].toUpperCase() : null;
+                    const hasCorrect = opts.some((opt, oIdx) => {
+                        const optStr = String(opt || '').trim();
+                        if (caRaw && caRaw === optStr) return true;
+                        if (!caLetter) return false;
+                        const optClean = optStr.replace(/<[^>]+>/g, '').trim();
+                        const optLetterMatch = optClean.match(/^(?:\*\s*)?(?:\[|\()?\*?([A-F])(?:\]|\))?[\.\:\)]/i) || optClean.match(/^([A-F])\b/i);
+                        if (optLetterMatch) {
+                            return optLetterMatch[1].toUpperCase() === caLetter;
+                        }
+                        return (caLetter.charCodeAt(0) - 65) === oIdx;
+                    });
+                    if (!hasCorrect) {
+                        anomalies.push('Chưa có đáp án đúng');
+                        shortTags.push('Thiếu ĐA');
+                    }
+                }
+            } else if (baseType === 'true_false') {
+                if (optCount !== 4) {
+                    anomalies.push(`Đúng / sai có ${optCount} ý (chuẩn 4 ý)`);
+                    shortTags.push(`${optCount} ý Đ/S`);
+                }
+                const tfMap = (q && typeof q.correct_answer === 'object' && q.correct_answer !== null) ? q.correct_answer : {};
+                let missingTf = 0;
+                let hasEmptyTf = false;
+                opts.forEach((opt, oIdx) => {
+                    const optClean = String(opt || '').replace(/<[^>]+>/g, '').trim();
+                    const charMatch = optClean.match(/^(?:\*\s*)?(?:\[|\()?\*?([a-d])(?:\]|\))?[\)\.\:\-\]\/]/i) || optClean.match(/^([a-d])\b/i);
+                    const ch = charMatch ? charMatch[1].toLowerCase() : String.fromCharCode(97 + oIdx);
+                    if (tfMap[ch] !== true && tfMap[ch] !== false) {
+                        missingTf++;
+                    }
+                    if (!hasOptionMeaningfulContent(opt, /^(?:\*\s*)?(?:\[|\()?\*?[a-d](?:\]|\))?[\)\.\:\-\]\/]\s*/i)) {
+                        hasEmptyTf = true;
+                    }
+                });
+                if (missingTf > 0) {
+                    anomalies.push(`Thiếu đáp án đúng / sai (${missingTf} ý)`);
+                    shortTags.push('Thiếu Đ/S');
+                }
+                if (hasEmptyTf) {
+                    anomalies.push('Có ý đúng / sai bị trống nội dung');
+                    shortTags.push('Ý trống');
+                }
+            } else if (baseType === 'short_answer') {
+                const caVal = (q && q.correct_answer !== undefined && q.correct_answer !== null) ? String(q.correct_answer).trim() : '';
+                if (!caVal) {
+                    anomalies.push('Chưa có đáp án trả lời ngắn');
+                    shortTags.push('Thiếu ĐA');
+                }
+            }
+
+            if (q && q.has_cross_check_warning) {
+                anomalies.push('AI kiểm tra chéo phát hiện lệch đáp án');
+                shortTags.push('Lệch ĐA AI');
+            }
+
+            let typeLabel = 'Trắc nghiệm 4 ĐA';
+            if (baseType === 'true_false') typeLabel = 'Đúng / sai';
+            else if (baseType === 'short_answer') typeLabel = 'Trả lời ngắn';
+            else if (baseType === 'essay') typeLabel = 'Tự luận';
+            else if (optCount === 3) typeLabel = 'Trắc nghiệm 3 ĐA';
+            else if (optCount !== 4) typeLabel = `Trắc nghiệm khác (${optCount} ĐA)`;
+
+            return {
+                baseType,
+                subType,
+                optCount,
+                isMcqOther: baseType === 'mcq' && optCount !== 4,
+                isAbnormal: anomalies.length > 0,
+                anomalies,
+                shortTags,
+                typeLabel
+            };
         }
 
         let quizScoringStats = { mcq: 0, tf: 0, sa: 0, essay: 0, total: 0 };
@@ -2448,23 +2770,51 @@ input[type="checkbox"]:checked + .switch-toggle::after {
 
             // Phân loại và tính thống kê
             let mcqCount = 0;
+            let mcq4Count = 0;
+            let mcqOtherCount = 0;
             let tfCount = 0;
             let saCount = 0;
             let essayCount = 0;
+            let anomalyCount = 0;
+            const mcqOtherCounts = {};
+            window.publishAuditList = [];
+
             const chipsContainer = document.getElementById('sidebarChipsGrid');
             chipsContainer.innerHTML = '';
 
             questions.forEach((q, idx) => {
-                const type = getQuestionType(q);
+                const audit = analyzeQuestionAudit(q);
+                window.publishAuditList[idx] = audit;
+                const type = audit.baseType;
+
                 if (type === 'true_false') tfCount++;
                 else if (type === 'short_answer') saCount++;
                 else if (type === 'essay') essayCount++;
-                else mcqCount++;
+                else {
+                    mcqCount++;
+                    if (audit.optCount === 4) mcq4Count++;
+                    else {
+                        mcqOtherCount++;
+                        mcqOtherCounts[audit.optCount] = (mcqOtherCounts[audit.optCount] || 0) + 1;
+                    }
+                }
+                if (audit.isAbnormal) anomalyCount++;
 
                 const chip = document.createElement('div');
-                chip.className = `q-chip chip-${type === 'true_false' ? 'tf' : (type === 'short_answer' ? 'sa' : (type === 'essay' ? 'essay' : 'mcq'))}`;
+                const baseChipClass = type === 'true_false' ? 'tf' : (type === 'short_answer' ? 'sa' : (type === 'essay' ? 'essay' : 'mcq'));
+                let extraChipClass = '';
+                if (audit.isAbnormal) extraChipClass += ' chip-anomaly';
+                else if (audit.isMcqOther) extraChipClass += ' chip-mcq-other';
+
+                chip.className = `q-chip chip-${baseChipClass}${extraChipClass}`;
+                chip.dataset.idx = idx;
+                chip.dataset.mcqOther = audit.isMcqOther ? '1' : '0';
+                chip.dataset.anomaly = audit.isAbnormal ? '1' : '0';
                 chip.textContent = idx + 1;
-                chip.title = `Câu ${idx + 1} (${type === 'true_false' ? 'đúng/sai' : (type === 'short_answer' ? 'trả lời ngắn' : (type === 'essay' ? 'tự luận' : 'trắc nghiệm'))})`;
+                chip.title = audit.isAbnormal
+                    ? `Câu ${idx + 1} (${audit.typeLabel}): ${audit.anomalies.join(' • ')}`
+                    : `Câu ${idx + 1} (${audit.typeLabel})`;
+                chip.onclick = () => inspectSidebarQuestion(idx);
                 chipsContainer.appendChild(chip);
             });
 
@@ -2473,10 +2823,46 @@ input[type="checkbox"]:checked + .switch-toggle::after {
 
             document.getElementById('valTotalQ').textContent = total;
             document.getElementById('valMcqQ').textContent = mcqCount;
+            const descMcqEl = document.getElementById('descMcqQ');
+            if (descMcqEl) {
+                descMcqEl.textContent = mcqOtherCount > 0
+                    ? `${mcq4Count} chuẩn • ${mcqOtherCount} khác`
+                    : 'Nhiều lựa chọn (A, B, C, D)';
+            }
             document.getElementById('valTfQ').textContent = tfCount;
             document.getElementById('valSaQ').textContent = saCount;
             const elValEssay = document.getElementById('valEssayQ');
             if (elValEssay) elValEssay.textContent = essayCount;
+
+            const elValMcqOther = document.getElementById('valMcqOtherQ');
+            if (elValMcqOther) elValMcqOther.textContent = mcqOtherCount;
+            const elDescMcqOther = document.getElementById('descMcqOtherQ');
+            if (elDescMcqOther) {
+                if (mcqOtherCount > 0) {
+                    const parts = Object.keys(mcqOtherCounts).map(Number).sort((a, b) => b - a).map(k => `${mcqOtherCounts[k]} câu ${k} ĐA`);
+                    elDescMcqOther.textContent = parts.join(' • ');
+                } else {
+                    elDescMcqOther.textContent = 'Không có câu lệch 4 ĐA';
+                }
+            }
+            const cardPubMcqOther = document.getElementById('cardPubStatMcqOther');
+            if (cardPubMcqOther) cardPubMcqOther.classList.toggle('has-issues', mcqOtherCount > 0);
+
+            const elValAnomaly = document.getElementById('valAnomalyQ');
+            if (elValAnomaly) elValAnomaly.textContent = anomalyCount;
+            const elDescAnomaly = document.getElementById('descAnomalyQ');
+            if (elDescAnomaly) {
+                elDescAnomaly.textContent = anomalyCount > 0
+                    ? `${anomalyCount} câu cần kiểm tra lại`
+                    : 'Không phát hiện bất thường';
+            }
+            const cardPubAnomaly = document.getElementById('cardPubStatAnomaly');
+            if (cardPubAnomaly) cardPubAnomaly.classList.toggle('has-issues', anomalyCount > 0);
+
+            const inspector = document.getElementById('sidebarQuestionInspector');
+            if (inspector) inspector.style.display = 'none';
+            const emptyMsg = document.getElementById('sidebarChipsEmptyMsg');
+            if (emptyMsg) emptyMsg.style.display = 'none';
 
             document.getElementById('sidebarQCount').textContent = `${total} câu`;
             let metaParts = [`${mcqCount} TN`, `${tfCount} Đ/S`, `${saCount} TLN`];
@@ -2618,15 +3004,92 @@ input[type="checkbox"]:checked + .switch-toggle::after {
         }
 
         function filterQuestionCategory(cat) {
-            document.querySelectorAll('.stat-card').forEach(card => card.classList.remove('active'));
-            const chips = document.querySelectorAll('.q-chip');
-            chips.forEach(c => {
-                if (cat === 'all') c.style.display = 'flex';
-                else if (cat === 'mcq') c.style.display = c.classList.contains('chip-mcq') ? 'flex' : 'none';
-                else if (cat === 'true_false') c.style.display = c.classList.contains('chip-tf') ? 'flex' : 'none';
-                else if (cat === 'short_answer') c.style.display = c.classList.contains('chip-sa') ? 'flex' : 'none';
-                else if (cat === 'essay') c.style.display = c.classList.contains('chip-essay') ? 'flex' : 'none';
+            document.querySelectorAll('.stat-card').forEach(card => {
+                card.classList.toggle('active', card.dataset.cat === cat);
             });
+            const chips = document.querySelectorAll('.q-chip');
+            let visibleCount = 0;
+            chips.forEach(c => {
+                let show = false;
+                if (cat === 'all') show = true;
+                else if (cat === 'mcq') show = c.classList.contains('chip-mcq');
+                else if (cat === 'mcq_other') show = c.dataset.mcqOther === '1';
+                else if (cat === 'anomaly') show = c.dataset.anomaly === '1';
+                else if (cat === 'true_false') show = c.classList.contains('chip-tf');
+                else if (cat === 'short_answer') show = c.classList.contains('chip-sa');
+                else if (cat === 'essay') show = c.classList.contains('chip-essay');
+                c.style.display = show ? 'flex' : 'none';
+                if (show) visibleCount++;
+            });
+
+            const emptyMsg = document.getElementById('sidebarChipsEmptyMsg');
+            if (emptyMsg) {
+                if (visibleCount === 0 && chips.length > 0) {
+                    if (cat === 'mcq_other') {
+                        emptyMsg.textContent = 'Không có câu trắc nghiệm nào lệch chuẩn 4 đáp án.';
+                    } else if (cat === 'anomaly') {
+                        emptyMsg.textContent = 'Không phát hiện câu hỏi bất thường nào trong đề thi.';
+                    } else {
+                        emptyMsg.textContent = 'Không có câu hỏi nào thuộc nhóm này.';
+                    }
+                    emptyMsg.style.display = 'block';
+                } else {
+                    emptyMsg.style.display = 'none';
+                }
+            }
+        }
+
+        function escapePubHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function inspectSidebarQuestion(idx) {
+            const box = document.getElementById('sidebarQuestionInspector');
+            const questions = Array.isArray(currentQuiz.questions) ? currentQuiz.questions : [];
+            const q = questions[idx];
+            if (!box || !q) return;
+
+            document.querySelectorAll('#sidebarChipsGrid .q-chip').forEach(c => {
+                c.classList.toggle('is-inspecting', parseInt(c.dataset.idx, 10) === idx);
+            });
+
+            const audit = (window.publishAuditList && window.publishAuditList[idx]) || analyzeQuestionAudit(q);
+            const rawText = String(q.question || '')
+                .replace(/<[^>]+>/g, ' ')
+                .replace(/\s+/g, ' ')
+                .trim();
+            const snippet = rawText ? (rawText.length > 140 ? rawText.slice(0, 140) + '...' : rawText) : '(Câu hỏi chỉ chứa hình ảnh hoặc bảng biểu)';
+
+            const anomaliesHtml = audit.isAbnormal
+                ? `<div class="sidebar-inspector-anomalies"><i class="ri-error-warning-fill"></i> ${escapePubHtml(audit.anomalies.join(' • '))}</div>`
+                : '';
+
+            box.innerHTML = `
+                <div class="sidebar-inspector-head">
+                    <b>Câu ${idx + 1} (${escapePubHtml(audit.typeLabel)})</b>
+                    <button type="button" onclick="document.getElementById('sidebarQuestionInspector').style.display='none'" style="border:none;background:transparent;color:#64748b;cursor:pointer;font-size:1rem;padding:0;" title="Đóng">&times;</button>
+                </div>
+                ${anomaliesHtml}
+                <div class="sidebar-inspector-snippet">${escapePubHtml(snippet)}</div>
+                <button type="button" class="btn-inspect-studio" onclick="openQuestionInStudio(${idx})">
+                    <i class="ri-edit-line"></i> Sửa câu này trong Studio
+                </button>
+            `;
+            box.style.display = 'block';
+        }
+
+        function openQuestionInStudio(idx) {
+            try {
+                sessionStorage.setItem('editor_focus_question', String(idx));
+            } catch (e) {}
+            const targetHref = currentQuiz.id
+                ? `/editor.html?id=${encodeURIComponent(currentQuiz.id)}`
+                : '/editor.html';
+            window.location.href = targetHref;
         }
 
         function slugifyVietnamese(text) {
