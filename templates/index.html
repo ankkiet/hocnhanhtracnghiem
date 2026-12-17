@@ -290,9 +290,9 @@
     <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap">
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
     <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap"></noscript>
-    <link rel="preload" as="style" href="/style.css?v=20261217_fix_css_v1">
-    <link rel="stylesheet" href="/style.css?v=20261217_fix_css_v1" media="print" onload="this.media='all'">
-    <noscript><link rel="stylesheet" href="/style.css?v=20261217_fix_css_v1"></noscript>
+    <link rel="preload" as="style" href="/style.css?v=20261217_frosted_loader_v1">
+    <link rel="stylesheet" href="/style.css?v=20261217_frosted_loader_v1" media="print" onload="this.media='all'">
+    <noscript><link rel="stylesheet" href="/style.css?v=20261217_frosted_loader_v1"></noscript>
     <link rel="preload" as="style" href="https://cdn.jsdelivr.net/npm/remixicon@4.5.0/fonts/remixicon.css">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/remixicon@4.5.0/fonts/remixicon.css" media="print" onload="this.media='all'">
     <noscript><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/remixicon@4.5.0/fonts/remixicon.css"></noscript>
@@ -1392,15 +1392,15 @@
             pointer-events: none;
         }
         .hntn-loading-card, .hntn-preloader-card {
-            background: #ffffff !important;
-            border-radius: 24px !important;
-            padding: 38px 32px 32px 32px !important;
+            background: transparent !important;
+            border-radius: 0 !important;
+            padding: 20px 24px !important;
             width: 100% !important;
             max-width: 460px !important;
             text-align: center !important;
-            box-shadow: 0 25px 60px -12px rgba(15, 23, 42, 0.35), 0 0 0 1px rgba(226, 232, 240, 0.8) !important;
+            box-shadow: none !important;
             position: relative !important;
-            overflow: hidden !important;
+            overflow: visible !important;
             display: flex !important;
             flex-direction: column !important;
             align-items: center !important;
@@ -1408,14 +1408,8 @@
             box-sizing: border-box !important;
         }
         .hntn-loading-card::before, .hntn-preloader-card::before {
-            content: '' !important;
-            display: block !important;
-            position: absolute !important;
-            top: 0 !important;
-            left: 0 !important;
-            right: 0 !important;
-            height: 4px !important;
-            background: linear-gradient(90deg, #00d2ff, #2d79f3, #2d4af3) !important;
+            content: none !important;
+            display: none !important;
         }
         .hntn-loader-wrapper {
             position: relative;
@@ -1430,7 +1424,7 @@
             position: absolute;
             width: 100px;
             height: 100px;
-            background: radial-gradient(circle, rgba(45, 121, 243, 0.22) 0%, rgba(0, 229, 255, 0.1) 50%, transparent 70%);
+            background: radial-gradient(circle, rgba(45, 121, 243, 0.24) 0%, rgba(0, 229, 255, 0.12) 50%, transparent 72%);
             border-radius: 50%;
             animation: hntnGlowPulse 2.2s ease-in-out infinite;
             pointer-events: none;
@@ -1492,7 +1486,7 @@
             text-shadow: none !important;
         }
         .hntn-loading-sub {
-            color: #64748b !important;
+            color: #475569 !important;
             font-size: 0.88rem !important;
             margin: 0 !important;
             max-width: 380px;

@@ -270,7 +270,7 @@ def test_editor_preview_structure_and_sync_parity():
 
     with open("templates/editor.html", "r", encoding="utf-8") as f:
         editor_html = f.read()
-    assert 'href="/editor.css?v=20261217_preview_pills_v1"' in editor_html
+    assert 'href="/editor.css?v=20261217_frosted_loader_v1"' in editor_html
     assert "20261212_exam_navy3_v1" not in editor_html
 
     for css_path in ("static/css/editor.css", "templates/editor.css"):

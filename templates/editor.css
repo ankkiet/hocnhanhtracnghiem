@@ -854,9 +854,9 @@ button:hover i[class^="ri-"], button:hover i[class*=" ri-"],
     left: 0;
     right: 0;
     bottom: 0;
-    background: rgba(15, 23, 42, 0.72) !important;
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
+    background: radial-gradient(circle at 50% 48%, rgba(255, 255, 255, 0.90) 0%, rgba(241, 245, 249, 0.78) 100%) !important;
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
     display: flex;
     flex-direction: column;
     justify-content: center;
@@ -866,16 +866,16 @@ button:hover i[class^="ri-"], button:hover i[class*=" ri-"],
 }
 
 .studio-loading-card {
-    background: #ffffff !important;
-    border-radius: 24px !important;
-    padding: 38px 32px 32px 32px !important;
+    background: transparent !important;
+    border-radius: 0 !important;
+    padding: 20px 24px !important;
     width: 90% !important;
     max-width: 460px !important;
     text-align: center !important;
-    box-shadow: 0 25px 60px -12px rgba(15, 23, 42, 0.35), 0 0 0 1px rgba(226, 232, 240, 0.8) !important;
+    box-shadow: none !important;
     animation: modalScaleUp 0.3s cubic-bezier(0.16, 1, 0.3, 1) !important;
     position: relative !important;
-    overflow: hidden !important;
+    overflow: visible !important;
     display: flex !important;
     flex-direction: column !important;
     align-items: center !important;
@@ -884,14 +884,8 @@ button:hover i[class^="ri-"], button:hover i[class*=" ri-"],
 }
 
 .studio-loading-card::before {
-    content: '' !important;
-    display: block !important;
-    position: absolute !important;
-    top: 0 !important;
-    left: 0 !important;
-    right: 0 !important;
-    height: 4px !important;
-    background: linear-gradient(90deg, #00d2ff, #2d79f3, #2d4af3) !important;
+    content: none !important;
+    display: none !important;
 }
 
 .studio-spinner-ring {
@@ -912,11 +906,11 @@ button:hover i[class^="ri-"], button:hover i[class*=" ri-"],
     width: 100% !important;
     max-width: 380px !important;
     height: 8px !important;
-    background: #f1f5f9 !important;
+    background: rgba(15, 23, 42, 0.08) !important;
     border-radius: 999px !important;
     overflow: hidden !important;
     margin: 0 auto 18px auto !important;
-    border: 1px solid #e2e8f0 !important;
+    border: 1px solid rgba(15, 23, 42, 0.06) !important;
 }
 
 .studio-progress-bar-fill {
@@ -924,7 +918,7 @@ button:hover i[class^="ri-"], button:hover i[class*=" ri-"],
     background: linear-gradient(90deg, #00d2ff 0%, #2d79f3 50%, #2d4af3 100%) !important;
     border-radius: 999px !important;
     transition: width 0.4s ease !important;
-    box-shadow: 0 0 10px rgba(0, 210, 255, 0.45) !important;
+    box-shadow: 0 0 10px rgba(0, 210, 255, 0.4) !important;
 }
 
 .studio-loading-title {
@@ -937,7 +931,7 @@ button:hover i[class^="ri-"], button:hover i[class*=" ri-"],
 }
 
 .studio-loading-sub {
-    color: #64748b !important;
+    color: #475569 !important;
     font-size: 0.88rem !important;
     margin: 0 !important;
     max-width: 380px !important;

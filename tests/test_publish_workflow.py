@@ -643,7 +643,7 @@ def test_editor_status_bar_responsiveness_and_cache_buster():
         html = f.read()
 
     # Phải có cache buster mới (không dùng bản cũ 20261112 hoặc 20261212)
-    assert 'href="/editor.css?v=20261217_preview_pills_v1"' in html
+    assert 'href="/editor.css?v=20261217_frosted_loader_v1"' in html
 
     # Thẻ editorStatusBar phải có thuộc tính inline chống vỡ layout khi mạng chậm hoặc chưa nạp kịp CSS
     assert 'id="editorStatusBar"' in html
