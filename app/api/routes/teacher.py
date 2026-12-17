@@ -18,6 +18,7 @@ logger = logging.getLogger(__name__)
 import time
 
 from fastapi import APIRouter, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse, StreamingResponse
 from firebase_admin import db as realtime_db
 from firebase_admin import firestore
@@ -120,6 +121,10 @@ def verify_teacher_access(token: str, db) -> tuple:
 
 @router.get("/quizzes", summary="Lấy danh sách đề thi của giáo viên")
 async def get_teacher_quizzes(teacher_token: str):
+    return await run_in_threadpool(_get_teacher_quizzes_sync, teacher_token)
+
+
+def _get_teacher_quizzes_sync(teacher_token: str):
     db = _get_db()
     if db is None:
         raise HTTPException(
@@ -300,6 +305,10 @@ async def get_teacher_quizzes(teacher_token: str):
 
 @router.post("/quiz_action", summary="Thao tác với đề thi (Thùng rác, Khôi phục, Xóa vĩnh viễn)")
 async def quiz_action(req: QuizActionRequest):
+    return await run_in_threadpool(_quiz_action_sync, req)
+
+
+def _quiz_action_sync(req: QuizActionRequest):
     db = _get_db()
     if db is None:
         raise HTTPException(status_code=500, detail="Lỗi DB")
@@ -376,6 +385,10 @@ async def quiz_action(req: QuizActionRequest):
 
 @router.post("/toggle_publish", summary="Bật/Tắt xuất bản đề thi")
 async def toggle_publish(req: TogglePublishRequest):
+    return await run_in_threadpool(_toggle_publish_sync, req)
+
+
+def _toggle_publish_sync(req: TogglePublishRequest):
     db = _get_db()
     if db is None:
         raise HTTPException(status_code=500, detail="Lỗi DB")
@@ -397,6 +410,10 @@ async def toggle_publish(req: TogglePublishRequest):
 
 @router.get("/monitor/{quiz_id}", summary="Lấy danh sách trạng thái làm bài trực tiếp")
 async def get_monitor_data(quiz_id: str, teacher_token: str):
+    return await run_in_threadpool(_get_monitor_data_sync, quiz_id, teacher_token)
+
+
+def _get_monitor_data_sync(quiz_id: str, teacher_token: str):
     db = _get_db()
     if db is None:
         raise HTTPException(status_code=500, detail="Lỗi DB")
@@ -1148,6 +1165,36 @@ async def export_quiz_docx(
     include_student_answer_grid: Optional[bool] = False,
 ):
     """Xuất đề thi ra định dạng Word .docx kèm tùy chọn đối tượng (Giáo viên / Học sinh) và tiết kiệm giấy."""
+    docx_stream, headers = await run_in_threadpool(
+        _export_quiz_docx_sync,
+        quiz_id,
+        teacher_token,
+        target_audience,
+        layout_mode,
+        options_layout,
+        show_answers,
+        show_key_table,
+        show_explains,
+        include_student_answer_grid,
+    )
+    return StreamingResponse(
+        docx_stream,
+        media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        headers=headers,
+    )
+
+
+def _export_quiz_docx_sync(
+    quiz_id: str,
+    teacher_token: Optional[str] = None,
+    target_audience: Optional[str] = "teacher",
+    layout_mode: Optional[str] = "compact",
+    options_layout: Optional[str] = "auto",
+    show_answers: Optional[bool] = None,
+    show_key_table: Optional[bool] = None,
+    show_explains: Optional[bool] = None,
+    include_student_answer_grid: Optional[bool] = False,
+):
     db = _get_db()
     if db is None:
         raise HTTPException(status_code=500, detail="Chưa kết nối CSDL Firebase")
@@ -1165,7 +1212,7 @@ async def export_quiz_docx(
     title = quiz_data.get('title', 'Đề thi trắc nghiệm')
     questions = quiz_data.get('data') or quiz_data.get('questions') or []
     time_limit = quiz_data.get('time_limit', 0)
-    
+
     docx_stream = export_quiz_to_docx(
         title=title,
         questions=questions,
@@ -1185,14 +1232,10 @@ async def export_quiz_docx(
     audience_suffix = "_hoc_sinh" if target_audience == "student" else "_giao_vien"
     encoded_filename = quote(f"{clean_title}{audience_suffix}.docx")
     ascii_filename = re.sub(r'[^a-zA-Z0-9_\-]', '_', clean_title) or safe_id
-    
-    return StreamingResponse(
-        docx_stream,
-        media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-        headers={
-            "Content-Disposition": f"attachment; filename=de_thi_{ascii_filename}{audience_suffix}.docx; filename*=UTF-8''{encoded_filename}"
-        }
-    )
+
+    return docx_stream, {
+        "Content-Disposition": f"attachment; filename=de_thi_{ascii_filename}{audience_suffix}.docx; filename*=UTF-8''{encoded_filename}"
+    }
 
 class ExportDocxCustomRequest(BaseModel):
     title: Optional[str] = "Đề thi trắc nghiệm"
@@ -1212,6 +1255,15 @@ class ExportDocxCustomRequest(BaseModel):
 @router.post("/export_docx_custom", summary="Xuất đề thi ra file Word (.docx) từ dữ liệu tùy biến")
 async def export_quiz_docx_custom(request: ExportDocxCustomRequest):
     """Xuất file Word .docx trực tiếp từ danh sách câu hỏi tùy biến trong trang Export Studio."""
+    docx_stream, headers = await run_in_threadpool(_export_quiz_docx_custom_sync, request)
+    return StreamingResponse(
+        docx_stream,
+        media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        headers=headers,
+    )
+
+
+def _export_quiz_docx_custom_sync(request: ExportDocxCustomRequest):
     title = request.title or "Đề thi trắc nghiệm"
     questions = request.questions or []
     time_limit = request.time_limit or 0
@@ -1235,13 +1287,9 @@ async def export_quiz_docx_custom(request: ExportDocxCustomRequest):
     safe_filename = (re.sub(r'[^a-zA-Z0-9_\-]', '_', title)[:30] or "de_thi") + code_part
     audience_suffix = "_hoc_sinh" if request.target_audience == "student" else "_giao_vien"
 
-    return StreamingResponse(
-        docx_stream,
-        media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-        headers={
-            "Content-Disposition": f"attachment; filename={safe_filename}{audience_suffix}.docx"
-        }
-    )
+    return docx_stream, {
+        "Content-Disposition": f"attachment; filename={safe_filename}{audience_suffix}.docx"
+    }
 
 class ExportDocxBundleRequest(BaseModel):
     master_title: Optional[str] = "Đề thi trắc nghiệm"
@@ -1261,6 +1309,15 @@ class ExportDocxBundleRequest(BaseModel):
 @router.post("/export_docx_bundle", summary="Xuất trọn bộ các mã đề thi con ra một file Word (.docx) gộp kèm ma trận đáp án")
 async def export_quiz_docx_bundle(request: ExportDocxBundleRequest):
     """Xuất nhiều mã đề thi con gộp chung vào 1 file Word duy nhất kèm bảng ma trận đáp án."""
+    docx_stream, headers = await run_in_threadpool(_export_quiz_docx_bundle_sync, request)
+    return StreamingResponse(
+        docx_stream,
+        media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        headers=headers,
+    )
+
+
+def _export_quiz_docx_bundle_sync(request: ExportDocxBundleRequest):
     sub_quizzes = request.sub_quizzes or []
     if not sub_quizzes:
         raise HTTPException(status_code=400, detail="Danh sách đề con không được để trống")
@@ -1283,17 +1340,17 @@ async def export_quiz_docx_bundle(request: ExportDocxBundleRequest):
     safe_filename = re.sub(r'[^a-zA-Z0-9_\-]', '_', request.master_title or "de_thi")[:30]
     audience_suffix = "_hoc_sinh" if request.target_audience == "student" else "_giao_vien"
 
-    return StreamingResponse(
-        docx_stream,
-        media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-        headers={
-            "Content-Disposition": f"attachment; filename={safe_filename}_tron_ma_de{audience_suffix}.docx"
-        }
-    )
+    return docx_stream, {
+        "Content-Disposition": f"attachment; filename={safe_filename}_tron_ma_de{audience_suffix}.docx"
+    }
 
 @router.get("/quiz_analytics/{quiz_id}", summary="Thống kê phổ điểm và phân tích câu hỏi học sinh hay sai")
 async def get_quiz_analytics(quiz_id: str, teacher_token: str, force_refresh: bool = False):
     """Thống kê chi tiết phổ điểm, điểm trung bình, và xác định các câu hỏi khó nhất."""
+    return await run_in_threadpool(_get_quiz_analytics_sync, quiz_id, teacher_token, force_refresh)
+
+
+def _get_quiz_analytics_sync(quiz_id: str, teacher_token: str, force_refresh: bool = False):
     db = _get_db()
     if db is None:
         raise HTTPException(status_code=500, detail="Chưa kết nối CSDL Firebase")

@@ -25,6 +25,63 @@ class ExamSessionService:
     4. Ghi nhận vi phạm chuyển tab và cảnh báo gian lận.
     """
 
+    def _sign_stateless_session(
+        self,
+        nonce: str,
+        quiz_id: str,
+        started_at: int,
+        time_limit_minutes: int,
+    ) -> str:
+        """Tạo mã chữ ký HMAC ngắn gọn gắn trực tiếp vào session_id để xác thực xuyên máy chủ."""
+        payload = f"{nonce}:{quiz_id}:{started_at}:{time_limit_minutes}".encode("utf-8")
+        return hmac.new(SECRET_KEY.encode("utf-8"), payload, hashlib.sha256).hexdigest()[:16]
+
+    def _decode_stateless_session(
+        self,
+        session_id: str,
+        expected_quiz_id: str,
+    ) -> Optional[Dict[str, Any]]:
+        """Khôi phục phiên làm bài từ token HMAC tự chứa khi request rơi sang máy chủ dự phòng."""
+        if not isinstance(session_id, str) or not session_id.startswith("sess_"):
+            return None
+
+        raw_body = session_id[5:]
+        parts = raw_body.split(".")
+        if len(parts) != 4:
+            return None
+
+        nonce, started_str, limit_str, mac = parts
+        if not nonce or not mac:
+            return None
+
+        try:
+            started_at = int(started_str)
+            time_limit_min = int(limit_str)
+        except (ValueError, TypeError):
+            raise HTTPException(
+                status_code=400,
+                detail="Phiên làm bài không hợp lệ hoặc đã bị chỉnh sửa.",
+            )
+
+        expected_mac = self._sign_stateless_session(nonce, expected_quiz_id, started_at, time_limit_min)
+        if not hmac.compare_digest(mac, expected_mac):
+            logger.warning(f"ExamSession: Chữ ký HMAC phiên thi không hợp lệ hoặc sai mã đề ({session_id}).")
+            raise HTTPException(
+                status_code=400,
+                detail="Phiên làm bài không hợp lệ hoặc không khớp với đề thi.",
+            )
+
+        return {
+            "session_id": session_id,
+            "quiz_id": expected_quiz_id,
+            "student_name": "",
+            "student_id": None,
+            "started_at": started_at,
+            "time_limit": time_limit_min,
+            "status": "in_progress",
+            "stateless_recovered": True,
+        }
+
     def start_session(
         self,
         quiz_id: str,
@@ -32,9 +89,12 @@ class ExamSessionService:
         student_id: Optional[str] = None,
         time_limit_minutes: int = 0
     ) -> Dict[str, Any]:
-        """Khởi tạo một phiên thi mới với timestamp chuẩn từ máy chủ."""
-        session_id = f"sess_{uuid.uuid4().hex}"
+        """Khởi tạo một phiên thi mới với timestamp chuẩn từ máy chủ và chữ ký HMAC xuyên server."""
         started_at = int(time.time())
+        time_limit_val = int(time_limit_minutes or 0)
+        nonce = uuid.uuid4().hex[:16]
+        mac = self._sign_stateless_session(nonce, quiz_id, started_at, time_limit_val)
+        session_id = f"sess_{nonce}.{started_at}.{time_limit_val}.{mac}"
 
         # Tạo chữ ký HMAC chống giả mạo session ID
         sig_data = f"{session_id}:{quiz_id}:{started_at}".encode()
@@ -46,7 +106,7 @@ class ExamSessionService:
             "student_name": student_name.strip() or "Ẩn danh",
             "student_id": student_id,
             "started_at": started_at,
-            "time_limit": time_limit_minutes,
+            "time_limit": time_limit_val,
             "status": "in_progress",
             "signature": signature
         }
@@ -61,7 +121,7 @@ class ExamSessionService:
             "session_id": session_id,
             "quiz_id": quiz_id,
             "started_at": started_at,
-            "time_limit": time_limit_minutes,
+            "time_limit": time_limit_val,
             "signature": signature
         }
 
@@ -92,6 +152,10 @@ class ExamSessionService:
             session = cache_manager.get_json(f"exam_session:{session_id}")
             if session:
                 EXAM_SESSIONS[session_id] = session
+
+        if not session:
+            # Khôi phục xác thực HMAC xuyên máy chủ nếu phiên được tạo ở instance khác (Koyeb <-> Cloud Run)
+            session = self._decode_stateless_session(session_id, quiz_id)
 
         if not session:
             # Cho phép bỏ qua kiểm tra session nếu client cũ không hỗ trợ, nhưng cảnh báo

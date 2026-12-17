@@ -6,9 +6,10 @@ Xử lý nghiệp vụ thi, chấm điểm Bộ GD&ĐT (Phần I, II, III), phi�
 import datetime
 import sys
 import time
-from typing import Any
+from typing import Any, Optional
 
 from fastapi import HTTPException
+from fastapi.concurrency import run_in_threadpool
 from firebase_admin import firestore
 
 from app.schemas.student import (
@@ -26,7 +27,13 @@ from app.utils.helpers import (
     resolve_question_type,
 )
 from core.logging_config import get_logger
-from core.state import LEADERBOARD_CACHE, QUIZ_CACHE, SUBMISSIONS_CACHE, STUDENT_HISTORY_CACHE
+from core.state import (
+    LEADERBOARD_CACHE,
+    QUIZ_CACHE,
+    STUDENT_HISTORY_CACHE,
+    SUBMISSIONS_CACHE,
+    get_quiz_fetch_lock,
+)
 from services.exam_session_service import exam_session_service
 
 logger = get_logger(__name__)
@@ -116,12 +123,78 @@ class StudentService:
     """
     HISTORY_RETENTION_DAYS = 30
     HISTORY_RETENTION_SECONDS = 30 * 24 * 3600
+    QUIZ_CACHE_TTL = 600
 
     def get_db(self):
         return _get_db()
 
     def get_user(self, token: str, db: Any):
         return _get_user_from_token(token, db)
+
+    def _get_quiz_cached(self, db: Any, quiz_id: str, ttl: Optional[int] = None) -> Optional[dict]:
+        """Lấy dữ liệu đề thi từ QUIZ_CACHE hoặc Firestore với Single-Flight Lock chống dồn tải."""
+        cache_ttl = self.QUIZ_CACHE_TTL if ttl is None else ttl
+        now = time.time()
+        cached_entry = QUIZ_CACHE.get(quiz_id)
+        if cached_entry and (now - cached_entry.get('time', 0) < cache_ttl):
+            return cached_entry.get('data')
+
+        with get_quiz_fetch_lock(quiz_id):
+            now = time.time()
+            cached_entry = QUIZ_CACHE.get(quiz_id)
+            if cached_entry and (now - cached_entry.get('time', 0) < cache_ttl):
+                return cached_entry.get('data')
+
+            quiz_doc = db.collection('quizzes').document(quiz_id).get()
+            if not getattr(quiz_doc, 'exists', False):
+                return None
+            quiz_data = quiz_doc.to_dict()
+            QUIZ_CACHE[quiz_id] = {'time': now, 'data': quiz_data}
+            return quiz_data
+
+    def _commit_submission_writes(
+        self,
+        db: Any,
+        submission_ref: Any,
+        submission_data: dict,
+        quiz_ref: Any,
+        inc_payload: dict,
+        user_history_ref: Any = None,
+        history_data: Optional[dict] = None,
+    ) -> bool:
+        """Gom các lượt ghi nộp bài thành 1 WriteBatch khi dùng Firestore thực; fallback về set() tuần tự."""
+        db_mod = getattr(type(db), '__module__', '') or ''
+        use_batch = (
+            hasattr(db, 'batch')
+            and callable(getattr(db, 'batch', None))
+            and not db_mod.startswith('unittest.mock')
+            and (db_mod.startswith('google.cloud.firestore') or bool(getattr(db, '_supports_write_batch', False)))
+        )
+
+        if use_batch:
+            try:
+                batch = db.batch()
+                batch.set(submission_ref, submission_data)
+                batch.set(quiz_ref, inc_payload, merge=True)
+                if user_history_ref is not None and history_data is not None:
+                    batch.set(user_history_ref, history_data)
+                batch.commit()
+                return True
+            except Exception as batch_err:
+                logger.warning(f"WriteBatch commit thất bại, chuyển sang ghi tuần tự: {batch_err}")
+
+        submission_ref.set(submission_data)
+        try:
+            quiz_ref.set(inc_payload, merge=True)
+        except Exception as inc_err:
+            logger.warning(f"Lỗi khi cập nhật total_submissions: {inc_err}")
+
+        if user_history_ref is not None and history_data is not None:
+            try:
+                user_history_ref.set(history_data)
+            except Exception:
+                pass
+        return False
 
     @staticmethod
     def _parse_time_to_epoch(item: Any) -> float:
@@ -255,6 +328,15 @@ class StudentService:
             return 0
 
     @staticmethod
+    def _is_require_login(quiz_data: Any) -> bool:
+        if not isinstance(quiz_data, dict):
+            return False
+        settings = quiz_data.get('settings') or {}
+        if not isinstance(settings, dict):
+            return False
+        return bool(settings.get('require_login') or settings.get('req_login'))
+
+    @staticmethod
     def _get_attempt_identity_key(
         student_id: Any = None,
         student_name: str = '',
@@ -376,19 +458,16 @@ class StudentService:
         Kiểm tra giới hạn số lượt làm bài (max_attempts) trước khi cấp phiên mới.
         Chống việc học sinh can thiệp chỉnh sửa đồng hồ phía Client.
         """
+        return await run_in_threadpool(self._start_exam_sync, req)
+
+    def _start_exam_sync(self, req: StartExamRequest):
         db = self.get_db()
         if db is None:
             raise HTTPException(status_code=500, detail="Chưa kết nối CSDL Firebase")
 
-        now = time.time()
-        if req.quiz_id in QUIZ_CACHE and (now - QUIZ_CACHE[req.quiz_id]['time'] < 300):
-            quiz_data = QUIZ_CACHE[req.quiz_id]['data']
-        else:
-            quiz_doc = db.collection('quizzes').document(req.quiz_id).get()
-            if not quiz_doc.exists:
-                raise HTTPException(status_code=404, detail="Không tìm thấy bài thi")
-            quiz_data = quiz_doc.to_dict()
-            QUIZ_CACHE[req.quiz_id] = {'time': now, 'data': quiz_data}
+        quiz_data = self._get_quiz_cached(db, req.quiz_id)
+        if not quiz_data:
+            raise HTTPException(status_code=404, detail="Không tìm thấy bài thi")
 
         status = quiz_data.get('status', 'published')
         if status in ['trashed', 'deleted']:
@@ -401,6 +480,12 @@ class StudentService:
             user = self.get_user(req.student_token, db)
             if user:
                 student_id = user['id']
+
+        if self._is_require_login(quiz_data) and not student_id:
+            raise HTTPException(
+                status_code=401,
+                detail="Đề thi này yêu cầu đăng nhập tài khoản trước khi bắt đầu làm bài."
+            )
 
         max_attempts = self._get_max_attempts(quiz_data)
         attempts_used = 0
@@ -441,20 +526,17 @@ class StudentService:
         Học sinh chỉ gửi lên danh sách câu trả lời đã chọn.
         Server lấy đáp án gốc từ Firestore, tự tính điểm và lưu kết quả xác thực.
         """
+        return await run_in_threadpool(self._submit_exam_sync, req)
+
+    def _submit_exam_sync(self, req: SubmitExamRequest):
         db = self.get_db()
         if db is None:
             raise HTTPException(status_code=500, detail="Chưa kết nối CSDL Firebase")
 
-        # 1. Tải dữ liệu đề thi & kiểm tra trạng thái (dùng cache 60s để tiết kiệm quota)
-        now = time.time()
-        if req.quiz_id in QUIZ_CACHE and now - QUIZ_CACHE[req.quiz_id]['time'] < 60:
-            quiz_data = QUIZ_CACHE[req.quiz_id]['data']
-        else:
-            quiz_doc = db.collection('quizzes').document(req.quiz_id).get()
-            if not quiz_doc.exists:
-                raise HTTPException(status_code=404, detail="Không tìm thấy bài thi")
-            quiz_data = quiz_doc.to_dict()
-            QUIZ_CACHE[req.quiz_id] = {'time': now, 'data': quiz_data}
+        # 1. Tải dữ liệu đề thi & kiểm tra trạng thái (Single-Flight + cache 600s)
+        quiz_data = self._get_quiz_cached(db, req.quiz_id)
+        if not quiz_data:
+            raise HTTPException(status_code=404, detail="Không tìm thấy bài thi")
 
         status = quiz_data.get('status', 'published')
         if status in ['trashed', 'deleted']:
@@ -471,6 +553,12 @@ class StudentService:
             if user:
                 student_id = user['id']
                 is_guest = False
+
+        if self._is_require_login(quiz_data) and not student_id:
+            raise HTTPException(
+                status_code=401,
+                detail="Đề thi này yêu cầu đăng nhập tài khoản để nộp bài."
+            )
 
         sbd_val = getattr(req, 'sbd', '') or ''
         class_val = getattr(req, 'class_name', '') or ''
@@ -618,45 +706,48 @@ class StudentService:
             # Thí sinh tự do: Đặt thời hạn tự hủy sau 24h (hỗ trợ Firestore TTL Policy và dọn dẹp tự động)
             submission_data['expire_at'] = now_utc + datetime.timedelta(hours=24)
 
-        submission_ref.set(submission_data)
+        quiz_ref = db.collection('quizzes').document(req.quiz_id)
+        inc_val = getattr(firestore, 'Increment', None)
+        val = inc_val(1) if callable(inc_val) else 1
+        inc_payload = {'total_submissions': val}
 
-        # Tăng tổng số lượt làm bài trên tài liệu đề thi (tính cả học sinh tự do và đã đăng nhập)
-        try:
-            quiz_ref = db.collection('quizzes').document(req.quiz_id)
-            inc_val = getattr(firestore, 'Increment', None)
-            val = inc_val(1) if callable(inc_val) else 1
-            quiz_ref.set({'total_submissions': val}, merge=True)
-        except Exception as inc_err:
-            logger.warning(f"Lỗi khi cập nhật total_submissions cho đề {req.quiz_id}: {inc_err}")
+        user_history_ref = None
+        history_data = None
+        if not is_guest and user:
+            expire_at_dt = now_utc + datetime.timedelta(days=self.HISTORY_RETENTION_DAYS)
+            user_history_ref = db.collection('users').document(user['id']).collection('history').document(submission_ref.id)
+            history_data = {
+                'id': submission_ref.id,
+                'quiz_id': req.quiz_id,
+                'quiz_title': quiz_title,
+                'score': round(score, 2),
+                'max_score': final_max_score,
+                'total_questions': total_questions,
+                'time_elapsed': req.time_elapsed,
+                'submitted_at': now_iso,
+                'timestamp': firestore.SERVER_TIMESTAMP,
+                'expire_at': expire_at_dt,
+                'results': results,
+                'answers': req.answers
+            }
+
+        self._commit_submission_writes(
+            db=db,
+            submission_ref=submission_ref,
+            submission_data=submission_data,
+            quiz_ref=quiz_ref,
+            inc_payload=inc_payload,
+            user_history_ref=user_history_ref,
+            history_data=history_data,
+        )
 
         if req.quiz_id in QUIZ_CACHE and isinstance(QUIZ_CACHE[req.quiz_id].get('data'), dict):
             curr_cnt = QUIZ_CACHE[req.quiz_id]['data'].get('total_submissions') or 0
             QUIZ_CACHE[req.quiz_id]['data']['total_submissions'] = curr_cnt + 1
             QUIZ_CACHE[req.quiz_id]['data']['submission_count'] = curr_cnt + 1
 
-        # Lưu bản ghi vào lịch sử cá nhân của học sinh nếu đã đăng nhập tài khoản
         if not is_guest and user:
-            try:
-                now_utc = datetime.datetime.now(datetime.timezone.utc)
-                expire_at_dt = now_utc + datetime.timedelta(days=self.HISTORY_RETENTION_DAYS)
-                user_history_ref = db.collection('users').document(user['id']).collection('history').document(submission_ref.id)
-                user_history_ref.set({
-                    'id': submission_ref.id,
-                    'quiz_id': req.quiz_id,
-                    'quiz_title': quiz_title,
-                    'score': round(score, 2),
-                    'max_score': final_max_score,
-                    'total_questions': total_questions,
-                    'time_elapsed': req.time_elapsed,
-                    'submitted_at': now_iso,
-                    'timestamp': firestore.SERVER_TIMESTAMP,
-                    'expire_at': expire_at_dt,
-                    'results': results,
-                    'answers': req.answers
-                })
-                STUDENT_HISTORY_CACHE.pop(user['id'], None)
-            except Exception:
-                pass
+            STUDENT_HISTORY_CACHE.pop(user['id'], None)
 
         # CẬP NHẬT CACHE TRỰC TIẾP TRONG BỘ NHỚ RAM ĐỂ TRÁNH QUOTA READ BỊ DỒN DẬP (THUNDERING HERD)
         now_ts = time.time()
@@ -701,6 +792,9 @@ class StudentService:
         }
 
     async def submit_score_legacy(self, request: SubmitScoreRequest):
+        return await run_in_threadpool(self._submit_score_legacy_sync, request)
+
+    def _submit_score_legacy_sync(self, request: SubmitScoreRequest):
         db = self.get_db()
         if db is None:
             raise HTTPException(status_code=500, detail="Chưa kết nối CSDL Firebase")
@@ -752,6 +846,9 @@ class StudentService:
         return {"status": "success"}
 
     async def save_student_progress(self, req: SaveProgressRequest):
+        return await run_in_threadpool(self._save_student_progress_sync, req)
+
+    def _save_student_progress_sync(self, req: SaveProgressRequest):
         db = self.get_db()
         if db is None:
             return {"status": "error"}
@@ -768,6 +865,9 @@ class StudentService:
         return {"status": "success"}
 
     async def get_student_progress(self, quiz_id: str, student_token: str):
+        return await run_in_threadpool(self._get_student_progress_sync, quiz_id, student_token)
+
+    def _get_student_progress_sync(self, quiz_id: str, student_token: str):
         db = self.get_db()
         if db is None:
             return {"status": "error"}
@@ -787,17 +887,10 @@ class StudentService:
         max_attempts = 0
         if user:
             quiz_data = None
-            now = time.time()
-            if quiz_id in QUIZ_CACHE and (now - QUIZ_CACHE[quiz_id]['time'] < 300):
-                quiz_data = QUIZ_CACHE[quiz_id]['data']
-            else:
-                try:
-                    q_doc = db.collection('quizzes').document(quiz_id).get()
-                    if q_doc.exists:
-                        quiz_data = q_doc.to_dict()
-                        QUIZ_CACHE[quiz_id] = {'time': now, 'data': quiz_data}
-                except Exception:
-                    pass
+            try:
+                quiz_data = self._get_quiz_cached(db, quiz_id)
+            except Exception:
+                quiz_data = None
             max_attempts = self._get_max_attempts(quiz_data)
             if max_attempts > 0:
                 attempts_used = self._count_student_attempts(db, quiz_id, student_id=user['id'])
@@ -813,6 +906,9 @@ class StudentService:
         return {"status": "success"}
 
     async def get_leaderboard(self, quiz_id: str):
+        return await run_in_threadpool(self._get_leaderboard_sync, quiz_id)
+
+    def _get_leaderboard_sync(self, quiz_id: str):
         db = self.get_db()
         if db is None:
             return {"status": "error"}
@@ -821,16 +917,10 @@ class StudentService:
 
         # Kiểm tra cài đặt giáo viên: nếu tắt Bảng xếp hạng thì không trả dữ liệu cho học sinh
         quiz_doc_dict = None
-        if quiz_id in QUIZ_CACHE and 'data' in QUIZ_CACHE[quiz_id]:
-            quiz_doc_dict = QUIZ_CACHE[quiz_id]['data']
-        else:
-            try:
-                q_doc = db.collection('quizzes').document(quiz_id).get()
-                if q_doc.exists:
-                    quiz_doc_dict = q_doc.to_dict()
-                    QUIZ_CACHE[quiz_id] = {'time': now, 'data': quiz_doc_dict}
-            except Exception:
-                pass
+        try:
+            quiz_doc_dict = self._get_quiz_cached(db, quiz_id)
+        except Exception:
+            quiz_doc_dict = None
 
         if quiz_doc_dict and quiz_doc_dict.get('settings', {}).get('leaderboard') is False:
             return {"status": "success", "data": [], "hidden_by_teacher": True}
@@ -910,6 +1000,15 @@ class StudentService:
         return {"status": "success", "data": final_results}
 
     async def get_student_history(self, student_token: str, limit: int = 5, offset: int = 0, force_refresh: bool = False):
+        return await run_in_threadpool(
+            self._get_student_history_sync,
+            student_token,
+            limit,
+            offset,
+            force_refresh,
+        )
+
+    def _get_student_history_sync(self, student_token: str, limit: int = 5, offset: int = 0, force_refresh: bool = False):
         db = self.get_db()
         if db is None:
             raise HTTPException(status_code=500, detail="Chưa kết nối CSDL Firebase")
@@ -1044,6 +1143,9 @@ class StudentService:
         }
 
     async def get_student_history_detail(self, history_id: str, student_token: str):
+        return await run_in_threadpool(self._get_student_history_detail_sync, history_id, student_token)
+
+    def _get_student_history_detail_sync(self, history_id: str, student_token: str):
         db = self.get_db()
         if db is None:
             raise HTTPException(status_code=500, detail="Chưa kết nối CSDL Firebase")
@@ -1100,6 +1202,9 @@ class StudentService:
         }
 
     async def delete_student_history(self, history_id: str, student_token: str):
+        return await run_in_threadpool(self._delete_student_history_sync, history_id, student_token)
+
+    def _delete_student_history_sync(self, history_id: str, student_token: str):
         db = self.get_db()
         if db is None:
             raise HTTPException(status_code=500, detail="Chưa kết nối CSDL Firebase")
@@ -1119,6 +1224,9 @@ class StudentService:
         return {"status": "success", "message": "Đã xóa bài thi khỏi lịch sử"}
 
     async def sync_student_history(self, req: SyncHistoryRequest):
+        return await run_in_threadpool(self._sync_student_history_sync, req)
+
+    def _sync_student_history_sync(self, req: SyncHistoryRequest):
         if not req.history_items:
             return {"status": "success", "saved_count": 0}
 

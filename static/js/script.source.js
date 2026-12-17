@@ -423,8 +423,11 @@ if (isLocal) {
 } else if (currentHost.includes('koyeb.app') || currentHost.includes('ngrok')) {
     // Phục vụ trực tiếp từ server backend hoặc tunnel ngrok
     API_BASE_URL = window.location.origin;
+} else if (currentHost.includes('hocnhanhtn.online') || currentHost.includes('pages.dev')) {
+    // Tận dụng Cloudflare Worker Edge Cache & Reverse Proxy (/api/...) để giảm tải Koyeb và tăng tốc tại Việt Nam
+    API_BASE_URL = window.location.origin;
 } else {
-    // Tất cả tên miền production (hocnhanhtn.online, Cloudflare Pages, Vercel, vv.) kết nối tới Cloud Backend Koyeb (CORS đã cấu hình đầy đủ)
+    // Tất cả tên miền production tĩnh khác kết nối tới Cloud Backend Koyeb (CORS đã cấu hình đầy đủ)
     API_BASE_URL = PROD_BACKEND_URL;
 }
 
@@ -433,8 +436,76 @@ if (typeof localStorage !== 'undefined' && localStorage.getItem('CUSTOM_API_BASE
     API_BASE_URL = localStorage.getItem('CUSTOM_API_BASE_URL');
 }
 
-// Tự động gửi tín hiệu đánh thức máy chủ Backend ngay khi mở trang (Chống Sleep / Cold Start)
-fetch(`${API_BASE_URL}/api/health`, { method: 'GET', cache: 'no-store' }).catch(() => {});
+// Tự động gửi tín hiệu đánh thức máy chủ Backend ngay khi mở trang (tận dụng Edge Cache 60s của Worker)
+fetch(`${API_BASE_URL}/api/health`, { method: 'GET' }).catch(() => {});
+
+function buildQuizApiUrl(quizId, baseUrl = API_BASE_URL) {
+    const token = (typeof getTeacherTokenParam === 'function') ? String(getTeacherTokenParam() || '').trim() : '';
+    const encodedId = encodeURIComponent(quizId);
+    if (token) {
+        return {
+            url: `${baseUrl}/api/get_quiz/${encodedId}?teacher_token=${encodeURIComponent(token)}&_t=${Date.now()}`,
+            cacheMode: 'no-store'
+        };
+    }
+    return {
+        url: `${baseUrl}/api/get_quiz/${encodedId}`,
+        cacheMode: 'no-cache'
+    };
+}
+
+async function fetchWithRetry(url, fetchOptions = {}, retryOptions = {}) {
+    const retries = retryOptions.retries !== undefined ? retryOptions.retries : 2;
+    const baseDelayMs = retryOptions.baseDelayMs !== undefined ? retryOptions.baseDelayMs : 350;
+    const timeoutMs = retryOptions.timeoutMs !== undefined ? retryOptions.timeoutMs : 15000;
+    const fallbackUrl = retryOptions.fallbackUrl || null;
+    const retryStatuses = new Set([429, 502, 503, 504, 520, 522, 524]);
+
+    const runAttempt = async (targetUrl) => {
+        const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const timer = controller && timeoutMs > 0 ? setTimeout(() => controller.abort(), timeoutMs) : null;
+        try {
+            const opts = Object.assign({}, fetchOptions);
+            if (controller && !opts.signal) {
+                opts.signal = controller.signal;
+            }
+            return await fetch(targetUrl, opts);
+        } finally {
+            if (timer) clearTimeout(timer);
+        }
+    };
+
+    let lastErr = null;
+    let lastRes = null;
+    for (let attempt = 0; attempt <= retries; attempt++) {
+        try {
+            const res = await runAttempt(url);
+            lastRes = res;
+            if (!retryStatuses.has(res.status) || attempt >= retries) {
+                if (retryStatuses.has(res.status) && fallbackUrl && fallbackUrl !== url) {
+                    break;
+                }
+                return res;
+            }
+        } catch (err) {
+            lastErr = err;
+            if (attempt >= retries) break;
+        }
+        const waitMs = baseDelayMs * Math.pow(2, attempt) + Math.floor(Math.random() * 250);
+        await new Promise(resolve => setTimeout(resolve, waitMs));
+    }
+
+    if (fallbackUrl && fallbackUrl !== url) {
+        try {
+            return await runAttempt(fallbackUrl);
+        } catch (fbErr) {
+            lastErr = fbErr;
+        }
+    }
+
+    if (lastRes) return lastRes;
+    throw lastErr || new Error('Lỗi kết nối máy chủ');
+}
 
 // Cờ tính năng WebLLM (mặc định tắt theo yêu cầu, bật lại bằng cách đặt ENABLE_WEBLLM = true)
 window.ENABLE_WEBLLM = (typeof window.ENABLE_WEBLLM !== 'undefined') ? window.ENABLE_WEBLLM : false;
@@ -774,6 +845,88 @@ try {
 
 function getTeacherTokenParam() {
     return (authRole === 'teacher' || authRole === 'admin') && authToken ? authToken : '';
+}
+
+function persistAuthSession(data) {
+    if (!data || typeof data !== 'object') return;
+    const token = data.token || data.access_token || '';
+    const role = data.role || '';
+    const fullName = data.full_name || '';
+    const className = data.class_name || '';
+    const schoolName = data.school || '';
+
+    authToken = token;
+    authRole = role;
+    authName = fullName;
+    authClass = className;
+    authSchool = schoolName;
+
+    try {
+        if (typeof localStorage === 'undefined') return;
+        if (token) localStorage.setItem('auth_token', token);
+        else localStorage.removeItem('auth_token');
+
+        if (data.refresh_token) localStorage.setItem('auth_refresh_token', data.refresh_token);
+        else localStorage.removeItem('auth_refresh_token');
+
+        if (role) localStorage.setItem('auth_role', role);
+        else localStorage.removeItem('auth_role');
+
+        if (fullName) localStorage.setItem('auth_name', fullName);
+        else localStorage.removeItem('auth_name');
+
+        if (className) localStorage.setItem('auth_class', className);
+        else localStorage.removeItem('auth_class');
+
+        if (schoolName) localStorage.setItem('auth_school', schoolName);
+        else localStorage.removeItem('auth_school');
+
+        if (data.phone !== undefined) {
+            if (data.phone) localStorage.setItem('auth_phone', data.phone);
+            else localStorage.removeItem('auth_phone');
+        }
+        if (data.email !== undefined) {
+            if (data.email) localStorage.setItem('auth_email', data.email);
+            else localStorage.removeItem('auth_email');
+        }
+    } catch (e) {
+        console.warn("Không thể lưu phiên đăng nhập vào localStorage:", e);
+    }
+}
+
+async function tryRefreshAuthToken() {
+    let refreshToken = '';
+    try {
+        if (typeof localStorage !== 'undefined') {
+            refreshToken = localStorage.getItem('auth_refresh_token') || '';
+        }
+    } catch (e) {}
+    if (!refreshToken) return false;
+
+    try {
+        const res = await fetch(`${API_BASE_URL}/api/auth/refresh`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ refresh_token: refreshToken })
+        });
+        if (!res.ok) return false;
+        const data = await res.json();
+        if (data && data.status === 'success' && (data.token || data.access_token)) {
+            authToken = data.token || data.access_token;
+            try {
+                if (typeof localStorage !== 'undefined') {
+                    localStorage.setItem('auth_token', authToken);
+                    if (data.refresh_token) {
+                        localStorage.setItem('auth_refresh_token', data.refresh_token);
+                    }
+                }
+            } catch (e) {}
+            return true;
+        }
+    } catch (e) {
+        console.warn("Không thể làm mới token:", e);
+    }
+    return false;
 }
 
 // Sinh ID ngẫu nhiên cho phiên làm việc để phục vụ Giám sát thi
@@ -1408,9 +1561,7 @@ function hideRoleScreens() {
     const pageIntro = document.querySelector('.auth-page-intro');
     if (dualGrid) dualGrid.style.removeProperty('display');
     if (pageIntro) pageIntro.style.removeProperty('display');
-    if (mobileTabs && window.innerWidth < 992) {
-        mobileTabs.style.setProperty('display', 'flex', 'important');
-    }
+    if (mobileTabs) mobileTabs.style.removeProperty('display');
 }
 window.hideRoleScreens = hideRoleScreens;
 
@@ -1468,16 +1619,7 @@ async function submitUserProfileAndRole() {
         hideGlobalLoader();
         if (res.ok) {
             if (data.status === 'success') {
-                localStorage.setItem('auth_token', data.token);
-                localStorage.setItem('auth_role', data.role);
-                localStorage.setItem('auth_name', data.full_name);
-                if (data.class_name) localStorage.setItem('auth_class', data.class_name);
-                if (data.school) localStorage.setItem('auth_school', data.school);
-                authToken = data.token;
-                authRole = data.role;
-                authName = data.full_name;
-                authClass = data.class_name || '';
-                authSchool = data.school || '';
+                persistAuthSession(data);
                 const authBox = document.getElementById('authContainer');
                 const isModal = authBox && authBox.classList.contains('modal-mode');
                 if (isModal) {
@@ -1489,6 +1631,9 @@ async function submitUserProfileAndRole() {
                 checkAuthState();
                 if (typeof applyExamStudentAuthContext === 'function') {
                     applyExamStudentAuthContext();
+                }
+                if (typeof refreshExamStateAfterLogin === 'function') {
+                    await refreshExamStateAfterLogin();
                 }
                 const roleDesc = data.role === 'teacher' ? 'Giáo viên' : 'Học sinh';
                 alert(`🎉 Chúc mừng ${data.full_name}! Bạn đã đăng ký thành công với vai trò ${roleDesc}.`);
@@ -1542,14 +1687,15 @@ async function checkCurrentApprovalStatus() {
         hideGlobalLoader();
         if (res.ok) {
             if (data.status === 'approved') {
-                localStorage.setItem('auth_token', data.token);
-                localStorage.setItem('auth_role', data.role);
-                localStorage.setItem('auth_name', data.full_name);
-                authToken = data.token;
-                authRole = data.role;
-                authName = data.full_name;
+                persistAuthSession(data);
                 hideRoleScreens();
                 checkAuthState();
+                if (typeof applyExamStudentAuthContext === 'function') {
+                    applyExamStudentAuthContext();
+                }
+                if (typeof refreshExamStateAfterLogin === 'function') {
+                    await refreshExamStateAfterLogin();
+                }
                 alert(`🎉 Chúc mừng! Tài khoản giáo viên của bạn đã được quản trị viên phê duyệt thành công.`);
             } else {
                 alert("⏳ Tài khoản của bạn vẫn đang chờ quản trị viên xét duyệt. Vui lòng liên hệ quản trị viên (admin@hocnhanhtn.online) nếu cần hỗ trợ gấp.");
@@ -1604,8 +1750,14 @@ async function triggerGoogleSignIn() {
             subtitle: "Vui lòng chọn tài khoản trên cửa sổ đăng nhập Google..."
         });
 
-        // Mở popup đăng nhập bằng tài khoản Google chính chủ Firebase
-        const result = await window.signInWithPopup(window.firebaseAuth, window.googleProvider);
+        // Mở popup đăng nhập bằng tài khoản Google chính chủ Firebase (miễn trừ giám sát focus tạm thời)
+        window._examAuthPopupInProgress = true;
+        let result;
+        try {
+            result = await window.signInWithPopup(window.firebaseAuth, window.googleProvider);
+        } finally {
+            setTimeout(() => { window._examAuthPopupInProgress = false; }, 600);
+        }
         const user = result.user;
         const idToken = await user.getIdToken();
 
@@ -1625,16 +1777,7 @@ async function triggerGoogleSignIn() {
         hideGlobalLoader();
         if (res.ok) {
             if (data.status === 'success') {
-                localStorage.setItem('auth_token', data.token);
-                localStorage.setItem('auth_role', data.role);
-                localStorage.setItem('auth_name', data.full_name);
-                if (data.class_name) localStorage.setItem('auth_class', data.class_name);
-                if (data.school) localStorage.setItem('auth_school', data.school);
-                authToken = data.token;
-                authRole = data.role;
-                authName = data.full_name;
-                authClass = data.class_name || '';
-                authSchool = data.school || '';
+                persistAuthSession(data);
                 const authBox = document.getElementById('authContainer');
                 const isModal = authBox && authBox.classList.contains('modal-mode');
                 if (isModal) {
@@ -1646,6 +1789,9 @@ async function triggerGoogleSignIn() {
                 checkAuthState();
                 if (typeof applyExamStudentAuthContext === 'function') {
                     applyExamStudentAuthContext();
+                }
+                if (typeof refreshExamStateAfterLogin === 'function') {
+                    await refreshExamStateAfterLogin();
                 }
 
                 const roleDesc = data.role === 'admin' ? '🛡️ Quản trị viên (Admin)' : (data.role === 'teacher' ? '👨‍🏫 Giáo viên' : '👨‍🎓 Học sinh');
@@ -2209,7 +2355,8 @@ function checkAuthState() {
         if (landingStats) landingStats.style.display = 'none';
         const landingExtra = document.getElementById('publicLandingExtras');
         if (landingExtra) landingExtra.style.display = 'none';
-        if (authBox) {
+        const keepExamAuthModal = !authToken && authBox && authBox.classList.contains('modal-mode') && !authBox.classList.contains('hidden');
+        if (authBox && !keepExamAuthModal) {
             authBox.classList.remove('page-mode');
             authBox.classList.remove('modal-mode');
             authBox.classList.add('hidden');
@@ -2217,7 +2364,9 @@ function checkAuthState() {
         }
         if (adminBox) adminBox.style.display = 'none';
         if (mainApp) mainApp.style.display = 'block';
-        if (azotaNav) azotaNav.style.display = 'block';
+        if (azotaNav) {
+            azotaNav.style.display = document.body.classList.contains('minimal-mode') ? 'none' : 'block';
+        }
 
         // Ẩn thanh tab chuyển đổi khi đang thi
         const navLinks = document.getElementById('azotaNavLinks');
@@ -2556,16 +2705,7 @@ async function handleLogin() {
         const data = await res.json();
         hideGlobalLoader();
         if(res.ok && data.status === 'success') {
-            localStorage.setItem('auth_token', data.token);
-            localStorage.setItem('auth_role', data.role);
-            localStorage.setItem('auth_name', data.full_name);
-            if (data.class_name) localStorage.setItem('auth_class', data.class_name);
-            if (data.school) localStorage.setItem('auth_school', data.school);
-            authToken = data.token; 
-            authRole = data.role; 
-            authName = data.full_name;
-            authClass = data.class_name || '';
-            authSchool = data.school || '';
+            persistAuthSession(data);
             const authBox = document.getElementById('authContainer');
             const isModal = authBox && authBox.classList.contains('modal-mode');
             if (isModal) {
@@ -2577,6 +2717,9 @@ async function handleLogin() {
             checkAuthState();
             if (typeof applyExamStudentAuthContext === 'function') {
                 applyExamStudentAuthContext();
+            }
+            if (typeof refreshExamStateAfterLogin === 'function') {
+                await refreshExamStateAfterLogin();
             }
             showToast(`🎉 Đăng nhập thành công! Xin chào ${data.full_name}.`, 'success');
         } else {
@@ -2779,6 +2922,9 @@ function logout() {
     const quizId = getCurrentQuizId();
     const path = window.location.pathname || '/';
     localStorage.clear();
+    if (window.firebaseAuth && typeof window.firebaseAuth.signOut === 'function') {
+        window.firebaseAuth.signOut().catch(() => {});
+    }
     if (quizId) {
         window.location.reload();
     } else if (path === '/giao-vien' || path.startsWith('/giao-vien/') || path === '/lich-su' || path === '/admin' || path.startsWith('/ket-qua/')) {
@@ -2830,6 +2976,126 @@ function getCurrentQuizId() {
     return quizId || null;
 }
 
+async function syncExamUserProfileFromServer() {
+    if (!authToken || typeof fetch === 'undefined') return null;
+    try {
+        const callMe = () => fetch(`${API_BASE_URL}/api/auth/me?token=${encodeURIComponent(authToken)}`, {
+            headers: { 'Authorization': `Bearer ${authToken}` }
+        });
+        let res = await callMe();
+        if (res.status === 401 && typeof tryRefreshAuthToken === 'function') {
+            const refreshed = await tryRefreshAuthToken();
+            if (refreshed) {
+                res = await callMe();
+            }
+        }
+        if (!res.ok) return null;
+        const meData = await res.json();
+        if (meData && meData.status === 'success') {
+            if (meData.class_name) {
+                authClass = meData.class_name;
+                try { localStorage.setItem('auth_class', meData.class_name); } catch (e) {}
+            }
+            if (meData.school) {
+                authSchool = meData.school;
+                try { localStorage.setItem('auth_school', meData.school); } catch (e) {}
+            }
+            if (meData.full_name && !authName) {
+                authName = meData.full_name;
+                try { localStorage.setItem('auth_name', meData.full_name); } catch (e) {}
+            }
+            if (typeof applyExamStudentAuthContext === 'function') {
+                applyExamStudentAuthContext();
+            }
+        }
+        return meData;
+    } catch (e) {
+        console.warn('Lỗi đồng bộ hồ sơ học sinh:', e);
+        return null;
+    }
+}
+
+async function refreshExamStateAfterLogin() {
+    const quizId = getCurrentQuizId();
+    if (!quizId || !authToken) return;
+
+    if (!authClass || !authSchool) {
+        await syncExamUserProfileFromServer();
+    }
+
+    if (document.body.classList.contains('minimal-mode')) {
+        if (authName) {
+            studentName = authName;
+            if (quizProgress) quizProgress.studentName = authName;
+            updateStudentNameDisplay(authName);
+        }
+        const stickyGuestBtn = document.getElementById('stickyGuestLoginBtn');
+        if (stickyGuestBtn) stickyGuestBtn.style.display = 'none';
+        return;
+    }
+
+    try {
+        const pRes = await fetch(`${API_BASE_URL}/api/student/get_progress/${encodeURIComponent(quizId)}?student_token=${encodeURIComponent(authToken)}`);
+        const pData = await pRes.json();
+        if (pRes.ok && pData && pData.status === 'success') {
+            if (typeof pData.attempts_used === 'number') {
+                window.serverAttemptsUsed = Math.max(window.serverAttemptsUsed || 0, pData.attempts_used);
+            }
+            const cloudProgress = pData.data;
+            if (cloudProgress && typeof cloudProgress === 'object') {
+                const localAnswersCount = Object.keys((quizProgress && quizProgress.answers) || {}).length;
+                const cloudAnswersCount = Object.keys(cloudProgress.answers || {}).length;
+                if (!quizProgress || (!quizProgress.startedAt && cloudProgress.startedAt) || cloudAnswersCount > localAnswersCount) {
+                    const mergedHist = Array.isArray(cloudProgress.history) ? cloudProgress.history : [];
+                    const localHist = (quizProgress && Array.isArray(quizProgress.history)) ? quizProgress.history : [];
+                    quizProgress = { ...cloudProgress };
+                    if (localHist.length > mergedHist.length) {
+                        quizProgress.history = localHist;
+                    }
+                    try { localStorage.setItem(`quiz_progress_${quizId}`, JSON.stringify(quizProgress)); } catch (e) {}
+                } else if (Array.isArray(cloudProgress.history) && cloudProgress.history.length > (quizProgress.history || []).length) {
+                    quizProgress.history = cloudProgress.history;
+                    try { localStorage.setItem(`quiz_progress_${quizId}`, JSON.stringify(quizProgress)); } catch (e) {}
+                }
+
+                const sBtn = document.getElementById('startBtn');
+                if (sBtn && !sBtn.disabled) {
+                    if (quizProgress.completed) {
+                        sBtn.innerText = "🔄 Làm lại bài mới (xóa dữ liệu cũ)";
+                    } else if (quizProgress.startedAt) {
+                        sBtn.innerText = "🚀 Tiếp tục làm bài đang dở";
+                    }
+                }
+            }
+        }
+    } catch (e) {
+        console.warn("Không thể đồng bộ tiến độ cloud sau đăng nhập:", e);
+    }
+
+    const maxAttemptsLimit = getMaxAttemptsLimit();
+    if (maxAttemptsLimit > 0) {
+        const attemptsCount = getCompletedAttemptsCount();
+        const attemptsNotice = document.getElementById('examAttemptsNotice');
+        if (attemptsNotice) {
+            attemptsNotice.style.display = 'block';
+            attemptsNotice.innerHTML = `<i class="ri-history-line"></i> Đã làm: <b>${attemptsCount} / ${maxAttemptsLimit}</b> lượt cho phép.`;
+        }
+        const hasOngoingUnfinished = Boolean(quizProgress && quizProgress.startedAt && !quizProgress.completed && (window.serverAttemptsUsed || 0) < maxAttemptsLimit);
+        if (attemptsCount >= maxAttemptsLimit && !hasOngoingUnfinished) {
+            const timeNotice = document.getElementById('examTimeWindowNotice');
+            if (timeNotice) {
+                timeNotice.style.display = 'block';
+                timeNotice.style.background = '#fffbeb';
+                timeNotice.style.border = '1.5px solid #fde68a';
+                timeNotice.style.color = '#92400e';
+                timeNotice.innerHTML = `<i class="ri-alert-line" style="font-size: 1.2rem; color: #d97706;"></i> <b>Bạn đã sử dụng hết số lượt làm bài!</b><br>Đề thi này chỉ cho phép làm tối đa <b>${maxAttemptsLimit}</b> lần.`;
+            }
+            disableRetryButtonsUI(attemptsCount, maxAttemptsLimit);
+        }
+    }
+}
+window.refreshExamStateAfterLogin = refreshExamStateAfterLogin;
+
 async function initApp() {
     const path = window.location.pathname;
     if (path.startsWith('/giao-vien') || path.startsWith('/admin') || path === '/lich-su') {
@@ -2841,7 +3107,13 @@ async function initApp() {
         document.getElementById('btnEdit').style.display = 'none'; 
         document.getElementById('quiz-container').innerHTML = renderHntnInlineLoader('Đang tải dữ liệu bài thi...', 'Vui lòng chờ trong giây lát...', 85);
         try {
-            const response = await fetch(`${API_BASE_URL}/api/get_quiz/${encodeURIComponent(quizId)}?teacher_token=${encodeURIComponent(getTeacherTokenParam())}&_t=${Date.now()}`, { cache: 'no-store' });
+            const primaryQuizReq = buildQuizApiUrl(quizId, API_BASE_URL);
+            const fallbackQuizReq = API_BASE_URL !== PROD_BACKEND_URL ? buildQuizApiUrl(quizId, PROD_BACKEND_URL) : null;
+            const response = await fetchWithRetry(
+                primaryQuizReq.url,
+                { cache: primaryQuizReq.cacheMode },
+                { retries: 2, timeoutMs: 15000, fallbackUrl: fallbackQuizReq ? fallbackQuizReq.url : null }
+            );
             const result = await response.json();
             if (result.status === 'success') {
                 const appBox = document.getElementById('mainAppContainer');
@@ -2937,26 +3209,8 @@ async function initApp() {
 
                 // Áp dụng xác minh danh tính nếu có bật require_login
                 applyExamStudentAuthContext();
-                if (authToken && !authClass && typeof fetch !== 'undefined') {
-                    fetch(`${API_BASE_URL}/api/auth/me`, {
-                        headers: { 'Authorization': `Bearer ${authToken}` }
-                    }).then(r => r.json()).then(meData => {
-                        if (meData && meData.status === 'success') {
-                            if (meData.class_name) {
-                                authClass = meData.class_name;
-                                localStorage.setItem('auth_class', meData.class_name);
-                            }
-                            if (meData.school) {
-                                authSchool = meData.school;
-                                localStorage.setItem('auth_school', meData.school);
-                            }
-                            if (meData.full_name && !authName) {
-                                authName = meData.full_name;
-                                localStorage.setItem('auth_name', meData.full_name);
-                            }
-                            applyExamStudentAuthContext();
-                        }
-                    }).catch(e => console.warn('Lỗi đồng bộ hồ sơ học sinh:', e));
+                if (authToken && (!authClass || !authSchool)) {
+                    syncExamUserProfileFromServer();
                 }
 
                 // 4. Áp dụng Lịch mở / đóng ca thi (start_time, end_time)
@@ -3611,11 +3865,19 @@ async function createFreshServerExamSession(quizId, extraInfo = {}) {
     };
 
     try {
-        const res = await fetch(`${API_BASE_URL}/api/student/start_exam`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload)
-        });
+        const res = await fetchWithRetry(
+            `${API_BASE_URL}/api/student/start_exam`,
+            {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            },
+            {
+                retries: 2,
+                timeoutMs: 15000,
+                fallbackUrl: API_BASE_URL !== PROD_BACKEND_URL ? `${PROD_BACKEND_URL}/api/student/start_exam` : null
+            }
+        );
         let data = null;
         try {
             data = await res.json();
@@ -3826,7 +4088,13 @@ async function startStudentQuiz(isResume = false) {
         
         if (quizId && (!serverData || !serverData.length)) {
             try {
-                const response = await fetch(`${API_BASE_URL}/api/get_quiz/${encodeURIComponent(quizId)}?teacher_token=${encodeURIComponent(getTeacherTokenParam())}&_t=${Date.now()}`, { cache: 'no-store' });
+                const primaryQuizReq = buildQuizApiUrl(quizId, API_BASE_URL);
+                const fallbackQuizReq = API_BASE_URL !== PROD_BACKEND_URL ? buildQuizApiUrl(quizId, PROD_BACKEND_URL) : null;
+                const response = await fetchWithRetry(
+                    primaryQuizReq.url,
+                    { cache: primaryQuizReq.cacheMode },
+                    { retries: 2, timeoutMs: 15000, fallbackUrl: fallbackQuizReq ? fallbackQuizReq.url : null }
+                );
                 const result = await response.json();
                 if (result.status === 'success') {
                     serverData = normalizeImageUrls(result.data);
@@ -4033,7 +4301,13 @@ async function fetchLatestDataAndRestart(mode) {
 
         if (quizId && (!serverData || !serverData.length)) {
             try {
-                const response = await fetch(`${API_BASE_URL}/api/get_quiz/${encodeURIComponent(quizId)}?teacher_token=${encodeURIComponent(getTeacherTokenParam())}&_t=${Date.now()}`, { cache: 'no-store' });
+                const primaryQuizReq = buildQuizApiUrl(quizId, API_BASE_URL);
+                const fallbackQuizReq = API_BASE_URL !== PROD_BACKEND_URL ? buildQuizApiUrl(quizId, PROD_BACKEND_URL) : null;
+                const response = await fetchWithRetry(
+                    primaryQuizReq.url,
+                    { cache: primaryQuizReq.cacheMode },
+                    { retries: 2, timeoutMs: 15000, fallbackUrl: fallbackQuizReq ? fallbackQuizReq.url : null }
+                );
                 const result = await response.json();
                 if (result.status === 'success') {
                     serverData = normalizeImageUrls(result.data);
@@ -4148,26 +4422,69 @@ function reviewHistory() {
 }
 
 let cloudSyncTimer = null;
+window._pendingCloudSyncQuizId = null;
+window._lastCloudSyncSnapshot = '';
+
+function flushPendingCloudSync(useBeacon = false) {
+    const targetQuizId = window._pendingCloudSyncQuizId;
+    if (authRole !== 'student' || !authToken || !targetQuizId || (quizProgress && quizProgress.completed)) {
+        return;
+    }
+    let bodyStr = '';
+    try {
+        bodyStr = JSON.stringify({ student_token: authToken, quiz_id: targetQuizId, progress_data: quizProgress });
+    } catch (e) {
+        return;
+    }
+    if (!bodyStr || bodyStr === window._lastCloudSyncSnapshot) {
+        window._pendingCloudSyncQuizId = null;
+        return;
+    }
+    window._lastCloudSyncSnapshot = bodyStr;
+    window._pendingCloudSyncQuizId = null;
+
+    const saveUrl = `${API_BASE_URL}/api/student/save_progress`;
+    if (useBeacon && typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
+        try {
+            const sent = navigator.sendBeacon(saveUrl, new Blob([bodyStr], { type: 'application/json' }));
+            if (sent) return;
+        } catch (e) {}
+    }
+
+    fetch(saveUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: bodyStr,
+        keepalive: Boolean(useBeacon)
+    }).catch(e => console.log("Lỗi đồng bộ cloud"));
+}
+
+if (!window._cloudSyncLifecycleBound && typeof document !== 'undefined' && typeof window !== 'undefined') {
+    window._cloudSyncLifecycleBound = true;
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') {
+            flushPendingCloudSync(true);
+        }
+    });
+    window.addEventListener('pagehide', () => {
+        flushPendingCloudSync(true);
+    });
+}
+
 function debouncedSyncCloud(quizId) {
     if (authRole !== 'student' || !authToken || !quizId) return;
+    window._pendingCloudSyncQuizId = quizId;
     if (cloudSyncTimer) clearTimeout(cloudSyncTimer);
     cloudSyncTimer = setTimeout(() => {
-        fetch(`${API_BASE_URL}/api/student/save_progress`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ student_token: authToken, quiz_id: quizId, progress_data: quizProgress })
-        }).catch(e => console.log("Lỗi đồng bộ cloud"));
-    }, 4000); // Debounce 4 giây gom nhiều thao tác chọn đáp án thành 1 lần lưu
+        flushPendingCloudSync(false);
+    }, 35000); // Debounce 35 giây gom nhiều thao tác chọn đáp án thành 1 lần lưu lên Firestore
 }
 
 function syncProgressToCloudNow(quizId) {
     if (authRole !== 'student' || !authToken || !quizId) return;
     if (cloudSyncTimer) clearTimeout(cloudSyncTimer);
-    fetch(`${API_BASE_URL}/api/student/save_progress`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ student_token: authToken, quiz_id: quizId, progress_data: quizProgress })
-    }).catch(e => console.log("Lỗi đồng bộ cloud"));
+    window._pendingCloudSyncQuizId = quizId;
+    flushPendingCloudSync(false);
 }
 
 async function saveProgressToLocal(syncCloud = true) {
@@ -12252,8 +12569,15 @@ function startTimer(minutes) {
                 clearInterval(timerInterval);
                 timeRemaining = 0;
                 updateDisplayCountdown();
-                showToast("⏳ Đã hết thời gian làm bài! Hệ thống tự động nộp bài.", "warning");
-                submitExam(false, true);
+                if (!window._autoSubmitScheduled) {
+                    window._autoSubmitScheduled = true;
+                    showToast("⏳ Đã hết thời gian làm bài! Hệ thống đang tự động nộp bài...", "warning");
+                    const jitterMs = Math.floor(Math.random() * 2500);
+                    setTimeout(() => {
+                        window._autoSubmitScheduled = false;
+                        submitExam(false, true);
+                    }, jitterMs);
+                }
                 return;
             }
             updateDisplayCountdown();
@@ -12700,9 +13024,17 @@ async function fetchLeaderboard(quizId) {
         let listData = [];
         if (quizId) {
             try {
-                let response = await fetch(`${API_BASE_URL}/api/leaderboard/${encodeURIComponent(quizId)}`);
+                let response = await fetchWithRetry(
+                    `${API_BASE_URL}/api/leaderboard/${encodeURIComponent(quizId)}`,
+                    { method: 'GET', cache: 'no-cache' },
+                    { retries: 1, timeoutMs: 10000 }
+                );
                 if (!response.ok && response.status === 404) {
-                    response = await fetch(`${API_BASE_URL}/api/student/leaderboard/${encodeURIComponent(quizId)}`);
+                    response = await fetchWithRetry(
+                        `${API_BASE_URL}/api/student/leaderboard/${encodeURIComponent(quizId)}`,
+                        { method: 'GET', cache: 'no-cache' },
+                        { retries: 1, timeoutMs: 10000 }
+                    );
                 }
                 if (response.ok) {
                     const result = await response.json();
@@ -13935,11 +14267,15 @@ async function submitExam(isReview = false, forceSubmit = false) {
         };
 
         const trySubmit = async (baseUrl) => {
-            const res = await fetch(`${baseUrl}/api/student/submit_exam`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(submitPayload)
-            });
+            const res = await fetchWithRetry(
+                `${baseUrl}/api/student/submit_exam`,
+                {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(submitPayload)
+                },
+                { retries: 1, baseDelayMs: 600, timeoutMs: 25000 }
+            );
             let data = null;
             try {
                 data = await res.json();
@@ -16009,10 +16345,19 @@ function initExamAntiCheat() {
     };
 
     // 6. Phát hiện chuyển tab hoặc rời cửa sổ (visibilitychange & blur/focus)
+    const isExamAuthModalOpen = () => {
+        if (window._examAuthPopupInProgress) return true;
+        const authBox = document.getElementById('authContainer');
+        const forgotModal = document.getElementById('forgotPasswordModal');
+        const authOpen = Boolean(authBox && authBox.classList.contains('modal-mode') && !authBox.classList.contains('hidden') && authBox.style.display !== 'none');
+        const forgotOpen = Boolean(forgotModal && forgotModal.style.display === 'flex');
+        return authOpen || forgotOpen;
+    };
+
     const onVisibilityChange = () => {
         if (!window.examAntiCheatActive || !shouldActivateExamSecurity(currentMode) || document.body.classList.contains('quiz-completed')) return;
         const submitModal = document.getElementById('examSubmitConfirmModal');
-        if (submitModal && submitModal.style.display === 'flex') {
+        if ((submitModal && submitModal.style.display === 'flex') || isExamAuthModalOpen()) {
             window._examLeaveTimestamp = null;
             return;
         }
@@ -16045,7 +16390,10 @@ function initExamAntiCheat() {
     const onWindowBlur = () => {
         if (!window.examAntiCheatActive || !shouldActivateExamSecurity(currentMode) || document.body.classList.contains('quiz-completed')) return;
         const submitModal = document.getElementById('examSubmitConfirmModal');
-        if (submitModal && submitModal.style.display === 'flex') return;
+        if ((submitModal && submitModal.style.display === 'flex') || isExamAuthModalOpen()) {
+            window._examLeaveTimestamp = null;
+            return;
+        }
         if (!window._examLeaveTimestamp) {
             window._examLeaveTimestamp = Date.now();
         }
@@ -16060,7 +16408,12 @@ function initExamAntiCheat() {
     const onWindowFocus = () => {
         if (!window.examAntiCheatActive || !shouldActivateExamSecurity(currentMode) || document.body.classList.contains('quiz-completed')) return;
         const submitModal = document.getElementById('examSubmitConfirmModal');
-        if (submitModal && submitModal.style.display === 'flex') {
+        if ((submitModal && submitModal.style.display === 'flex') || isExamAuthModalOpen()) {
+            const shield = document.getElementById('examScreenShield');
+            if (shield) {
+                shield.classList.remove('active');
+                shield.style.display = 'none';
+            }
             window._examLeaveTimestamp = null;
             return;
         }
@@ -16090,7 +16443,7 @@ function initExamAntiCheat() {
     const onFullscreenChange = () => {
         if (!window.examAntiCheatActive || !shouldEnforceExamFullscreen(currentMode) || document.body.classList.contains('quiz-completed')) return;
         const submitModal = document.getElementById('examSubmitConfirmModal');
-        if (submitModal && submitModal.style.display === 'flex') return;
+        if ((submitModal && submitModal.style.display === 'flex') || isExamAuthModalOpen()) return;
         if (!document.fullscreenElement) {
             handleExamViolation('fullscreen_exit', 'Bạn vừa thoát khỏi chế độ toàn màn hình bài thi!');
         }
@@ -16100,7 +16453,7 @@ function initExamAntiCheat() {
         if (!window.examAntiCheatActive || !shouldEnforceExamFullscreen(currentMode) || document.body.classList.contains('quiz-completed')) return;
         if (document.fullscreenElement) return;
         const target = e.target;
-        if (target && target.closest && (target.closest('#examViolationModal') || target.closest('#examSubmitConfirmModal') || target.closest('#examSessionConflictModal'))) {
+        if (target && target.closest && (target.closest('#examViolationModal') || target.closest('#examSubmitConfirmModal') || target.closest('#examSessionConflictModal') || target.closest('#authContainer') || target.closest('#forgotPasswordModal'))) {
             return;
         }
         if (target && target.closest && target.closest('#quiz-container') && document.documentElement && document.documentElement.requestFullscreen) {

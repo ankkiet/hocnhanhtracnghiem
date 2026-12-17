@@ -181,6 +181,11 @@ def _get_credentials_object():
             cred_dict = _parse_service_account(content)
             return credentials.Certificate(cred_dict), f"file:{file_path}"
 
+    # Fallback cho Google Cloud Run / GCP (Application Default Credentials qua IAM)
+    if os.environ.get("K_SERVICE") or os.environ.get("GOOGLE_CLOUD_PROJECT"):
+        logger.info("Đang kết nối Firebase bằng Application Default Credentials (Cloud Run IAM)...")
+        return credentials.ApplicationDefault(), "adc:cloud_run"
+
     raise FileNotFoundError(
         "Không tìm thấy cấu hình Firebase! Hãy cấu hình biến môi trường 'FIREBASE_JSON' trên Koyeb "
         "hoặc đặt tệp 'firebase-adminsdk.json' vào thư mục gốc của dự án."
@@ -315,12 +320,16 @@ def init_firebase():
         try:
             global firebase_project_id, firebase_client_email, firebase_source
             cred, source = _get_credentials_object()
-            firebase_project_id = getattr(cred, 'project_id', None)
+            adc_project_id = os.environ.get("GOOGLE_CLOUD_PROJECT") or "hocnhanhtracnghiem"
+            firebase_project_id = getattr(cred, 'project_id', None) or (adc_project_id if source == "adc:cloud_run" else None)
             firebase_client_email = getattr(cred, 'service_account_email', None)
             firebase_source = source
 
             if not firebase_admin._apps:
-                firebase_admin.initialize_app(cred)
+                if source == "adc:cloud_run":
+                    firebase_admin.initialize_app(cred, options={'projectId': firebase_project_id})
+                else:
+                    firebase_admin.initialize_app(cred)
 
             app = firebase_admin.get_app()
             db_client = firestore.client(app=app)
@@ -329,7 +338,7 @@ def init_firebase():
             db = db_client
             firebase_init_error = None
 
-            logger.info(f"Đã kết nối Firebase Firestore thành công! Nguồn: {source}, Project: {cred.project_id}, Email: {cred.service_account_email}")
+            logger.info(f"Đã kết nối Firebase Firestore thành công! Nguồn: {source}, Project: {firebase_project_id}, Email: {firebase_client_email}")
 
             # Đồng bộ admin trong khối an toàn
             _seed_default_admins(db)

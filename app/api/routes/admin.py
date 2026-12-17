@@ -2,6 +2,7 @@ import time
 from typing import List, Optional
 
 from fastapi import APIRouter, HTTPException
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel
 
 from app.schemas.admin import PingCloudflareAIRequest, SetCloudflareAIConfigRequest
@@ -70,6 +71,10 @@ def invalidate_admin_users_cache():
 
 @router.get("/users", summary="Lấy danh sách user (Admin)")
 async def get_all_users(admin_token: str, limit: int = 100):
+    return await run_in_threadpool(_get_all_users_sync, admin_token, limit)
+
+
+def _get_all_users_sync(admin_token: str, limit: int = 100):
     db = _get_db()
     if db is None:
         raise HTTPException(status_code=500, detail="Lỗi DB")
@@ -105,6 +110,10 @@ async def get_all_users(admin_token: str, limit: int = 100):
 
 @router.post("/approve", summary="Duyệt user (Admin)")
 async def approve_user(req: ApproveUserRequest):
+    return await run_in_threadpool(_approve_user_sync, req)
+
+
+def _approve_user_sync(req: ApproveUserRequest):
     db = _get_db()
     if db is None:
         raise HTTPException(status_code=500, detail="Lỗi DB")
@@ -126,6 +135,10 @@ async def approve_user(req: ApproveUserRequest):
 
 @router.post("/delete", summary="Xóa user (Admin)")
 async def delete_user(req: ApproveUserRequest):
+    return await run_in_threadpool(_delete_user_sync, req)
+
+
+def _delete_user_sync(req: ApproveUserRequest):
     db = _get_db()
     if db is None:
         raise HTTPException(status_code=500, detail="Lỗi DB")
@@ -146,6 +159,10 @@ async def delete_user(req: ApproveUserRequest):
 
 @router.post("/change_password", summary="Đổi mật khẩu (Admin)")
 async def change_admin_password(req: ChangePasswordRequest):
+    return await run_in_threadpool(_change_admin_password_sync, req)
+
+
+def _change_admin_password_sync(req: ChangePasswordRequest):
     db = _get_db()
     if db is None:
         raise HTTPException(status_code=500, detail="Lỗi DB")
@@ -170,6 +187,10 @@ async def change_admin_password(req: ChangePasswordRequest):
 
 @router.post("/reset_password", summary="Khôi phục mật khẩu user (Admin)")
 async def reset_user_password(req: ResetPasswordRequest):
+    return await run_in_threadpool(_reset_user_password_sync, req)
+
+
+def _reset_user_password_sync(req: ResetPasswordRequest):
     db = _get_db()
     if db is None:
         raise HTTPException(status_code=500, detail="Lỗi DB")
@@ -192,6 +213,10 @@ async def reset_user_password(req: ResetPasswordRequest):
 
 @router.post("/set_api_key", summary="Cài đặt API Key chung (Admin)")
 async def set_api_key(req: SetApiKeyRequest):
+    return await run_in_threadpool(_set_api_key_sync, req)
+
+
+def _set_api_key_sync(req: SetApiKeyRequest):
     db = _get_db()
     if db is None:
         raise HTTPException(status_code=500, detail="Lỗi DB")
@@ -211,6 +236,10 @@ async def set_api_key(req: SetApiKeyRequest):
 
 @router.get("/get_api_key", summary="Lấy API Key chung (Admin)")
 async def get_api_key(admin_token: str):
+    return await run_in_threadpool(_get_api_key_sync, admin_token)
+
+
+def _get_api_key_sync(admin_token: str):
     db = _get_db()
     if db is None:
         raise HTTPException(status_code=500, detail="Lỗi DB")
@@ -223,6 +252,10 @@ async def get_api_key(admin_token: str):
 
 @router.post("/set_google_client_id", summary="Cài đặt Google Client ID (Admin)")
 async def set_google_client_id(req: SetGoogleClientIdRequest):
+    return await run_in_threadpool(_set_google_client_id_sync, req)
+
+
+def _set_google_client_id_sync(req: SetGoogleClientIdRequest):
     db = _get_db()
     if db is None:
         raise HTTPException(status_code=500, detail="Lỗi DB")
@@ -242,6 +275,10 @@ async def set_google_client_id(req: SetGoogleClientIdRequest):
 
 @router.get("/get_google_client_id", summary="Lấy Google Client ID (Admin)")
 async def get_google_client_id(admin_token: str):
+    return await run_in_threadpool(_get_google_client_id_sync, admin_token)
+
+
+def _get_google_client_id_sync(admin_token: str):
     db = _get_db()
     if db is None:
         raise HTTPException(status_code=500, detail="Lỗi DB")
@@ -263,6 +300,10 @@ async def get_google_client_id(admin_token: str):
 @router.get("/audit_logs", summary="Lấy nhật ký kiểm toán hệ thống (Admin)")
 async def get_audit_logs(admin_token: str, limit: int = 50, action: Optional[str] = None):
     """Truy xuất nhật ký kiểm toán các thao tác nhạy cảm dành riêng cho Admin."""
+    return await run_in_threadpool(_get_audit_logs_sync, admin_token, limit, action)
+
+
+def _get_audit_logs_sync(admin_token: str, limit: int = 50, action: Optional[str] = None):
     db = _get_db()
     if db is None:
         raise HTTPException(status_code=500, detail="Lỗi DB")
@@ -279,6 +320,10 @@ async def get_audit_logs(admin_token: str, limit: int = 50, action: Optional[str
 @router.get("/gemini_stats", summary="Thống kê quota & chi phí Gemini (Admin)")
 async def get_gemini_stats(admin_token: str):
     """Lấy số liệu thống kê chi tiết: số lần gọi, trạng thái từng key, lỗi theo ngày và ước tính chi phí."""
+    return await run_in_threadpool(_get_gemini_stats_sync, admin_token)
+
+
+def _get_gemini_stats_sync(admin_token: str):
     db = _get_db()
     if db is None:
         raise HTTPException(status_code=500, detail="Lỗi DB")
@@ -389,6 +434,10 @@ def _load_stored_cloudflare_ai_doc(db) -> dict:
 @router.get("/cloudflare_ai_config", summary="Lấy cấu hình Cloudflare AI (Admin)")
 async def get_cloudflare_ai_config(admin_token: str):
     """Trả về cấu hình Cloudflare Workers AI & AI Gateway đã che toàn bộ token bí mật."""
+    return await run_in_threadpool(_get_cloudflare_ai_config_sync, admin_token)
+
+
+def _get_cloudflare_ai_config_sync(admin_token: str):
     db = _get_db()
     if db is None:
         raise HTTPException(status_code=500, detail="Lỗi DB")
@@ -424,6 +473,10 @@ async def get_cloudflare_ai_config(admin_token: str):
 @router.post("/set_cloudflare_ai", summary="Cài đặt Cloudflare Workers AI & AI Gateway (Admin)")
 async def set_cloudflare_ai_config(req: SetCloudflareAIConfigRequest):
     """Lưu cấu hình Cloudflare AI vào Firestore + cache runtime và làm mới pool kết nối."""
+    return await run_in_threadpool(_set_cloudflare_ai_config_sync, req)
+
+
+def _set_cloudflare_ai_config_sync(req: SetCloudflareAIConfigRequest):
     db = _get_db()
     if db is None:
         raise HTTPException(status_code=500, detail="Lỗi DB")
@@ -530,6 +583,10 @@ async def ping_cloudflare_ai_endpoint(req: PingCloudflareAIRequest):
 @router.get("/cloudflare_ai_stats", summary="Thống kê Cloudflare AI & điều phối đa AI (Admin)")
 async def get_cloudflare_ai_stats(admin_token: str):
     """Lấy thống kê sử dụng Cloudflare Workers AI, trạng thái AI Gateway và bộ điều phối đa AI."""
+    return await run_in_threadpool(_get_cloudflare_ai_stats_sync, admin_token)
+
+
+def _get_cloudflare_ai_stats_sync(admin_token: str):
     db = _get_db()
     if db is None:
         raise HTTPException(status_code=500, detail="Lỗi DB")

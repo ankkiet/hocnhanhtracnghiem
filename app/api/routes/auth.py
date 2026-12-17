@@ -5,7 +5,8 @@ Endpoint declarations for User Authentication, Registration, Role Selection, and
 
 from typing import Optional
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, Request
+from fastapi.concurrency import run_in_threadpool
 
 from app.core.dependencies import RateLimiter
 from app.schemas.auth import (
@@ -30,7 +31,7 @@ router = APIRouter(prefix="/api/auth", tags=["Authentication"])
 @router.get("/config", summary="Lấy cấu hình xác thực công khai")
 async def get_auth_config():
     """Trả về các cấu hình frontend cần dùng, như Google Client ID."""
-    client_id = auth_service.get_google_client_id()
+    client_id = await run_in_threadpool(auth_service.get_google_client_id)
     return {
         "status": "success",
         "google_client_id": client_id,
@@ -56,7 +57,8 @@ async def select_role(req: SelectRoleRequest):
     Xử lý cập nhật thông tin cá nhân (Tên, Lớp, SĐT, Trường) và vai trò sau đăng nhập Google:
     - Cấp quyền ngay (status=approved), trả về JWT Token cho cả Học sinh và Giáo viên để sử dụng ngay mà không cần chờ duyệt.
     """
-    return auth_service.select_role(
+    return await run_in_threadpool(
+        auth_service.select_role,
         user_id=getattr(req, "user_id", ""),
         role=getattr(req, "role", ""),
         full_name=getattr(req, "full_name", "") or "",
@@ -70,16 +72,26 @@ async def select_role(req: SelectRoleRequest):
 @router.get("/check_approval_status", summary="Kiểm tra trạng thái duyệt tài khoản")
 async def check_approval_status(user_id: str):
     """Kiểm tra tài khoản giáo viên đã được Admin duyệt hay chưa để kích hoạt ngay mà không cần đăng nhập lại."""
-    return auth_service.check_approval_status(user_id=user_id)
+    return await run_in_threadpool(auth_service.check_approval_status, user_id=user_id)
 
 
 @router.get("/me", summary="Lấy thông tin tài khoản hiện tại từ Token")
-async def get_current_user_profile(token: Optional[str] = None):
+async def get_current_user_profile(
+    token: Optional[str] = None,
+    authorization: Optional[str] = Header(default=None),
+):
     """
     Xác thực token người dùng, đảm bảo vai trò và trạng thái chính xác.
     Nếu tài khoản chưa hoàn tất chọn vai trò hoặc đang chờ duyệt, trả về trạng thái tương ứng.
     """
-    return auth_service.get_user_profile(token=token)
+    resolved_token = (token or "").strip() or None
+    if not resolved_token and authorization:
+        auth_val = authorization.strip()
+        if auth_val.lower().startswith("bearer "):
+            resolved_token = auth_val[7:].strip() or None
+        elif auth_val:
+            resolved_token = auth_val
+    return await run_in_threadpool(auth_service.get_user_profile, token=resolved_token)
 
 
 @router.post(
@@ -89,7 +101,8 @@ async def get_current_user_profile(token: Optional[str] = None):
 )
 async def update_profile(req: UpdateProfileRequest):
     """Cập nhật thông tin họ tên, lớp, trường, số điện thoại của người dùng."""
-    return auth_service.update_user_profile(
+    return await run_in_threadpool(
+        auth_service.update_user_profile,
         token=req.token,
         full_name=req.full_name,
         class_name=req.class_name,
@@ -105,7 +118,8 @@ async def update_profile(req: UpdateProfileRequest):
 )
 async def register(req: RegisterRequest):
     """Đăng ký tài khoản hệ thống mới bằng mật khẩu với cơ chế chống Spam đăng ký."""
-    return auth_service.register_user(
+    return await run_in_threadpool(
+        auth_service.register_user,
         username=getattr(req, "username", ""),
         password=getattr(req, "password", ""),
         full_name=getattr(req, "full_name", ""),
@@ -123,7 +137,8 @@ async def register(req: RegisterRequest):
 )
 async def login(req: LoginRequest):
     """Đăng nhập và nhận JWT Access Token + Refresh Token với giới hạn tốc độ chống Brute Force."""
-    return auth_service.login_user(
+    return await run_in_threadpool(
+        auth_service.login_user,
         username=getattr(req, "username", ""),
         password=getattr(req, "password", ""),
     )
@@ -136,7 +151,7 @@ async def login(req: LoginRequest):
 )
 async def refresh_token(req: RefreshTokenRequest):
     """Cấp phát Access Token mới khi Access Token cũ hết hạn bằng Refresh Token hợp lệ."""
-    return auth_service.refresh_access_token(refresh_token=req.refresh_token)
+    return await run_in_threadpool(auth_service.refresh_access_token, refresh_token=req.refresh_token)
 
 
 @router.post(
@@ -146,7 +161,7 @@ async def refresh_token(req: RefreshTokenRequest):
 )
 async def delete_my_account(req: DeleteAccountRequest):
     """Cho phép chủ thể dữ liệu tự rút lại sự đồng ý và xóa vĩnh viễn tài khoản, dữ liệu cá nhân."""
-    return auth_service.delete_my_account(token=req.token, reason=req.reason or "")
+    return await run_in_threadpool(auth_service.delete_my_account, token=req.token, reason=req.reason or "")
 
 
 @router.post(
@@ -156,7 +171,8 @@ async def delete_my_account(req: DeleteAccountRequest):
 )
 async def forgot_password(req: ForgotPasswordRequest, request: Request, background_tasks: BackgroundTasks):
     """Gửi mã OTP 6 số có thời hạn ngắn tới email đã đăng ký mật khẩu."""
-    return auth_service.request_password_reset(
+    return await run_in_threadpool(
+        auth_service.request_password_reset,
         email=req.email,
         client_ip=get_client_ip(request),
         background_tasks=background_tasks,
@@ -170,7 +186,8 @@ async def forgot_password(req: ForgotPasswordRequest, request: Request, backgrou
 )
 async def reset_password(req: ConfirmPasswordResetRequest, request: Request):
     """Kiểm tra mã OTP 6 số (dùng 1 lần) và cập nhật mật khẩu mới cho tài khoản."""
-    return auth_service.confirm_password_reset(
+    return await run_in_threadpool(
+        auth_service.confirm_password_reset,
         email=req.email,
         otp=req.otp,
         new_password=req.new_password,
@@ -186,7 +203,7 @@ async def reset_password(req: ConfirmPasswordResetRequest, request: Request):
 async def submit_legal_report(req: LegalReportRequest, background_tasks: BackgroundTasks):
     """Tiếp nhận yêu cầu gỡ bỏ nội dung vi phạm bản quyền (Notice & Takedown), phản ánh nội dung hoặc liên hệ pháp lý."""
     payload = req.model_dump() if hasattr(req, "model_dump") else req.dict()
-    return auth_service.submit_legal_report(payload, background_tasks=background_tasks)
+    return await run_in_threadpool(auth_service.submit_legal_report, payload, background_tasks=background_tasks)
 
 
 # Re-exports cho tương thích ngược nếu có module khác gọi trực tiếp

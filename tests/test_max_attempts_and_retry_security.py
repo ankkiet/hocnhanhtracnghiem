@@ -463,10 +463,19 @@ def test_frontend_retry_session_security_and_sync():
     assert ".exam-wm-line2" in css_src
     assert "flex-direction: column;" in css_src
 
+    with open("static/css/style.css", "r", encoding="utf-8") as f:
+        css_min = f.read()
+    assert css_min.startswith(":root{") or ":root{" in css_min
+    assert "--primary:#2563eb" in css_min or "--primary: #2563eb" in css_min
+    assert css_min.count("{") > 1000
+    assert css_min.count("{") == css_min.count("}")
+    assert ".azota-brand-img" in css_min
+    assert ".exam-wm-line2" in css_min
+
     with open("templates/index.html", "r", encoding="utf-8") as f:
         index_html = f.read()
-    assert "/script.js?v=20261215_fix_group_title_v1" in index_html
-    assert "/style.css?v=20261212_exam_navy3_v1" in index_html
+    assert "/script.js?v=20261217_fix_auth_exam_v1" in index_html
+    assert "/style.css?v=20261217_fix_css_v1" in index_html
     assert "script.js?v=20261117_submissions_v1" not in index_html
 
     # Kiểm tra fetchLatestDataAndRestart cấp phiên mới, bật lại bảo mật, kiểm tra hết lượt

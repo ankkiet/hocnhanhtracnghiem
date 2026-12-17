@@ -9,7 +9,7 @@ from firebase_admin import firestore
 
 from core.logging_config import get_logger
 from core.security import get_user_from_token
-from core.state import QUIZ_CACHE, active_tasks
+from core.state import QUIZ_CACHE, active_tasks, get_quiz_fetch_lock
 
 
 def _get_db(force_refresh=False):
@@ -61,40 +61,46 @@ class QuizService:
             quiz_data = QUIZ_CACHE[quiz_id]['data']
             logger.debug(f"QuizService: Lấy đề thi {quiz_id} từ RAM Cache.")
         else:
-            try:
-                doc_ref = db.collection('quizzes').document(quiz_id)
-                doc = doc_ref.get()
-                if doc.exists:
-                    quiz_data = doc.to_dict()
-                    QUIZ_CACHE[quiz_id] = {'time': now, 'data': quiz_data}
+            with get_quiz_fetch_lock(quiz_id):
+                now = time.time()
+                if quiz_id in QUIZ_CACHE and (now - QUIZ_CACHE[quiz_id]['time'] < self.cache_ttl):
+                    quiz_data = QUIZ_CACHE[quiz_id]['data']
+                    logger.debug(f"QuizService: Lấy đề thi {quiz_id} từ RAM Cache (Single-Flight).")
                 else:
-                    raise HTTPException(status_code=404, detail="Không tìm thấy bài thi")
-            except HTTPException:
-                raise
-            except Exception as e:
-                # 2. Self-Healing: Thử kết nối lại DB với token mới
-                logger.warning(f"QuizService: Lỗi truy vấn đề thi {quiz_id} ({e}). Đang tái kết nối DB...")
-                try:
-                    db = _get_db(force_refresh=True)
-                    doc = db.collection('quizzes').document(quiz_id).get()
-                    if doc.exists:
-                        quiz_data = doc.to_dict()
-                        QUIZ_CACHE[quiz_id] = {'time': now, 'data': quiz_data}
-                    else:
-                        raise HTTPException(status_code=404, detail="Không tìm thấy bài thi")
-                except HTTPException:
-                    raise
-                except Exception as retry_err:
-                    # 3. Fallback: Dùng Stale Cache nếu có
-                    if quiz_id in QUIZ_CACHE and QUIZ_CACHE[quiz_id].get('data'):
-                        logger.warning(f"QuizService: Dùng Stale Cache dự phòng cho đề {quiz_id}: {retry_err}")
-                        quiz_data = QUIZ_CACHE[quiz_id]['data']
-                    else:
-                        logger.error(f"QuizService: Không thể tải đề {quiz_id} sau khi thử phục hồi: {retry_err}")
-                        raise HTTPException(
-                            status_code=503,
-                            detail="Hệ thống cơ sở dữ liệu đang đồng bộ lại. Vui lòng thử lại sau giây lát."
-                        )
+                    try:
+                        doc_ref = db.collection('quizzes').document(quiz_id)
+                        doc = doc_ref.get()
+                        if doc.exists:
+                            quiz_data = doc.to_dict()
+                            QUIZ_CACHE[quiz_id] = {'time': now, 'data': quiz_data}
+                        else:
+                            raise HTTPException(status_code=404, detail="Không tìm thấy bài thi")
+                    except HTTPException:
+                        raise
+                    except Exception as e:
+                        # 2. Self-Healing: Thử kết nối lại DB với token mới
+                        logger.warning(f"QuizService: Lỗi truy vấn đề thi {quiz_id} ({e}). Đang tái kết nối DB...")
+                        try:
+                            db = _get_db(force_refresh=True)
+                            doc = db.collection('quizzes').document(quiz_id).get()
+                            if doc.exists:
+                                quiz_data = doc.to_dict()
+                                QUIZ_CACHE[quiz_id] = {'time': now, 'data': quiz_data}
+                            else:
+                                raise HTTPException(status_code=404, detail="Không tìm thấy bài thi")
+                        except HTTPException:
+                            raise
+                        except Exception as retry_err:
+                            # 3. Fallback: Dùng Stale Cache nếu có
+                            if quiz_id in QUIZ_CACHE and QUIZ_CACHE[quiz_id].get('data'):
+                                logger.warning(f"QuizService: Dùng Stale Cache dự phòng cho đề {quiz_id}: {retry_err}")
+                                quiz_data = QUIZ_CACHE[quiz_id]['data']
+                            else:
+                                logger.error(f"QuizService: Không thể tải đề {quiz_id} sau khi thử phục hồi: {retry_err}")
+                                raise HTTPException(
+                                    status_code=503,
+                                    detail="Hệ thống cơ sở dữ liệu đang đồng bộ lại. Vui lòng thử lại sau giây lát."
+                                )
 
         # 4. Xác minh quyền sở hữu
         stored_creator = quiz_data.get('creator_id')
@@ -159,10 +165,15 @@ class QuizService:
         if quiz_id in QUIZ_CACHE and (now - QUIZ_CACHE[quiz_id]['time'] < self.cache_ttl):
             quiz_data = QUIZ_CACHE[quiz_id]['data']
         else:
-            doc = db.collection('quizzes').document(quiz_id).get()
-            if doc.exists:
-                quiz_data = doc.to_dict()
-                QUIZ_CACHE[quiz_id] = {'time': now, 'data': quiz_data}
+            with get_quiz_fetch_lock(quiz_id):
+                now = time.time()
+                if quiz_id in QUIZ_CACHE and (now - QUIZ_CACHE[quiz_id]['time'] < self.cache_ttl):
+                    quiz_data = QUIZ_CACHE[quiz_id]['data']
+                else:
+                    doc = db.collection('quizzes').document(quiz_id).get()
+                    if doc.exists:
+                        quiz_data = doc.to_dict()
+                        QUIZ_CACHE[quiz_id] = {'time': now, 'data': quiz_data}
         
         if not quiz_data:
             raise HTTPException(status_code=404, detail="Không tìm thấy bài thi")

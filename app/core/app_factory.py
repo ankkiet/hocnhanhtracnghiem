@@ -6,6 +6,7 @@ Chịu trách nhiệm khởi tạo, cấu hình Middleware, CORS, Routers và St
 import os
 
 from fastapi import FastAPI
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from app.api.router import register_routes
@@ -34,6 +35,9 @@ def create_app() -> FastAPI:
 
     # 4. Cấu hình Middleware CORS an toàn theo môi trường
     setup_cors(app)
+
+    # 4b. Nén GZip cho phản hồi JSON/HTML > 500 bytes để giảm 70-80% băng thông Koyeb <-> Cloudflare
+    app.add_middleware(GZipMiddleware, minimum_size=500, compresslevel=5)
 
     # 5. Đăng ký toàn bộ feature routes
     register_routes(app)

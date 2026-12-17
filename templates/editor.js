@@ -439,8 +439,8 @@ if (typeof localStorage !== 'undefined' && localStorage.getItem('CUSTOM_API_BASE
     API_BASE_URL = localStorage.getItem('CUSTOM_API_BASE_URL');
 }
 
-// Tự động gửi tín hiệu đánh thức máy chủ Backend ngay khi mở Studio (Chống Sleep / Cold Start)
-fetch(`${API_BASE_URL}/api/health`, { method: 'GET', cache: 'no-store' }).catch(() => {});
+// Tự động gửi tín hiệu đánh thức máy chủ Backend ngay khi mở Studio (tận dụng Edge Cache 60s của Worker)
+fetch(`${API_BASE_URL}/api/health`, { method: 'GET' }).catch(() => {});
 
 // Global States
 let currentData = [];

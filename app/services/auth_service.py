@@ -322,10 +322,13 @@ class AuthService:
             "full_name": final_name
         }
         jwt_token = create_access_token(token_payload)
+        refresh_token = create_refresh_token(token_payload)
 
         return {
             "status": "success",
             "token": jwt_token,
+            "access_token": jwt_token,
+            "refresh_token": refresh_token,
             "role": final_role,
             "full_name": final_name,
             "class_name": user_data.get('class_name', '') if ('user_data' in locals() and user_data) else '',
@@ -747,7 +750,11 @@ class AuthService:
         if not token:
             raise HTTPException(status_code=401, detail="Thiếu mã xác thực (Token)")
 
-        user_info = get_user_from_token(token)
+        db = _get_db()
+        if db is None:
+            raise HTTPException(status_code=500, detail="Chưa kết nối cơ sở dữ liệu")
+
+        user_info = get_user_from_token(token, db)
         if not user_info:
             raise HTTPException(status_code=401, detail="Phiên đăng nhập không hợp lệ hoặc đã hết hạn")
 
@@ -760,10 +767,6 @@ class AuthService:
                 status_code=403,
                 detail="Tài khoản quản trị viên hệ thống không thể tự xóa qua cổng người dùng."
             )
-
-        db = _get_db()
-        if db is None:
-            raise HTTPException(status_code=500, detail="Chưa kết nối cơ sở dữ liệu")
 
         try:
             # 1. Xóa lịch sử làm bài và tiến độ lưu tạm của người dùng (nếu có)
