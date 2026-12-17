@@ -55,6 +55,9 @@ venv.bak/
 .secrets
 *client_secret*.json
 *google-credentials*.json
+.envrc
+*.jks
+*.keystore
 
 # --- Firebase Service Account Keys ---
 *firebase-adminsdk*.json
@@ -70,6 +73,8 @@ database-debug.log*
 pubsub-debug.log*
 storage-debug.log*
 hosting-debug.log*
+firebase-export-*
+emulators-data/
 
 # --- Python Bytecode & Runtime Caches ---
 __pycache__/
@@ -105,6 +110,20 @@ pip-wheel-metadata/
 dmypy.json
 coverage/
 .pytest_tmp/
+.pyre/
+.pyright/
+*.prof
+*.lprof
+junit.xml
+pytest-report.xml
+coverage.lcov
+lcov.info
+bandit-report*
+.bandit-cache/
+eggs/
+.eggs/
+wheels/
+sdist/
 
 # --- IDEs, Tooling & OS Metadata ---
 .vscode/
@@ -112,6 +131,8 @@ coverage/
 .project
 .settings/
 .DS_Store
+.DS_Store?
+._*
 Thumbs.db
 ehthumbs.db
 Desktop.ini
@@ -126,6 +147,10 @@ Desktop.ini
 ~$*.pptx
 ~WRL*.tmp
 *.lnk
+~$*
+*.pid
+*.seed
+*.pid.lock
 
 # --- MCP, Agentic & UI Design Tool Artifacts ---
 .codegraph/*
@@ -158,6 +183,8 @@ Desktop.ini
 .superpowers/
 .aider*
 *.local.md
+.worktrees/
+.agent-state/
 node_modules/
 package-lock.json.bak
 
@@ -173,16 +200,20 @@ package-lock.json.bak
 .chromium*
 .playwright/
 playwright/.cache/
+.playwright-artifacts/
+playwright-artifacts/
 test-results/
 playwright-report/
 blob-report/
 *.har
 trace*.zip
+*.trace.zip
 *.docx.tmp
 *.tmp.docx
 tmp*.docx
 test_*.docx
 de_thi_*.docx
+!templates/DE_THI_MAU_CHUAN_HocNhanhTN.docx
 *.pdf.tmp
 *.tmp.pdf
 tmp*.pdf
@@ -198,6 +229,15 @@ debug_*.webp
 shot_*.png
 final_*.png
 student_*.png
+capture_*.png
+capture_*.jpg
+capture_*.webp
+screenshot_*.jpg
+screenshot_*.webp
+shot_*.jpg
+shot_*.webp
+debug_*.svg
+test_*.html
 local_images/
 benchmark_report*.json
 benchmark_results*.json
@@ -221,6 +261,7 @@ temp/
 tmp/
 *.tmp
 *.bak
+*.bak.*
 *.orig
 *.rej
 *.patch
@@ -257,6 +298,8 @@ backup_bgd_feature/
 backup_perf/
 backup_*/
 exports/
+temp_uploads/
+tmp_uploads/
 
 # --- User Uploads (Keep directory structure via .gitkeep) ---
 uploads/*

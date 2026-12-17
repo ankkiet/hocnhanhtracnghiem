@@ -267,3 +267,19 @@ def test_editor_preview_structure_and_sync_parity():
         assert os.path.exists(src) and os.path.exists(dst)
         with open(src, "r", encoding="utf-8") as f1, open(dst, "r", encoding="utf-8") as f2:
             assert f1.read() == f2.read(), f"Không đồng bộ giữa {src} và {dst}"
+
+    with open("templates/editor.html", "r", encoding="utf-8") as f:
+        editor_html = f.read()
+    assert 'href="/editor.css?v=20261217_preview_pills_v1"' in editor_html
+    assert "20261212_exam_navy3_v1" not in editor_html
+
+    for css_path in ("static/css/editor.css", "templates/editor.css"):
+        with open(css_path, "r", encoding="utf-8") as f:
+            css = f.read()
+        for selector in (
+            ".preview-structure-box",
+            "button.preview-stat-pill",
+            "button.preview-drawer-btn",
+            "button.preview-jump-chip",
+        ):
+            assert selector in css, f"Thiếu {selector} trong {css_path}"

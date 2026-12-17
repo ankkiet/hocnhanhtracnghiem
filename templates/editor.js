@@ -8389,13 +8389,57 @@ function promptImageUrl() {
     }
 }
 
+const DEFAULT_EDITOR_IMG_STYLE = 'max-width: 100%; height: auto; border-radius: 6px; margin: 6px 4px; display: inline-block; vertical-align: middle; float: none;';
+
+function normalizeEditorImageElement(img, options = {}) {
+    if (!img || img.tagName !== 'IMG') return;
+    img.setAttribute('draggable', 'true');
+    if (img.hasAttribute('contenteditable')) {
+        img.removeAttribute('contenteditable');
+    }
+    img.classList.remove('editor-img-dragging');
+    if (options.stripActive) {
+        img.classList.remove('editor-img-active');
+    }
+
+    const blockingProps = [
+        '-webkit-user-drag',
+        'user-drag',
+        'pointer-events',
+        'position',
+        'left',
+        'top',
+        'right',
+        'bottom',
+        'transform'
+    ];
+    blockingProps.forEach(prop => img.style.removeProperty(prop));
+
+    img.style.maxWidth = '100%';
+    img.style.height = 'auto';
+    if (!img.style.borderRadius) {
+        img.style.borderRadius = '6px';
+    }
+
+    if (options.resetCenter) {
+        img.style.display = 'inline-block';
+        img.style.verticalAlign = 'middle';
+        img.style.float = 'none';
+        img.style.margin = '6px 4px';
+        if (options.stripActive || (img.dataset && img.dataset.imgAlign !== 'center')) {
+            img.removeAttribute('data-img-align');
+        }
+    }
+}
+
 function insertImageToEditor(srcUrl) {
     const editor = document.getElementById('codeEditor');
     if (!editor) return;
     restoreEditorSelection();
     editor.focus();
-    const imgHtml = `<img src="${srcUrl}" draggable="true" style="max-width: 100%; height: auto; border-radius: 6px; margin: 8px auto; display: block;" alt="hình minh họa">`;
+    const imgHtml = `<img src="${srcUrl}" draggable="true" style="${DEFAULT_EDITOR_IMG_STYLE}" alt="hình minh họa">`;
     document.execCommand('insertHTML', false, imgHtml);
+    editor.querySelectorAll('img').forEach(im => normalizeEditorImageElement(im));
     saveCurrentEditorSelection();
     editor.dispatchEvent(new Event('input', { bubbles: true }));
     showToast('✓ Đã chèn ảnh vào bài! Bấm vào ảnh để kéo thả, co giãn hoặc cắt ảnh.');
@@ -8421,8 +8465,10 @@ function insertImageAtRange(srcUrl, range) {
     img.style.maxWidth = '100%';
     img.style.height = 'auto';
     img.style.borderRadius = '6px';
-    img.style.margin = '8px auto';
-    img.style.display = 'block';
+    img.style.margin = '6px 4px';
+    img.style.display = 'inline-block';
+    img.style.verticalAlign = 'middle';
+    img.style.float = 'none';
     img.alt = 'hình minh họa';
 
     if (targetRange && editor.contains(targetRange.startContainer)) {
@@ -8678,15 +8724,59 @@ function initEditorImageInteractions() {
                 e.preventDefault();
                 const wrapper = document.createElement('div');
                 wrapper.innerHTML = htmlData;
+
+                // Tháo bọc <a> hoặc <center> quanh ảnh để không cản trở kéo thả hoặc ép căn giữa
+                wrapper.querySelectorAll('a, center').forEach(el => {
+                    if (el.querySelector('img') && el.parentNode) {
+                        const frag = document.createDocumentFragment();
+                        while (el.firstChild) {
+                            frag.appendChild(el.firstChild);
+                        }
+                        el.parentNode.replaceChild(frag, el);
+                    }
+                });
+
+                wrapper.querySelectorAll('[contenteditable]').forEach(el => {
+                    if (!el.classList || !el.classList.contains('editor-formula')) {
+                        el.removeAttribute('contenteditable');
+                    }
+                });
+
+                wrapper.querySelectorAll('[align]').forEach(el => {
+                    if (!el.closest('table') && el.querySelector('img') && (el.getAttribute('align') || '').toLowerCase() === 'center') {
+                        el.removeAttribute('align');
+                    }
+                });
+
                 wrapper.querySelectorAll('[style]').forEach(el => {
                     if (!el.closest('table')) {
                         el.style.removeProperty('font-weight');
+                        if (el.tagName !== 'IMG' && el.querySelector('img')) {
+                            if ((el.style.textAlign || '').toLowerCase() === 'center') {
+                                el.style.removeProperty('text-align');
+                            }
+                            if ((el.style.justifyContent || '').toLowerCase() === 'center') {
+                                el.style.removeProperty('justify-content');
+                            }
+                            if ((el.style.marginLeft || '').toLowerCase() === 'auto') {
+                                el.style.removeProperty('margin-left');
+                            }
+                            if ((el.style.marginRight || '').toLowerCase() === 'auto') {
+                                el.style.removeProperty('margin-right');
+                            }
+                        }
                         if (!el.getAttribute('style') || !el.getAttribute('style').trim()) {
                             el.removeAttribute('style');
                         }
                     }
                 });
+
+                wrapper.querySelectorAll('img').forEach(img => {
+                    normalizeEditorImageElement(img, { resetCenter: true, stripActive: true });
+                });
+
                 document.execCommand('insertHTML', false, highlightFormulasInHtml(wrapper.innerHTML));
+                editor.querySelectorAll('img').forEach(im => normalizeEditorImageElement(im));
                 editor.dispatchEvent(new Event('input', { bubbles: true }));
                 saveDraftToSession();
                 return;
@@ -8704,10 +8794,32 @@ function initEditorImageInteractions() {
         }
     });
 
+    // Hỗ trợ bấm chọn ảnh rồi Ctrl+C để sao chép ảnh sạch vào clipboard
+    document.addEventListener('copy', function(e) {
+        if (!activeEditorImg || !editor.contains(activeEditorImg)) return;
+        const activeTag = document.activeElement ? document.activeElement.tagName : '';
+        if (activeTag === 'INPUT' || activeTag === 'TEXTAREA') return;
+        const sel = window.getSelection();
+        if (sel && !sel.isCollapsed && sel.toString().trim().length > 0) return;
+        if (!e.clipboardData) return;
+
+        const cleanClone = activeEditorImg.cloneNode(true);
+        normalizeEditorImageElement(cleanClone, { stripActive: true });
+        e.clipboardData.setData('text/html', cleanClone.outerHTML);
+        e.clipboardData.setData('text/plain', '');
+        e.preventDefault();
+        if (typeof showToast === 'function') {
+            showToast('Đã sao chép hình ảnh!');
+        }
+    });
+
     // Tự động gán draggable="true" và contenteditable="false" cho mọi ảnh và công thức toán
     editor.addEventListener('mouseenter', function(e) {
-        if (e.target && e.target.tagName === 'IMG' && !e.target.hasAttribute('draggable')) {
-            e.target.setAttribute('draggable', 'true');
+        if (e.target && e.target.tagName === 'IMG') {
+            if (e.target.getAttribute('draggable') !== 'true') {
+                e.target.setAttribute('draggable', 'true');
+            }
+            normalizeEditorImageElement(e.target);
         }
         if (e.target && e.target.classList && e.target.classList.contains('editor-formula')) {
             if (!e.target.hasAttribute('draggable')) e.target.setAttribute('draggable', 'true');
@@ -8723,9 +8835,23 @@ function initEditorImageInteractions() {
         }
     });
 
-    // Mousedown: Đảm bảo công thức sẵn sàng kéo thả hoặc tự động bọc công thức chưa có thẻ
+    // Mousedown: Đảm bảo ảnh và công thức sẵn sàng kéo thả
     editor.addEventListener('mousedown', function(e) {
         if (e.button !== 0) return; // Chỉ xử lý chuột trái
+        if (e.target && e.target.tagName === 'IMG') {
+            normalizeEditorImageElement(e.target);
+            const sel = window.getSelection();
+            if (sel && !sel.isCollapsed && sel.rangeCount > 0) {
+                try {
+                    if (sel.containsNode && sel.containsNode(e.target, true)) {
+                        sel.removeAllRanges();
+                    }
+                } catch (_) {
+                    sel.removeAllRanges();
+                }
+            }
+            return;
+        }
         const formulaEl = e.target ? (e.target.classList && e.target.classList.contains('editor-formula') ? e.target : (e.target.closest ? e.target.closest('.editor-formula') : null)) : null;
         if (formulaEl) {
             if (!formulaEl.hasAttribute('draggable')) formulaEl.setAttribute('draggable', 'true');
@@ -8746,8 +8872,12 @@ function initEditorImageInteractions() {
 
     // 1. Kéo bắt đầu từ ảnh, công thức toán hoặc văn bản bôi đen trong editor (Drag Start)
     editor.addEventListener('dragstart', function(e) {
-        if (e.target && e.target.tagName === 'IMG') {
-            draggedEditorImg = e.target;
+        const imgEl = (e.target && e.target.tagName === 'IMG')
+            ? e.target
+            : (e.target && e.target.closest ? e.target.closest('img') : null);
+        if (imgEl && editor.contains(imgEl)) {
+            normalizeEditorImageElement(imgEl);
+            draggedEditorImg = imgEl;
             draggedEditorFormula = null;
             isDraggingEditorText = false;
             draggedEditorTextRange = null;
@@ -8755,8 +8885,13 @@ function initEditorImageInteractions() {
             hideEditorImageResizer();
             e.dataTransfer.effectAllowed = 'move';
             try {
-                e.dataTransfer.setData('text/plain', e.target.src || '');
-                e.dataTransfer.setData('text/html', e.target.outerHTML || '');
+                const srcVal = imgEl.src || '';
+                if (srcVal.startsWith('data:') && srcVal.length > 2048) {
+                    e.dataTransfer.setData('text/plain', 'hntn-internal-img');
+                } else {
+                    e.dataTransfer.setData('text/plain', srcVal);
+                    e.dataTransfer.setData('text/html', imgEl.outerHTML || '');
+                }
             } catch (err) {}
 
             setTimeout(() => {
@@ -8869,17 +9004,52 @@ function initEditorImageInteractions() {
             draggedEditorImg = null;
             targetImg.classList.remove('editor-img-dragging');
 
-            if (!targetDropRange || !editor.contains(targetDropRange.startContainer)) {
-                return;
+            let resolvedRange = targetDropRange;
+            if (!resolvedRange || !editor.contains(resolvedRange.startContainer) || targetImg.contains(resolvedRange.startContainer)) {
+                if (currentDropRange && editor.contains(currentDropRange.startContainer) && !targetImg.contains(currentDropRange.startContainer)) {
+                    resolvedRange = currentDropRange;
+                } else {
+                    resolvedRange = document.createRange();
+                    resolvedRange.selectNodeContents(editor);
+                    resolvedRange.collapse(false);
+                }
             }
 
-            // Tránh thả ảnh vào chính nó
-            if (targetImg.contains(targetDropRange.startContainer)) {
-                return;
+            // Tránh chèn ảnh vào bên trong thẻ công thức hoặc nhãn in đậm không cho phép sửa
+            const startNode = resolvedRange.startContainer;
+            const startEl = startNode.nodeType === Node.ELEMENT_NODE ? startNode : startNode.parentElement;
+            const protectedSpan = startEl && startEl.closest
+                ? startEl.closest('.editor-formula, .editor-prefix, .editor-group-prefix')
+                : null;
+            if (protectedSpan && editor.contains(protectedSpan) && protectedSpan.parentNode) {
+                const adjustedRange = document.createRange();
+                const spanRect = protectedSpan.getBoundingClientRect();
+                const isPrefix = protectedSpan.classList.contains('editor-prefix') || protectedSpan.classList.contains('editor-group-prefix');
+                if (!isPrefix && e.clientX < spanRect.left + spanRect.width / 2) {
+                    adjustedRange.setStartBefore(protectedSpan);
+                } else {
+                    adjustedRange.setStartAfter(protectedSpan);
+                }
+                adjustedRange.collapse(true);
+                resolvedRange = adjustedRange;
+            }
+
+            const oldParent = targetImg.parentElement;
+            const hasLegacyAutoBlock = (targetImg.style.display === 'block') &&
+                ((targetImg.style.marginLeft === 'auto' && targetImg.style.marginRight === 'auto') ||
+                 /\bauto\b/i.test(targetImg.style.margin || ''));
+            if (targetImg.dataset.imgAlign !== 'center' && hasLegacyAutoBlock) {
+                normalizeEditorImageElement(targetImg, { resetCenter: true });
+            } else {
+                normalizeEditorImageElement(targetImg);
             }
 
             // Chèn ảnh vào đúng vị trí dấu nháy
-            targetDropRange.insertNode(targetImg);
+            resolvedRange.insertNode(targetImg);
+
+            if (oldParent && oldParent !== editor && oldParent.tagName === 'DIV' && oldParent.childNodes.length === 0) {
+                oldParent.remove();
+            }
 
             // Đặt con trỏ chuột ngay sau ảnh vừa thả
             const newRange = document.createRange();
@@ -9222,16 +9392,22 @@ function setImgAlign(align) {
     if (!activeEditorImg) return;
     if (align === 'left') {
         activeEditorImg.style.display = 'inline-block';
-        activeEditorImg.style.float = 'left';
-        activeEditorImg.style.margin = '8px 16px 8px 0';
+        activeEditorImg.style.float = 'none';
+        activeEditorImg.style.verticalAlign = 'middle';
+        activeEditorImg.style.margin = '6px 8px 6px 0';
+        activeEditorImg.dataset.imgAlign = 'left';
     } else if (align === 'center') {
         activeEditorImg.style.display = 'block';
         activeEditorImg.style.float = 'none';
+        activeEditorImg.style.verticalAlign = '';
         activeEditorImg.style.margin = '10px auto';
+        activeEditorImg.dataset.imgAlign = 'center';
     } else if (align === 'right') {
-        activeEditorImg.style.display = 'inline-block';
-        activeEditorImg.style.float = 'right';
-        activeEditorImg.style.margin = '8px 0 8px 16px';
+        activeEditorImg.style.display = 'block';
+        activeEditorImg.style.float = 'none';
+        activeEditorImg.style.verticalAlign = '';
+        activeEditorImg.style.margin = '8px 0 8px auto';
+        activeEditorImg.dataset.imgAlign = 'right';
     }
     updateResizerOverlayPosition();
     const editor = document.getElementById('codeEditor');
@@ -9580,7 +9756,7 @@ document.addEventListener('DOMContentLoaded', function() {
     const previewContent = document.getElementById('preview-content');
     if (previewContent) {
         previewContent.addEventListener('mouseenter', function(e) {
-            if (e.target && e.target.tagName === 'IMG' && !e.target.hasAttribute('draggable')) {
+            if (e.target && e.target.tagName === 'IMG' && e.target.getAttribute('draggable') !== 'true') {
                 e.target.setAttribute('draggable', 'true');
             }
         }, true);

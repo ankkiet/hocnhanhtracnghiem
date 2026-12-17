@@ -1,4 +1,5 @@
 import asyncio
+from collections import Counter
 import hashlib
 import json
 import logging
@@ -1360,13 +1361,32 @@ def normalize_question_data(item: Dict[str, Any], use_ai: bool = True) -> Dict[s
         return item
 
 
+_EXPLICIT_Q_HEADER_RE = re.compile(
+    r'(?:^|\n)[ \t]*(?:(?:<[^>]+>|\*{1,2}|\[[^\]]{1,25}\])[ \t]*)*'
+    r'(?:Câu\s*hỏi|Câu|Bài|Question|Q)[ \t]*(\d+)'
+    r'(?=\s*[\.\:\-\)\/]|(?:\s*</[^>]+>)*\s*[\.\:\-\)\/]|\s|$)',
+    re.IGNORECASE,
+)
+_BARE_Q_HEADER_RE = re.compile(
+    r'(?:^|\n)[ \t]*(?:<[^>]+>[ \t]*)*(\d+)[\.\:\)](?=\s|<|$)'
+)
+
+
+def _find_question_header_matches(text: str):
+    """Tìm vị trí tiêu đề câu hỏi (ưu tiên từ khóa Câu/Bài/Question trước số thứ tự trần)."""
+    if not text:
+        return []
+    explicit = list(_EXPLICIT_Q_HEADER_RE.finditer(text))
+    if explicit:
+        return explicit
+    return list(_BARE_Q_HEADER_RE.finditer(text))
+
+
 def chunk_marked_text(marked_text: str, questions_per_chunk: int = 15) -> List[str]:
 
     """Chia nhỏ văn bản dựa trên các mốc câu hỏi để chống quá tải RAM và giới hạn token AI."""
 
-    q_regex = r'(?:^|\n)\s*(?:<[^>]+>\s*)*(?:Câu|Bài|Question|Q)\s*\d+\s*[\.\:\-\)]|(?:^|\n)\s*(?:<[^>]+>\s*)*\d+[\.\:\)](?=\s|<|$)'
-
-    matches = list(re.finditer(q_regex, marked_text, re.IGNORECASE))
+    matches = _find_question_header_matches(marked_text)
 
     
 
@@ -1646,11 +1666,67 @@ def restore_image_placeholders(text: str) -> str:
 
 
 
+_SECTION_BREAK_RE = re.compile(
+    r'(?:^|\n)[ \t]*(?:<[^>]+>[ \t]*)*(?:PHẦN\s+(?:I|II|III|IV|1|2|3|4)\b|Sử dụng\s+(?:thông tin|dữ liệu|hình)|Đọc\s+(?:đoạn|thông tin|văn bản))',
+    re.IGNORECASE,
+)
+_OPTION_MARKER_RE = re.compile(
+    r'(?:^|\n)[ \t]*(?:<[^>]+>[ \t]*)*\*?[A-Da-d][\.\:\)]',
+)
+
+
+def _extract_placeholder_indices(val: Any) -> List[str]:
+    if not val:
+        return []
+    restored = _restore_image_placeholders(str(val))
+    indices: List[str] = []
+    for m in ANY_IMAGE_PLACEHOLDER_RE.finditer(restored):
+        num = extract_placeholder_index(m.group(0))
+        if num:
+            indices.append(num)
+    return indices
+
+
+def _collect_question_placeholder_counts(q: Dict[str, Any]) -> Counter:
+    counts: Counter = Counter()
+    for num in _extract_placeholder_indices(q.get('question', '')):
+        counts[num] += 1
+
+    opts_nums = set()
+    for opt in (q.get('options') or []):
+        for num in _extract_placeholder_indices(opt):
+            counts[num] += 1
+            opts_nums.add(num)
+
+    for field in ('explain', 'group_title', 'passage'):
+        for num in _extract_placeholder_indices(q.get(field, '')):
+            counts[num] += 1
+
+    ca = q.get('correct_answer')
+    if isinstance(ca, str):
+        for num in _extract_placeholder_indices(ca):
+            if num not in opts_nums:
+                counts[num] += 1
+
+    return counts
+
+
+def _tokenize_overlap(span_text: str, q: Dict[str, Any]) -> float:
+    clean_span = ANY_IMAGE_PLACEHOLDER_RE.sub(' ', re.sub(r'<[^>]+>', ' ', span_text)).lower()
+    span_toks = set(re.findall(r'\w{2,}', clean_span))
+    q_raw = str(q.get('question', '')) + ' ' + ' '.join(str(o) for o in (q.get('options') or []))
+    clean_q = ANY_IMAGE_PLACEHOLDER_RE.sub(' ', re.sub(r'<[^>]+>', ' ', q_raw)).lower()
+    q_toks = set(re.findall(r'\w{2,}', clean_q))
+    if not q_toks:
+        return 0.0
+    return len(span_toks & q_toks) / max(1, len(q_toks))
+
+
 def reinject_missing_image_placeholders(chunk_text: str, questions: list) -> list:
     """
     Tự động đối soát và khôi phục các placeholder ảnh {{HNTN_IMG_X}} / [IMG_X] bị AI bỏ sót.
-    Quét từng phân đoạn câu hỏi trong văn bản gốc; nếu câu hỏi gốc có placeholder ảnh
-    nhưng AI trích xuất bị thiếu thì tự động chèn lại vào nội dung câu hỏi.
+    Chỉ khôi phục theo ngân sách ảnh còn thiếu toàn chunk, căn chỉnh theo vị trí phần/câu
+    để tránh nhân đôi hoặc đẩy nhầm ảnh lên câu phía trên.
     """
     if not chunk_text or not questions or not isinstance(questions, list):
         return questions
@@ -1659,48 +1735,103 @@ def reinject_missing_image_placeholders(chunk_text: str, questions: list) -> lis
     if not img_matches:
         return questions
 
-    q_matches = list(re.finditer(
-        r'(?:^|\n)\s*(?:<[^>]+>\s*)*(?:(?:\[|\()?\s*(?:Câu|Bài|Question|Q)\s*(\d+)|\s*(\d+)[\.\:\)])',
-        chunk_text,
-        re.IGNORECASE
-    ))
+    chunk_img_counts: Counter = Counter()
+    for m in img_matches:
+        num = extract_placeholder_index(m.group(0))
+        if num:
+            chunk_img_counts[num] += 1
+
+    present_img_counts: Counter = Counter()
+    for q in questions:
+        if isinstance(q, dict):
+            present_img_counts.update(_collect_question_placeholder_counts(q))
+
+    missing_budget: Dict[str, int] = {
+        num: max(0, chunk_img_counts[num] - present_img_counts.get(num, 0))
+        for num in chunk_img_counts
+    }
+    if not any(missing_budget.values()):
+        return questions
+
+    q_matches = _find_question_header_matches(chunk_text)
     if not q_matches:
         return questions
 
-    q_spans = []
+    spans = []
     for i, m in enumerate(q_matches):
-        q_num = int(m.group(1) or m.group(2))
+        q_num = int(m.group(1))
         start_pos = m.start()
-        end_pos = q_matches[i+1].start() if i + 1 < len(q_matches) else len(chunk_text)
-        q_spans.append((q_num, start_pos, end_pos))
+        end_pos = q_matches[i + 1].start() if i + 1 < len(q_matches) else len(chunk_text)
+        spans.append((i, q_num, start_pos, end_pos, chunk_text[start_pos:end_pos]))
 
-    q_expected_imgs = {}
-    for q_num, start, end in q_spans:
-        imgs = [m.group(0) for m in img_matches if start <= m.start() < end]
-        if imgs:
-            q_expected_imgs[q_num] = imgs
-
-    for q in questions:
-        if not isinstance(q, dict):
-            continue
-        q_num = q.get('question_number')
-        if q_num not in q_expected_imgs:
+    span_missing_imgs: Dict[int, List[tuple]] = {}
+    for m in img_matches:
+        num = extract_placeholder_index(m.group(0))
+        if not num or missing_budget.get(num, 0) <= 0:
             continue
 
-        expected = q_expected_imgs[q_num]
-        q_text = str(q.get('question', ''))
-        opts_text = ' '.join(str(o) for o in q.get('options', []))
-        total_text = q_text + ' ' + opts_text
+        pos = m.start()
+        if pos < spans[0][2]:
+            owner_idx = 0
+        else:
+            owner_idx = len(spans) - 1
+            for i, _, start_pos, end_pos, _ in spans:
+                if start_pos <= pos < end_pos:
+                    owner_idx = i
+                    break
 
-        for img_tag in expected:
-            num = extract_placeholder_index(img_tag)
-            if not num:
+            if owner_idx + 1 < len(spans):
+                between = chunk_text[spans[owner_idx][2]:pos]
+                sb_matches = list(_SECTION_BREAK_RE.finditer(between))
+                if sb_matches:
+                    after_sb = between[sb_matches[-1].end():]
+                    if not _OPTION_MARKER_RE.search(after_sb):
+                        owner_idx += 1
+
+        span_missing_imgs.setdefault(owner_idx, []).append((m.group(0), num))
+
+    for s_idx, imgs_for_span in span_missing_imgs.items():
+        _, q_num, _, _, span_text = spans[s_idx]
+        cands = [
+            j for j, q in enumerate(questions)
+            if isinstance(q, dict) and q.get('question_number') == q_num
+        ]
+        target_idx: Optional[int] = None
+        if len(cands) == 1:
+            target_idx = cands[0]
+        elif len(cands) > 1:
+            target_idx = max(
+                cands,
+                key=lambda j: (
+                    _tokenize_overlap(span_text, questions[j]),
+                    -abs(j / max(1, len(questions)) - s_idx / max(1, len(spans))),
+                ),
+            )
+        else:
+            if len(spans) == len(questions) and isinstance(questions[s_idx], dict):
+                target_idx = s_idx
+            else:
+                dict_indices = [j for j, q in enumerate(questions) if isinstance(q, dict)]
+                if dict_indices:
+                    best_j = max(dict_indices, key=lambda j: _tokenize_overlap(span_text, questions[j]))
+                    if _tokenize_overlap(span_text, questions[best_j]) >= 0.25:
+                        target_idx = best_j
+
+        if target_idx is None:
+            continue
+
+        q_obj = questions[target_idx]
+        for img_tag, num in imgs_for_span:
+            if missing_budget.get(num, 0) <= 0:
                 continue
-            if not re.search(rf'(?:\{{\{{\s*HNTN_IMG_{num}\s*\}}\}}|\[\s*IMG_{num}\s*\])', total_text, re.IGNORECASE):
-                q_text = q_text.rstrip() + f'\n\n{img_tag}\n'
-                q['question'] = q_text
-                total_text += f' {img_tag}'
-                logger.info(f'AI Service: Tự động khôi phục placeholder ảnh {img_tag} vào Câu {q_num} do AI bỏ sót.')
+            if num in _collect_question_placeholder_counts(q_obj):
+                continue
+            q_text = str(q_obj.get('question', ''))
+            q_obj['question'] = q_text.rstrip() + f'\n\n{img_tag}\n'
+            missing_budget[num] -= 1
+            logger.info(
+                f"AI Service: Tự động khôi phục placeholder ảnh {img_tag} vào câu {q_obj.get('question_number', target_idx + 1)} do AI bỏ sót."
+            )
 
     return questions
 
@@ -1828,8 +1959,7 @@ async def generate_mcq_with_gemini(
     num_keys = max(1, len(valid_keys))
 
     # Đếm số câu hỏi sơ bộ trong văn bản để chia đều khối lượng công việc cho các API Key
-    q_regex = r'(?:^|\n)\s*(?:<[^>]+>\s*)*(?:Câu|Bài|Question|Q)\s*\d+\s*[\.\:\-\)]|(?:^|\n)\s*(?:<[^>]+>\s*)*\d+[\.\:\)](?=\s|<|$)'
-    detected_count = len(re.findall(q_regex, marked_text, re.IGNORECASE))
+    detected_count = len(_find_question_header_matches(marked_text))
 
     # Tối ưu kích thước từng phần (chunk) theo số lượng Worker (API Keys):
     # Nếu có nhiều key và đề thi dài (> 15 câu), chia đều số câu cho các key (mỗi chunk 8 - 15 câu)
@@ -1892,7 +2022,9 @@ async def generate_mcq_with_gemini(
         img_strict_rule = (
             f"\n            QUAN TRỌNG: Chunk này chứa {len(chunk_imgs)} ảnh: {img_list_str}. "
             "Bạn PHẢI sao chép nguyên xi các mã giữ chỗ ảnh bọc code này (đúng chính xác từng ký tự kể cả dấu ngoặc nhọn kép {{ và dấu gạch dưới) "
-            "vào trường 'question' hoặc 'options' tương ứng. KHÔNG ĐƯỢC bỏ qua, viết lại thành Hình X/[Hình X] hay sáng tác thêm mã ảnh mới, "
+            "vào trường 'question' hoặc 'options' tương ứng. Mỗi mã {{HNTN_IMG_X}} chỉ thuộc về đúng câu hỏi hoặc phương án chứa nó trong văn bản gốc, "
+            "KHÔNG ĐƯỢC nhân đôi sang câu hỏi liền kề (câu trên hoặc câu dưới) trừ khi đề ghi rõ dùng chung hình. "
+            "KHÔNG ĐƯỢC bỏ qua, viết lại thành Hình X/[Hình X] hay sáng tác thêm mã ảnh mới, "
             "và giữ nguyên vẹn mọi cụm chữ tham chiếu tự nhiên trong đề như 'xem hình 5.3' hoặc 'hình 5'."
         ) if chunk_imgs else ""
 
@@ -1985,7 +2117,7 @@ async def generate_mcq_with_gemini(
             5. DẠNG TRẢ LỜI NGẮN (short_answer): CHỈ DÀNH CHO câu tính ra 1 đáp số. "options" BẮT BUỘC là mảng rỗng []. "correct_answer" là chuỗi đáp số ngắn (ví dụ: "12", "-3.5"). TUYỆT ĐỐI KHÔNG dùng cho câu có các ý a, b, c, d.
             6. CHỈ SỐ DƯỚI & CÔNG THỨC HÓA HỌC: Giữ nguyên thẻ <sub> và <sup>, TUYỆT ĐỐI KHÔNG viết thành CH_2, CO_2, H_2O. Phải viết là CH<sub>2</sub>, CO<sub>2</sub>, H<sub>2</sub>O hoặc \\(\text{{CH}}_2\\).
             7. CÔNG THỨC TOÁN LATEX: Mọi biểu thức toán học phải bọc trong \\( và \\).
-            8. TUYỆT ĐỐI KHÔNG ĐƯỢC XÓA BỎ các mã bọc code {{{{HNTN_IMG_X}}}}. Phải sao chép NGUYÊN XI, ĐÚNG TỪNG KÝ TỰ các mã {{{{HNTN_IMG_X}}}} vào câu hỏi hoặc đáp án tương ứng, không sửa thành Hình X hay [Hình X], và không sửa đổi chữ 'hình 5', 'hình 5.3' có sẵn trong đề.
+            8. TUYỆT ĐỐI KHÔNG ĐƯỢC XÓA BỎ các mã bọc code {{{{HNTN_IMG_X}}}}. Phải sao chép NGUYÊN XI, ĐÚNG TỪNG KÝ TỰ các mã {{{{HNTN_IMG_X}}}} vào đúng câu hỏi hoặc đáp án chứa nó, KHÔNG ĐƯỢC nhân đôi sang câu hỏi liền kề (câu trên hoặc câu dưới) trừ khi đề nêu rõ dùng chung hình, không sửa thành Hình X hay [Hình X], và không sửa đổi chữ 'hình 5', 'hình 5.3' có sẵn trong đề.
             9. Chỉ trả về duy nhất mảng JSON [...] không có văn bản giải thích nào khác ngoài JSON.{img_strict_rule}
 
             Văn bản:
@@ -2189,6 +2321,7 @@ async def generate_mcq_from_pdf(
     for page in doc:
 
         page_items = []
+        text_boxes = []
 
         # 1. Khối văn bản
 
@@ -2201,14 +2334,18 @@ async def generate_mcq_from_pdf(
             if txt:
 
                 page_items.append((b[1], b[0], 'text', b[4]))
-
-
+                text_boxes.append((b[1], b[0], b[3], b[2], txt))
 
         # 2. Khối hình ảnh
 
-        for img_info in page.get_images():
+        seen_xrefs = set()
+
+        for img_info in page.get_images(full=True):
 
             xref = img_info[0]
+            if xref in seen_xrefs:
+                continue
+            seen_xrefs.add(xref)
 
             width, height = img_info[2], img_info[3]
 
@@ -2216,15 +2353,19 @@ async def generate_mcq_from_pdf(
 
                 continue
 
-
-
             rects = page.get_image_rects(xref)
 
             if not rects:
 
                 continue
 
-
+            unique_rects = []
+            seen_rect_keys = set()
+            for r in rects:
+                rect_key = (round(r.y0, 1), round(r.x0, 1), round(r.y1, 1), round(r.x1, 1))
+                if rect_key not in seen_rect_keys:
+                    seen_rect_keys.add(rect_key)
+                    unique_rects.append(r)
 
             try:
 
@@ -2234,8 +2375,6 @@ async def generate_mcq_from_pdf(
 
                     continue
 
-                
-
                 raw_bytes = extracted['image']
 
                 raw_ext = extracted.get('ext', 'png').lower()
@@ -2243,8 +2382,6 @@ async def generate_mcq_from_pdf(
                 mime = f"image/{raw_ext}" if raw_ext != 'jpg' else "image/jpeg"
 
                 processed_bytes, processed_mime = process_image_blob(raw_bytes, mime)
-
-                
 
                 img_url = upload_image_to_r2(processed_bytes, mime_type=processed_mime)
 
@@ -2256,9 +2393,20 @@ async def generate_mcq_from_pdf(
 
                     image_mapping[ph] = f"<img src='{img_url}' class='quiz-image' style='max-width: 100%; height: auto; margin: 8px 0;' />"
 
-                    for r in rects:
-
-                        page_items.append((r.y0, r.x0, 'image', f"\n{ph}\n"))
+                    for r in unique_rects:
+                        sort_y = r.y0
+                        r_h = max(1.0, r.y1 - r.y0)
+                        for b_y0, b_x0, b_y1, _, b_txt in text_boxes:
+                            if (
+                                0 < (b_y0 - r.y0) <= 25
+                                and r.x0 > b_x0 + 40
+                                and re.match(r'^\s*(?:Câu\s*hỏi|Câu|Bài|Question|Q)\s*\d+|\s*\d+[\.\:\)]', b_txt, re.IGNORECASE)
+                            ):
+                                overlap = min(r.y1, b_y1) - max(r.y0, b_y0)
+                                if overlap >= 0.5 * r_h:
+                                    sort_y = b_y0 + 0.01
+                                    break
+                        page_items.append((sort_y, r.x0, 'image', f"\n{ph}\n"))
 
             except Exception as e:
 

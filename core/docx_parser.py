@@ -148,6 +148,29 @@ def extract_answer_key(doc: Any, full_text: str = "") -> AnswerKeyMap:
 
 
 
+def _get_owned_image_nodes(container_node):
+    """Chỉ lấy node ảnh thuộc sở hữu trực tiếp của container drawing/pict/object hiện tại, bỏ qua Fallback và container lồng nhau."""
+    candidates = container_node.xpath(
+        './/*[(local-name()="blip" or local-name()="imagedata" or local-name()="svgBlip") '
+        'and not(ancestor::*[local-name()="Fallback"])]'
+    )
+    owned = []
+    for img_node in candidates:
+        curr = img_node.getparent()
+        nearest_container = None
+        while curr is not None:
+            tag = getattr(curr, 'tag', '')
+            if isinstance(tag, str) and (
+                tag.endswith('}drawing') or tag.endswith('}pict') or tag.endswith('}object')
+            ):
+                nearest_container = curr
+                break
+            curr = curr.getparent()
+        if nearest_container is container_node:
+            owned.append(img_node)
+    return owned
+
+
 def find_image_part_and_id(img_node, doc):
 
     """Tìm mã quan hệ rId và image_part của ảnh trong tài liệu Word một cách toàn diện nhất"""
@@ -871,7 +894,7 @@ def extract_formatting_from_docx(file_path: str) -> List[Dict[str, Any]]:
 
             elif node.tag.endswith('}drawing') or node.tag.endswith('}pict') or node.tag.endswith('}object'):
 
-                img_nodes = node.xpath('.//*[local-name()="blip" or local-name()="imagedata" or local-name()="svgBlip"]')
+                img_nodes = _get_owned_image_nodes(node)
 
                 if not img_nodes:
 
@@ -1531,7 +1554,7 @@ def _process_p_element(p_element, doc, counters: dict, image_mapping: dict) -> s
 
         elif node.tag.endswith('}drawing') or node.tag.endswith('}pict') or node.tag.endswith('}object'):
 
-            img_nodes = node.xpath('.//*[local-name()="blip" or local-name()="imagedata" or local-name()="svgBlip"]')
+            img_nodes = _get_owned_image_nodes(node)
 
             if not img_nodes:
 
@@ -1769,7 +1792,9 @@ def _extract_cell_content(cell, doc=None, counters: Optional[dict] = None, image
 
         cell_paras = []
 
-        for cp in cell._element.xpath('.//*[local-name()="p"]'):
+        for cp in cell._element.xpath(
+            './/*[local-name()="p" and not(ancestor::*[local-name()="txbxContent"]) and not(ancestor::*[local-name()="Fallback"])]'
+        ):
 
             pt = _process_p_element(cp, doc, counters, image_mapping)
 
@@ -2463,7 +2488,13 @@ def parse_docx_to_marked_text(file_path):
 
             # 1b. Layout Table 1 (1 hàng x 2-3 cột kết hợp nội dung câu hỏi/phương án và hình ảnh minh họa)
             if r_c == 1 and c_c in [2, 3] and any(len(c._element.xpath('.//*[local-name()="blip"]')) > 0 for c in tbl.rows[0].cells):
-                cell_texts = [_extract_cell_content(c, doc, counters, image_mapping) for c in tbl.rows[0].cells]
+                seen_tcs = set()
+                unique_cells = []
+                for c in tbl.rows[0].cells:
+                    if c._tc not in seen_tcs:
+                        seen_tcs.add(c._tc)
+                        unique_cells.append(c)
+                cell_texts = [_extract_cell_content(c, doc, counters, image_mapping) for c in unique_cells]
                 full_text.append("\n" + "\n".join(t for t in cell_texts if t.strip()) + "\n")
                 continue
 

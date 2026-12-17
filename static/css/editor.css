@@ -2129,7 +2129,8 @@ button:hover i[class^="ri-"], button:hover i[class*=" ri-"],
    ========================================================================== */
 #codeEditor img {
     cursor: grab;
-    -webkit-user-drag: element;
+    -webkit-user-drag: element !important;
+    pointer-events: auto !important;
     user-select: none;
     transition: outline 0.15s ease, opacity 0.2s ease;
 }
@@ -2157,7 +2158,7 @@ button:hover i[class^="ri-"], button:hover i[class*=" ri-"],
 
 #preview-content img {
     cursor: grab;
-    -webkit-user-drag: element;
+    -webkit-user-drag: element !important;
 }
 
 /* Caret nhấp nháy chỉ báo vị trí thả ảnh chuẩn xác (Drop Caret Indicator) */
@@ -3176,6 +3177,7 @@ div.ML__keyboard,
    THANH CƠ CẤU ĐỀ TƯƠNG TÁC & ĐỊNH VỊ CÂU BẤT THƯỜNG (PREVIEW)
    ======================================================== */
 .preview-structure-box {
+    box-sizing: border-box;
     background: #f8fafc;
     border: 1px solid #e2e8f0;
     border-radius: 10px;
@@ -3187,7 +3189,7 @@ div.ML__keyboard,
 .preview-stat-pills-row {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
+    gap: 6px 8px;
     align-items: center;
 }
 
@@ -3200,6 +3202,7 @@ div.ML__keyboard,
     gap: 6px;
 }
 
+button.preview-stat-pill,
 .preview-stat-pill {
     display: inline-flex;
     align-items: center;
@@ -3211,29 +3214,39 @@ div.ML__keyboard,
     color: #334155;
     font-size: 0.82rem;
     font-weight: 500;
+    line-height: 1.3;
+    white-space: nowrap;
+    margin: 0;
+    box-shadow: none;
+    min-height: 0;
     cursor: pointer;
     transition: all 0.15s ease;
     font-family: inherit;
 }
 
+button.preview-stat-pill:hover,
 .preview-stat-pill:hover {
     border-color: #2563eb;
     background: #eff6ff;
     color: #1d4ed8;
 }
 
+button.preview-stat-pill.active,
 .preview-stat-pill.active {
     background: #2563eb;
     border-color: #1d4ed8;
     color: #ffffff;
 }
 
+button.preview-stat-pill.pill-warn,
 .preview-stat-pill.pill-warn {
     border-color: #fcd34d;
     background: #fffbeb;
     color: #92400e;
 }
 
+button.preview-stat-pill.pill-warn:hover,
+button.preview-stat-pill.pill-warn.active,
 .preview-stat-pill.pill-warn:hover,
 .preview-stat-pill.pill-warn.active {
     border-color: #d97706;
@@ -3241,12 +3254,15 @@ div.ML__keyboard,
     color: #ffffff;
 }
 
+button.preview-stat-pill.pill-other,
 .preview-stat-pill.pill-other {
     border-color: #fdba74;
     background: #fff7ed;
     color: #c2410c;
 }
 
+button.preview-stat-pill.pill-other:hover,
+button.preview-stat-pill.pill-other.active,
 .preview-stat-pill.pill-other:hover,
 .preview-stat-pill.pill-other.active {
     border-color: #ea580c;
@@ -3254,6 +3270,7 @@ div.ML__keyboard,
     color: #ffffff;
 }
 
+button.preview-stat-pill.pill-anomaly,
 .preview-stat-pill.pill-anomaly {
     border-color: #fca5a5;
     background: #fef2f2;
@@ -3261,6 +3278,8 @@ div.ML__keyboard,
     font-weight: 600;
 }
 
+button.preview-stat-pill.pill-anomaly:hover,
+button.preview-stat-pill.pill-anomaly.active,
 .preview-stat-pill.pill-anomaly:hover,
 .preview-stat-pill.pill-anomaly.active {
     border-color: #dc2626;
@@ -3304,6 +3323,7 @@ div.ML__keyboard,
     gap: 6px;
 }
 
+button.preview-drawer-btn,
 .preview-drawer-btn {
     padding: 3px 9px;
     border-radius: 6px;
@@ -3312,16 +3332,23 @@ div.ML__keyboard,
     color: #334155;
     font-size: 0.76rem;
     font-weight: 600;
+    line-height: 1.3;
+    white-space: nowrap;
+    margin: 0;
+    box-shadow: none;
+    min-height: 0;
     cursor: pointer;
     font-family: inherit;
     transition: all 0.15s ease;
 }
 
+button.preview-drawer-btn:hover,
 .preview-drawer-btn:hover {
     border-color: #2563eb;
     color: #1d4ed8;
 }
 
+button.preview-drawer-btn.active,
 .preview-drawer-btn.active {
     background: #eff6ff;
     border-color: #2563eb;
@@ -3337,6 +3364,7 @@ div.ML__keyboard,
     padding: 2px 0;
 }
 
+button.preview-jump-chip,
 .preview-jump-chip {
     display: inline-flex;
     align-items: center;
@@ -3348,11 +3376,17 @@ div.ML__keyboard,
     color: #1e293b;
     font-size: 0.79rem;
     font-weight: 600;
+    line-height: 1.3;
+    white-space: nowrap;
+    margin: 0;
+    box-shadow: none;
+    min-height: 0;
     cursor: pointer;
     font-family: inherit;
     transition: all 0.15s ease;
 }
 
+button.preview-jump-chip:hover,
 .preview-jump-chip:hover {
     border-color: #2563eb;
     background: #eff6ff;
@@ -3360,12 +3394,14 @@ div.ML__keyboard,
     transform: translateY(-1px);
 }
 
+button.preview-jump-chip.is-other,
 .preview-jump-chip.is-other {
     border-color: #fdba74;
     background: #fff7ed;
     color: #9a3412;
 }
 
+button.preview-jump-chip.is-abnormal,
 .preview-jump-chip.is-abnormal {
     border-color: #fca5a5;
     background: #fef2f2;
