@@ -513,6 +513,8 @@ def process_document_background(task_id: str, temp_file_path: str, ext: str, use
 
                 if not extracted_data:
 
+                    use_ai = False
+
                     extracted_data = extract_questions_from_pdf_locally(temp_file_path)
 
             elif use_ai and api_keys:
@@ -554,6 +556,8 @@ def process_document_background(task_id: str, temp_file_path: str, ext: str, use
                 # Nếu vẫn không được, thử bộ trích xuất nội bộ
 
                 if not extracted_data or len(extracted_data) == 0:
+
+                    use_ai = False
 
                     active_tasks[task_id]["message"] = "Tự động chuyển sang phân tích PDF nội bộ..."
 
@@ -638,6 +642,8 @@ def process_document_background(task_id: str, temp_file_path: str, ext: str, use
                 active_tasks[task_id]["ai_fallback_warning"] = diag
 
                 active_tasks[task_id]["message"] = f"AI gặp sự cố ({diag.get('error_name')}). Đang dùng bộ bóc tách nội bộ..."
+
+                use_ai = False
 
                 try:
 

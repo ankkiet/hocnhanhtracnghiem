@@ -4,7 +4,70 @@ General Utility Helpers for HocNhanhTN.
 
 import html
 import re
+import unicodedata
 from typing import Any, Dict, List, Optional, Tuple
+
+
+_UNICODE_SUB_MAP = str.maketrans(
+    "₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎ₐₑₒₓₕₖₗₘₙₚₛₜᵢᵣᵤᵥ",
+    "0123456789+-=()aeoxhklmnpstiruv",
+)
+_UNICODE_SUP_MAP = str.maketrans(
+    "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ⁿⁱ",
+    "0123456789+-=()ni",
+)
+_UNICODE_SUP_RUN_RE = re.compile(r"[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ⁿⁱ]+")
+_IMG_PLACEHOLDER_RE = re.compile(r"\[img:[^\]]+\]|\{\{HNTN_IMG_\d+\}\}|\[IMG_\d+\]", re.IGNORECASE)
+_LATEX_WRAPPER_RE = re.compile(r"\\(?:text|mathrm|mathbf|mathit|ce|rm|bf|it)\s*\{([^{}]*)\}")
+
+
+def normalize_formula_text(text: str) -> str:
+    """Chuẩn hóa chỉ số dưới/trên dạng HTML, Unicode và LaTeX về cùng dạng so khớp."""
+    if not text:
+        return ""
+    t = str(text)
+
+    img_tokens: List[str] = []
+
+    def _stash_img(match: re.Match) -> str:
+        img_tokens.append(match.group(0))
+        return f"\x00HNTNIMG{len(img_tokens) - 1}\x00"
+
+    t = _IMG_PLACEHOLDER_RE.sub(_stash_img, t)
+
+    # Chuyển <sub>/<sup> trước khi gỡ các thẻ HTML còn lại (giữ nguyên độ phân biệt số mũ 2^3 vs 23)
+    t = re.sub(r"<\s*sub\b[^>]*>(.*?)<\s*/\s*sub\s*>", lambda m: m.group(1).strip(), t, flags=re.IGNORECASE | re.DOTALL)
+    t = re.sub(
+        r"<\s*sup\b[^>]*>(.*?)<\s*/\s*sup\s*>",
+        lambda m: f"^{m.group(1).strip()}" if m.group(1).strip() else "",
+        t,
+        flags=re.IGNORECASE | re.DOTALL,
+    )
+    t = re.sub(r"<[^>]+>", "", t)
+
+    t = unicodedata.normalize("NFC", t)
+    t = t.translate(_UNICODE_SUB_MAP)
+    t = _UNICODE_SUP_RUN_RE.sub(lambda m: f"^{m.group(0).translate(_UNICODE_SUP_MAP)}", t)
+
+    t = re.sub(r"\\\(|\\\)|\\\[|\\\]|\$", "", t)
+    for _ in range(3):
+        updated = _LATEX_WRAPPER_RE.sub(r"\1", t)
+        if updated == t:
+            break
+        t = updated
+
+    t = re.sub(r"\s*_\s*\{([^{}]+)\}", lambda m: m.group(1).strip(), t)
+    t = re.sub(r"(?<=[A-Za-z0-9\)\]])\s*_\s*(\d+)", r"\1", t)
+    t = re.sub(r"\s*\^\s*\{([^{}]+)\}", lambda m: f"^{m.group(1).strip()}", t)
+    t = re.sub(r"\s*\^\s*", "^", t)
+
+    t = t.replace("−", "-").replace("–", "-").replace("—", "-")
+    t = re.sub(r"[\u00a0\u200b\u200c\u200d\ufeff\s]+", " ", t)
+
+    for idx, orig in enumerate(img_tokens):
+        t = t.replace(f"\x00HNTNIMG{idx}\x00", orig)
+
+    return t
 
 
 def sanitize_filename(filename: str) -> str:
@@ -54,10 +117,7 @@ def evaluate_mcq_answer(user_ans: Any, correct_ans: Any, options: Optional[List[
     def clean_text(text: str) -> str:
         t = preserve_image_tags(text)
         t = html.unescape(t)
-        t = re.sub(r'<[^>]+>', '', t)
-        t = re.sub(r'\\\(|\\\)|[\$]', '', t)
-        t = t.replace('−', '-').replace('–', '-').replace('—', '-')
-        t = re.sub(r'[\u00a0\u200b\s]+', ' ', t)
+        t = normalize_formula_text(t)
         return t.strip().lower()
 
     re_only_letter = r'^\*?\s*([A-Fa-f])[\.\:\)]?\s*$'
@@ -72,7 +132,7 @@ def evaluate_mcq_answer(user_ans: Any, correct_ans: Any, options: Optional[List[
 
         s_str = preserve_image_tags(str(s).strip())
         s_str = html.unescape(s_str)
-        s_no_tag = re.sub(r'<[^>]+>', '', s_str).strip()
+        s_no_tag = normalize_formula_text(s_str).strip()
 
         # TH1: Chỉ có ký tự đại diện A-F (VD: "A", "A.", "*A", "A)")
         m_only = re.match(re_only_letter, s_no_tag)
@@ -82,7 +142,7 @@ def evaluate_mcq_answer(user_ans: Any, correct_ans: Any, options: Optional[List[
             if opts and isinstance(opts, list):
                 idx = ord(char) - ord('A')
                 if 0 <= idx < len(opts):
-                    opt_str = re.sub(r'<[^>]+>', '', html.unescape(preserve_image_tags(str(opts[idx]).strip()))).strip()
+                    opt_str = normalize_formula_text(html.unescape(preserve_image_tags(str(opts[idx]).strip()))).strip()
                     m_p = re.match(re_prefix, opt_str)
                     content = clean_text(opt_str[m_p.end():] if m_p else opt_str)
             return char, content
@@ -199,11 +259,7 @@ def evaluate_short_answer(user_ans: Any, correct_ans: Any) -> bool:
         return False
 
     def clean_sa(s: Any) -> str:
-        t = html.unescape(str(s or ''))
-        t = re.sub(r'<[^>]+>', '', t)
-        t = re.sub(r'\\\(|\\\)|[\$]', '', t)
-        t = t.replace('−', '-').replace('–', '-').replace('—', '-')
-        t = re.sub(r'[\u00a0\u200b\s]+', ' ', t).strip()
+        t = normalize_formula_text(html.unescape(str(s or ''))).strip()
         t = re.sub(r'^(?:x|y|z|t|kết\s*quả|đáp\s*số|ans|answer|ket\s*qua|dap\s*so)\s*[:=]\s*', '', t, flags=re.IGNORECASE)
         # Loại bỏ chú thích trong ngoặc ở cuối (VD: "(m)", "(cm)", "(đvdt)", "(đáp số)")
         t = re.sub(r'\s*\([^\)]*\)\s*$', '', t).strip()

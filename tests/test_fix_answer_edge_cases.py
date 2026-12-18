@@ -171,7 +171,7 @@ def test_cache_busting_version_updated():
     """Đảm bảo chuỗi phiên bản cache buster được nâng cấp mới để vượt qua bộ nhớ đệm Cloudflare/trình duyệt."""
     with open('templates/index.html', 'r', encoding='utf-8') as f:
         html = f.read()
-    assert 'script.js?v=20261217_fix_auth_exam_v1' in html
+    assert 'script.js?v=20261218_unslop_missing_ui_v1' in html
     assert 'script.js?v=20261117_submissions_v1' not in html
     assert '20261115_fix_tf_clean_v3' not in html
 
@@ -239,6 +239,35 @@ def test_quiz_service_preserves_edited_mcq_answer():
     restored = quiz_service._restore_and_protect_questions(new_questions, old_questions=old_questions)
     assert restored[0]['correct_answer'] == 'C. Berlin', \
         "Backend đã để _originalCorrectAnswer đè lên đáp án mới vừa sửa!"
+
+
+def test_evaluate_answers_formula_subscripts_and_superscripts():
+    """Kiểm tra chuẩn hóa chỉ số dưới/trên dạng HTML, Unicode và LaTeX khi chấm MCQ và trả lời ngắn."""
+    from app.utils.helpers import evaluate_short_answer
+
+    chem_opts = [
+        "A. CH<sub>3</sub>COOC<sub>2</sub>H<sub>5</sub>.",
+        "B. HCOOC<sub>2</sub>H<sub>5</sub>.",
+        "C. CH<sub>3</sub>COOCH<sub>3</sub>.",
+        "D. HCOOCH<sub>3</sub>.",
+    ]
+    assert evaluate_mcq_answer("C. CH₃COOCH₃.", "C. CH<sub>3</sub>COOCH<sub>3</sub>.", chem_opts) is True
+    assert evaluate_mcq_answer("C. $\\text{CH}_3\\text{COOCH}_3$.", "C. CH<sub>3</sub>COOCH<sub>3</sub>.", chem_opts) is True
+    assert evaluate_mcq_answer("C. CH_{3}COOCH_{3}.", "C. CH<sub>3</sub>COOCH<sub>3</sub>.", chem_opts) is True
+    assert evaluate_mcq_answer("A. CH₃COOC₂H₅.", "C. CH<sub>3</sub>COOCH<sub>3</sub>.", chem_opts) is False
+    assert evaluate_mcq_answer("C. HCOOCH₃.", "C. CH<sub>3</sub>COOCH<sub>3</sub>.", chem_opts) is False
+
+    ion_opts = ["A. Fe<sup>2+</sup>", "B. x<sup>2</sup> + 1", "C. 2<sup>3</sup>", "D. 23"]
+    assert evaluate_mcq_answer("A. Fe²⁺", "A. Fe<sup>2+</sup>", ion_opts) is True
+    assert evaluate_mcq_answer("A. Fe^{2+}", "A. Fe<sup>2+</sup>", ion_opts) is True
+    assert evaluate_mcq_answer("B. x² + 1", "B. x<sup>2</sup> + 1", ion_opts) is True
+    assert evaluate_mcq_answer("B. $x^2 + 1$", "B. x<sup>2</sup> + 1", ion_opts) is True
+    assert evaluate_mcq_answer("C. 2<sup>3</sup>", "D. 23", ion_opts) is False
+
+    assert evaluate_short_answer("H₂O", "H<sub>2</sub>O") is True
+    assert evaluate_short_answer("10 m²", "10") is True
+    assert evaluate_short_answer("Fe²⁺", "Fe<sup>2+</sup>") is True
+
 
 
 

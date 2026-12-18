@@ -965,6 +965,74 @@ input[type="checkbox"]:checked + .switch-toggle::after {
     font-weight: 500;
 }
 
+.pub-missing-banner {
+    display: none;
+    margin-bottom: 12px;
+    padding: 12px;
+    background: #ffffff;
+    border: 1px solid rgba(15, 23, 42, 0.1);
+    border-left: 2px solid #dc2626;
+    border-radius: 12px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.pub-missing-banner-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #0f172a;
+    line-height: 20px;
+    font-variant-numeric: tabular-nums;
+}
+
+.pub-missing-dot {
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #dc2626;
+    flex-shrink: 0;
+}
+
+.pub-missing-sub {
+    margin-top: 4px;
+    font-size: 12px;
+    line-height: 16px;
+    color: #64748b;
+    font-weight: 400;
+}
+
+.pub-missing-btn {
+    margin-top: 12px;
+    width: 100%;
+    height: 32px;
+    padding: 0 12px;
+    border: none;
+    border-radius: 8px;
+    background: #0f172a;
+    color: #ffffff;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    cursor: pointer;
+    transition: background-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+                transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pub-missing-btn:hover {
+    background: #1e293b;
+}
+
+.pub-missing-btn:active {
+    transform: scale(0.98);
+}
+
 .sidebar-inspector-snippet {
     font-size: 0.78rem;
     color: #475569;
@@ -1803,6 +1871,18 @@ input[type="checkbox"]:checked + .switch-toggle::after {
                         Bấm vào số câu để xem câu hỏi tương ứng trong đề.
                     </p>
 
+                    <div id="pubMissingAnswerBanner" class="pub-missing-banner">
+                        <div class="pub-missing-banner-head">
+                            <span class="pub-missing-dot"></span>
+                            <span id="pubMissingAnswerBannerText"></span>
+                        </div>
+                        <div class="pub-missing-sub">Cần thêm đáp án trong Studio trước khi xuất bản</div>
+                        <button type="button" id="btnPubAddMissingAnswer" class="pub-missing-btn">
+                            <i class="ri-edit-line"></i>
+                            <span>Thêm đáp án ngay</span>
+                        </button>
+                    </div>
+
                     <div class="q-chip-grid" id="sidebarChipsGrid">
                         <!-- Chips injected by JS -->
                     </div>
@@ -2237,6 +2317,9 @@ input[type="checkbox"]:checked + .switch-toggle::after {
 
             const anomalies = [];
             const shortTags = [];
+            let hasMissingAnswer = false;
+            let missingTfCount = 0;
+            let missingAnswerHint = '';
 
             const qTextRaw = String((q && q.question) || '')
                 .replace(/^(?:(?:\[|\()?\s*(?:Câu|Bài|Question|Q)\s*\d*[\.\:\-\/\)]?\s*(?:\]|\))?|\d+[\.\:\)\/])\s*/i, '');
@@ -2256,6 +2339,8 @@ input[type="checkbox"]:checked + .switch-toggle::after {
                 if (optCount === 0) {
                     anomalies.push('Trắc nghiệm chưa có phương án (0 ĐA)');
                     shortTags.push('0 ĐA');
+                    hasMissingAnswer = true;
+                    missingAnswerHint = 'Thêm các phương án A, B, C, D và đánh dấu đáp án đúng';
                 } else {
                     if (optCount !== 4) {
                         anomalies.push(`Trắc nghiệm có ${optCount} phương án (khác 4 ĐA)`);
@@ -2285,6 +2370,8 @@ input[type="checkbox"]:checked + .switch-toggle::after {
                     if (!hasCorrect) {
                         anomalies.push('Chưa có đáp án đúng');
                         shortTags.push('Thiếu ĐA');
+                        hasMissingAnswer = true;
+                        missingAnswerHint = 'Bấm chọn phương án đúng trong Studio hoặc thêm * trước đáp án';
                     }
                 }
             } else if (baseType === 'true_false') {
@@ -2309,6 +2396,9 @@ input[type="checkbox"]:checked + .switch-toggle::after {
                 if (missingTf > 0) {
                     anomalies.push(`Thiếu đáp án đúng / sai (${missingTf} ý)`);
                     shortTags.push('Thiếu Đ/S');
+                    hasMissingAnswer = true;
+                    missingTfCount = missingTf;
+                    missingAnswerHint = `Còn thiếu Đúng / Sai ở ${missingTf} ý — mở Studio để bổ sung`;
                 }
                 if (hasEmptyTf) {
                     anomalies.push('Có ý đúng / sai bị trống nội dung');
@@ -2319,6 +2409,8 @@ input[type="checkbox"]:checked + .switch-toggle::after {
                 if (!caVal) {
                     anomalies.push('Chưa có đáp án trả lời ngắn');
                     shortTags.push('Thiếu ĐA');
+                    hasMissingAnswer = true;
+                    missingAnswerHint = 'Mở Studio để nhập đáp án trả lời ngắn';
                 }
             }
 
@@ -2340,6 +2432,9 @@ input[type="checkbox"]:checked + .switch-toggle::after {
                 optCount,
                 isMcqOther: baseType === 'mcq' && optCount !== 4,
                 isAbnormal: anomalies.length > 0,
+                hasMissingAnswer,
+                missingTfCount,
+                missingAnswerHint,
                 anomalies,
                 shortTags,
                 typeLabel
@@ -2776,6 +2871,7 @@ input[type="checkbox"]:checked + .switch-toggle::after {
             let saCount = 0;
             let essayCount = 0;
             let anomalyCount = 0;
+            const missingAnswerIndices = [];
             const mcqOtherCounts = {};
             window.publishAuditList = [];
 
@@ -2799,6 +2895,7 @@ input[type="checkbox"]:checked + .switch-toggle::after {
                     }
                 }
                 if (audit.isAbnormal) anomalyCount++;
+                if (audit.hasMissingAnswer) missingAnswerIndices.push(idx);
 
                 const chip = document.createElement('div');
                 const baseChipClass = type === 'true_false' ? 'tf' : (type === 'short_answer' ? 'sa' : (type === 'essay' ? 'essay' : 'mcq'));
@@ -2858,6 +2955,20 @@ input[type="checkbox"]:checked + .switch-toggle::after {
             }
             const cardPubAnomaly = document.getElementById('cardPubStatAnomaly');
             if (cardPubAnomaly) cardPubAnomaly.classList.toggle('has-issues', anomalyCount > 0);
+
+            const missingBannerEl = document.getElementById('pubMissingAnswerBanner');
+            const missingBannerTextEl = document.getElementById('pubMissingAnswerBannerText');
+            const btnAddMissingEl = document.getElementById('btnPubAddMissingAnswer');
+            if (missingBannerEl && missingBannerTextEl && btnAddMissingEl) {
+                if (missingAnswerIndices.length > 0) {
+                    missingBannerEl.style.display = 'block';
+                    missingBannerTextEl.textContent = `${missingAnswerIndices.length} câu chưa có đáp án`;
+                    btnAddMissingEl.innerHTML = `<i class="ri-edit-line"></i><span>Thêm đáp án · Câu ${missingAnswerIndices[0] + 1}</span>`;
+                    btnAddMissingEl.onclick = () => openQuestionInStudio(missingAnswerIndices[0]);
+                } else {
+                    missingBannerEl.style.display = 'none';
+                }
+            }
 
             const inspector = document.getElementById('sidebarQuestionInspector');
             if (inspector) inspector.style.display = 'none';
@@ -3169,6 +3280,26 @@ input[type="checkbox"]:checked + .switch-toggle::after {
             if (!currentQuiz.questions || currentQuiz.questions.length === 0) {
                 alert("Không tìm thấy nội dung câu hỏi để xuất bản! Vui lòng quay lại trình soạn thảo Studio để kiểm tra lại.");
                 return false;
+            }
+
+            const missingIndices = [];
+            currentQuiz.questions.forEach((q, idx) => {
+                if (analyzeQuestionAudit(q).hasMissingAnswer) {
+                    missingIndices.push(idx);
+                }
+            });
+            if (missingIndices.length > 0) {
+                const listText = missingIndices.slice(0, 10).map(i => `Câu ${i + 1}`).join(', ') + (missingIndices.length > 10 ? '...' : '');
+                const proceedAnyway = confirm(
+                    `Cảnh báo: Đề thi hiện có ${missingIndices.length} câu chưa có đáp án (${listText}).\n\n` +
+                    `Học sinh làm các câu này sẽ không được chấm điểm chính xác. Bạn nên thêm đáp án ngay trong Studio trước khi xuất bản!\n\n` +
+                    `Bấm "Hủy" để xem các câu chưa có đáp án, hoặc "OK" nếu bạn vẫn muốn xuất bản.`
+                );
+                if (!proceedAnyway) {
+                    filterQuestionCategory('anomaly');
+                    inspectSidebarQuestion(missingIndices[0]);
+                    return false;
+                }
             }
 
             const timeLimit = parseInt(document.getElementById('numTimeLimit').value) || 0;

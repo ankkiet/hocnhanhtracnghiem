@@ -1106,7 +1106,11 @@ def normalize_question_data(item: Dict[str, Any], use_ai: bool = True) -> Dict[s
 
             if not item.get("correct_answer"):
 
-                item["correct_answer"] = {s.get('id', 'a'): s.get('is_correct', True) for s in statements if isinstance(s, dict)}
+                item["correct_answer"] = {
+                    s.get('id', 'a'): s['is_correct']
+                    for s in statements
+                    if isinstance(s, dict) and isinstance(s.get('is_correct'), bool)
+                }
 
 
 
@@ -1165,18 +1169,16 @@ def normalize_question_data(item: Dict[str, Any], use_ai: bool = True) -> Dict[s
         else:
             tf_dict = parse_tf_answer(raw_ca)
 
-        # Đánh dấu gợi ý AI nếu dùng AI và không có đáp án đánh dấu sẵn từ giáo viên
-        if not use_ai or item.get("use_ai") is False:
+        # Không tự nhận hay tự gán gợi ý AI khi câu hỏi chưa có đáp án
+        if not tf_dict or not use_ai or item.get("use_ai") is False:
             item["is_ai_suggested"] = False
             item["ai_suggestion_note"] = ""
-        elif item.get("is_ai_suggested") is True or item.get("ai_suggested") is True:
+        elif (item.get("is_ai_suggested") is True or item.get("ai_suggested") is True) and not item.get("from_answer_key"):
             item["is_ai_suggested"] = True
             item["ai_suggestion_note"] = "AI đề xuất, cần giáo viên xác nhận"
-        elif not opt_tf_marks and not has_explicit_raw_ca and not item.get("from_answer_key"):
-            item["is_ai_suggested"] = True
-            item["ai_suggestion_note"] = "AI đề xuất, cần giáo viên xác nhận"
-        elif "is_ai_suggested" not in item:
+        else:
             item["is_ai_suggested"] = False
+            item["ai_suggestion_note"] = ""
 
         item["correct_answer"] = tf_dict
 
@@ -1200,18 +1202,16 @@ def normalize_question_data(item: Dict[str, Any], use_ai: bool = True) -> Dict[s
 
             raw_ca = raw_ca.replace(',', '.')
 
-        # Đánh dấu gợi ý AI nếu dùng AI và không có đáp án sẵn
-        if not use_ai or item.get("use_ai") is False:
+        # Không tự nhận hay tự gán gợi ý AI khi câu hỏi trả lời ngắn chưa có đáp án
+        if not raw_ca or not use_ai or item.get("use_ai") is False:
             item["is_ai_suggested"] = False
             item["ai_suggestion_note"] = ""
-        elif item.get("is_ai_suggested") is True or item.get("ai_suggested") is True:
+        elif (item.get("is_ai_suggested") is True or item.get("ai_suggested") is True) and not item.get("from_answer_key"):
             item["is_ai_suggested"] = True
             item["ai_suggestion_note"] = "AI đề xuất, cần giáo viên xác nhận"
-        elif not raw_ca and not item.get("from_answer_key"):
-            item["is_ai_suggested"] = True
-            item["ai_suggestion_note"] = "AI đề xuất, cần giáo viên xác nhận"
-        elif "is_ai_suggested" not in item:
+        else:
             item["is_ai_suggested"] = False
+            item["ai_suggestion_note"] = ""
 
         item["correct_answer"] = clean_subscripts_and_formulas(raw_ca)
 
@@ -1333,25 +1333,17 @@ def normalize_question_data(item: Dict[str, Any], use_ai: bool = True) -> Dict[s
 
 
 
-        is_ai_defaulted = False
         if not final_ca:
             if option_detected_correct:
                 final_ca = option_detected_correct
             else:
-                is_ai_defaulted = True
-                final_ca = normalized_options[0] if normalized_options else raw_ca
+                final_ca = ""
 
-        # Đánh dấu gợi ý AI nếu dùng AI và không có dấu hiệu đáp án của giáo viên
-        if not use_ai or item.get("use_ai") is False:
+        # Không tự nhận đáp án mặc định (như A) khi câu hỏi chưa có đáp án
+        if not final_ca or not use_ai or item.get("use_ai") is False or option_detected_correct or item.get("from_answer_key"):
             item["is_ai_suggested"] = False
             item["ai_suggestion_note"] = ""
         elif item.get("is_ai_suggested") is True or item.get("ai_suggested") is True:
-            item["is_ai_suggested"] = True
-            item["ai_suggestion_note"] = "AI đề xuất, cần giáo viên xác nhận"
-        elif option_detected_correct:
-            item["is_ai_suggested"] = False
-            item["ai_suggestion_note"] = ""
-        elif (is_ai_defaulted or not option_detected_correct) and not raw_ca_obj and not item.get("from_answer_key"):
             item["is_ai_suggested"] = True
             item["ai_suggestion_note"] = "AI đề xuất, cần giáo viên xác nhận"
         elif "is_ai_suggested" not in item:
@@ -1934,10 +1926,11 @@ async def generate_mcq_with_gemini(
         ak_prompt_section = """
             ========================================================================
             TÀI LIỆU KHÔNG CÓ BẢNG ĐÁP ÁN TỔNG HỢP:
-            1. AI HÃY TỰ GIẢI ĐỀ ĐỘC LẬP ĐỂ GỢI Ý ĐÁP ÁN ĐÚNG CHUẨN XÁC NHẤT KÈM LỜI GIẢI CHI TIẾT ('explain').
-            2. VỚI MỖI CÂU HỎI MÀ BẠN TỰ GIẢI ĐỀ XUẤT ĐÁP ÁN (khi không có dấu hiệu đánh dấu của giáo viên), BẮT BUỘC GÁN:
+            1. Nếu câu hỏi ĐÃ CÓ dấu hiệu đáp án của giáo viên (thẻ <u>, thẻ <MARK>, dấu *, dấu tick ✓/✔/☑, nhãn [ĐÚNG]/(Đúng)/(Sai), hoặc dòng 'Đáp án:' / lời giải sẵn có), BẮT BUỘC giữ nguyên đáp án đó và đặt "is_ai_suggested": false, "ai_suggestion_note": "".
+            2. Nếu câu hỏi CHƯA CÓ bất kỳ dấu hiệu đáp án nào: AI HÃY TỰ GIẢI ĐỘC LẬP ĐỂ TẠO ĐÁP ÁN ĐÚNG CHÍNH XÁC NHẤT KÈM LỜI GIẢI CHI TIẾT ('explain'), và BẮT BUỘC đặt:
                "is_ai_suggested": true,
                "ai_suggestion_note": "AI đề xuất, cần giáo viên xác nhận"
+            3. Tuyệt đối không chọn bừa hay mặc định chọn A khi chưa giải.
             ========================================================================
         """
 
@@ -2000,7 +1993,7 @@ async def generate_mcq_with_gemini(
         "- Dấu hoa thị * (*A., A.*, *a)), "
         "- Dấu tick (✓, ✔, ☑), "
         "- Nhãn [ĐÚNG], (Đúng). "
-        "Tuyệt đối KHÔNG tự ý giải lại đề để thay đổi đáp án của tác giả. "
+        "Tuyệt đối KHÔNG tự ý giải lại để thay đổi đáp án đã được tác giả đánh dấu. Chỉ khi câu hỏi chưa có bất kỳ dấu hiệu đáp án nào và không có bảng đáp án, AI mới tự giải để đề xuất đáp án kèm lời giải ('explain') và gán is_ai_suggested: true, ai_suggestion_note: 'AI đề xuất, cần giáo viên xác nhận'. "
         "5. QUY TẮC BẮT BUỘC PHÂN BIỆT 3 DẠNG CÂU HỎI (CHUẨN GDPT 2018):\n"
         "   - CÂU TRẮC NGHIỆM NHIỀU LỰA CHỌN (type: 'mcq'): BẮT BUỘC có các lựa chọn bắt đầu bằng CHỮ IN HOA 'A.', 'B.', 'C.', 'D.' (hoặc 'A)', 'B)', 'C)', 'D)'). Thí sinh chọn 1 trong 4 lựa chọn. BẮT BUỘC gán type: 'mcq', 'options': ['A. ...', 'B. ...', 'C. ...', 'D. ...'], 'correct_answer': 'X. ...' (chuỗi, ví dụ 'A. Lựa chọn 1'). TUYỆT ĐỐI KHÔNG GÁN type: 'true_false' và KHÔNG ĐƯỢC gán correct_answer dạng object/dict!\n"
         "   - CÂU TRẮC NGHIỆM ĐÚNG / SAI (type: 'true_false'): BẮT BUỘC có 4 ý/mệnh đề bắt đầu bằng CHỮ THƯỜNG 'a)', 'b)', 'c)', 'd)' (hoặc 'a.', 'b.', 'c.', 'd.'). Mỗi ý được đánh giá Đúng hoặc Sai độc lập. BẮT BUỘC gán type: 'true_false', 'options': ['a) ...', 'b) ...', 'c) ...', 'd) ...'], 'correct_answer': {'a': bool, 'b': bool, 'c': bool, 'd': bool}. Nếu cuối mệnh đề có ghi tường minh (Đ)/(Đúng) hoặc (S)/(Sai), BẮT BUỘC ưu tiên đúng theo nhãn chữ (Đ)/(S) đó (tuyệt đối không đổi (S) thành true chỉ vì định dạng màu/thẻ). Khi không có nhãn chữ, nếu phương án hoặc nội dung được gạch chân (thẻ <u>), tô đỏ/highlight (thẻ <MARK>), hoặc có dấu *, ý đó là Đúng (true), các ý KHÔNG có dấu hiệu là Sai (false). Hỗ trợ đầy đủ tiền tố ma trận [0, NB], [1, TH], [2, VD], [3, VDC] trong các ý. TUYỆT ĐỐI KHÔNG GÁN type: 'mcq' và KHÔNG GÁN type: 'short_answer'!\n"
@@ -2044,7 +2037,8 @@ async def generate_mcq_with_gemini(
                    * Có thẻ <MARK> (tương ứng với chữ tô đỏ, đổi màu nổi bật, highlight bút dạ quang, hoặc tô màu nền shading trong Word).
                    * Có dấu hoa thị * (*A., A.*) hoặc dấu tick (✓, ✔, ☑).
                    * Có nhãn [ĐÚNG], (Đúng).
-                   -> BẮT BUỘC gán phương án đó vào 'correct_answer' (ví dụ: 'A. Lựa chọn 1').
+                   -> BẮT BUỘC gán phương án đó vào 'correct_answer' (ví dụ: 'A. Lựa chọn 1') và is_ai_suggested: false.
+                 + Cách 3: Nếu câu hỏi CHƯA CÓ bảng đáp án và CHƯA CÓ dấu hiệu đánh dấu nào -> AI tự giải để tạo đáp án đúng vào 'correct_answer' kèm lời giải ('explain'), đồng thời đặt is_ai_suggested: true, ai_suggestion_note: 'AI đề xuất, cần giáo viên xác nhận'.
                - Trong mảng 'options' và 'correct_answer', làm sạch các thẻ <MARK>, <u> và dấu * để nội dung câu hỏi sạch đẹp chuẩn sư phạm.
                - explain: Lời giải chi tiết lý do chọn đáp án này.
                - Mẫu JSON:
@@ -2067,8 +2061,8 @@ async def generate_mcq_with_gemini(
                  + Cách 1: Căn cứ Bảng đáp án tổng hợp (sau chữ HẾT) hoặc Bảng đáp án chính thức được cung cấp ở trên.
                  + Cách 2: Bảng đáp án riêng đặt ngay dưới từng câu hỏi (cột Đúng / Sai có dấu x, v, 1, ✓; hoặc hàng a, b, c, d với Đ, S).
                  + Cách 3: Nếu cuối mệnh đề có ghi tường minh (Đ)/(Đúng) hoặc (S)/(Sai), BẮT BUỘC ưu tiên đúng theo nhãn chữ (Đ)/(S) đó (tuyệt đối không đổi (S) thành true chỉ vì định dạng màu/thẻ). Nếu không có nhãn chữ, xét gạch chân (thẻ <u>) hoặc highlight/tô màu đỏ/nền (thẻ <MARK>) hoặc dấu * hoặc dấu tick (✓, ✔, ☑) trực tiếp ở ký hiệu HOẶC ở nội dung mệnh đề:
-                   * Mệnh đề CÓ bất kỳ dấu hiệu đánh dấu nào trên -> ĐÚNG (true)
-                   * Mệnh đề KHÔNG CÓ dấu hiệu đánh dấu -> SAI (false)
+                   * Nếu có ít nhất 1 mệnh đề có dấu hiệu đánh dấu ở trên: mệnh đề có đánh dấu -> ĐÚNG (true), mệnh đề không có đánh dấu -> SAI (false), và is_ai_suggested: false.
+                   * Nếu KHÔNG có bảng đáp án và KHÔNG có bất kỳ dấu hiệu đánh dấu nào ở cả 4 mệnh đề -> AI tự giải từng ý a, b, c, d để tạo correct_answer và đặt is_ai_suggested: true, ai_suggestion_note: 'AI đề xuất, cần giáo viên xác nhận'.
                - Trong 'options', làm sạch các thẻ <MARK>, <u> và dấu * để hiển thị chuẩn đẹp.
                - correct_answer: Đối tượng quy định Đúng (true) hoặc Sai (false) cho từng ý:
                  {{"a": true, "b": false, "c": true, "d": false}}
@@ -2092,7 +2086,7 @@ async def generate_mcq_with_gemini(
             3. PHẦN III: TRẮC NGHIỆM TRẢ LỜI NGẮN (type: "short_answer")
                - Câu hỏi tự luận điền kết quả / đáp số ngắn (số nguyên, số thập phân, phân số, tọa độ hoặc từ ngắn).
                - options: BẮT BUỘC là mảng rỗng [].
-               - correct_answer: Chuỗi chứa đáp số ngắn chuẩn xác (ví dụ: "12", "-3.5", "1/2", "0.25").
+               - correct_answer: Chuỗi chứa đáp số ngắn chuẩn xác (ví dụ: "12", "-3.5", "1/2", "0.25"). Nếu đề chưa có sẵn đáp án, AI tự tính toán đáp số chính xác và đặt is_ai_suggested: true, ai_suggestion_note: 'AI đề xuất, cần giáo viên xác nhận'.
                - explain: Lời giải chi tiết cách tính ra đáp số đó.
                - LƯU Ý ĐẶC BIỆT: TUYỆT ĐỐI KHÔNG GÁN type: "short_answer" cho các câu có các ý a), b), c), d). Mọi câu có ý a, b, c, d PHẢI LÀ type: "true_false"!
                - Mẫu JSON:
@@ -2492,9 +2486,9 @@ async def process_pdf_with_ocr(
         "Quy tắc sống còn:\n"
         "1. Nhận diện trung thực mọi chữ, số, công thức toán/hóa học, bảng biểu từ ảnh.\n"
         "2. Biểu thức toán BẮT BUỘC đặt trong \\( và \\). Công thức hóa học / chỉ số dưới dùng thẻ HTML <sub> và <sup> (vd: H<sub>2</sub>SO<sub>4</sub>, Fe<sup>3+</sup>).\n"
-        "3. ĐÁP ÁN: Nếu đề có dấu hiệu đáp án của giáo viên (khoanh tròn, gạch chân, dấu tick, dấu *, hoặc bảng đáp án): "
-        "hãy gán đúng đáp án đó và đặt is_ai_suggested: false.\n"
-        "Nếu KHÔNG có bất kỳ dấu hiệu đáp án nào: HÃY TỰ GIẢI ĐỂ GỢI Ý ĐÁP ÁN ĐÚNG KÈM LỜI GIẢI ('explain'), "
+        "3. ĐÁP ÁN: Nếu đề có dấu hiệu đáp án của giáo viên (khoanh tròn, gạch chân, tô màu, dấu tick, dấu *, nhãn [ĐÚNG]/(Đúng)/(Sai), dòng 'Đáp án:', hoặc bảng đáp án): "
+        "hãy gán đúng đáp án đó và đặt is_ai_suggested: false, ai_suggestion_note: \"\".\n"
+        "Nếu câu hỏi KHÔNG có bất kỳ dấu hiệu đáp án nào trong ảnh: AI HÃY TỰ GIẢI ĐỂ TẠO ĐÁP ÁN ĐÚNG KÈM LỜI GIẢI ('explain'), "
         "và BẮT BUỘC đặt is_ai_suggested: true, ai_suggestion_note: 'AI đề xuất, cần giáo viên xác nhận'.\n"
         "4. Định dạng trả về: DUY NHẤT một JSON array [...] gồm các câu hỏi của trang này."
     )
@@ -2513,7 +2507,7 @@ async def process_pdf_with_ocr(
             from google.genai import types
             image_part = types.Part.from_bytes(data=img_bytes, mime_type="image/jpeg")
             prompt_text = f"""
-            Trang đề thi số {page_num}/{total_pages}. Hãy nhận diện toàn bộ câu hỏi và trích xuất thành mảng JSON:
+            Trang đề thi số {page_num}/{total_pages}. Hãy nhận diện toàn bộ câu hỏi và trích xuất thành mảng JSON (nếu câu nào chưa có đáp án đánh dấu sẵn thì tự giải để đề xuất correct_answer kèm explain và đặt is_ai_suggested: true):
             [
               {{
                 "question_number": {page_num},
@@ -2619,7 +2613,8 @@ async def process_image_with_ocr(
     image_part = types.Part.from_bytes(data=image_bytes, mime_type=mime_type)
     prompt_text = """
     Hãy đọc kỹ ảnh chụp đề thi này và bóc tách toàn bộ câu hỏi trắc nghiệm thành danh sách JSON chuẩn.
-    Nếu đề không có đáp án đánh dấu sẵn, hãy tự giải và gán is_ai_suggested: true, ai_suggestion_note: 'AI đề xuất, cần giáo viên xác nhận'.
+    Nếu đề đã có đáp án đánh dấu sẵn thì giữ nguyên và đặt is_ai_suggested: false.
+    Nếu câu hỏi chưa có đáp án đánh dấu sẵn, hãy tự giải để tạo correct_answer kèm lời giải ('explain') và gán is_ai_suggested: true, ai_suggestion_note: 'AI đề xuất, cần giáo viên xác nhận'.
     Trả về DUY NHẤT một mảng JSON các câu hỏi.
     """
     system_instruction = (
@@ -2800,7 +2795,71 @@ def _evaluate_ai_mismatch(
         t_str = str(teacher_ca or "").strip()
         a_str = str(ai_ans or "").strip()
         if t_str and a_str:
-            return not evaluate_mcq_answer(a_str, t_str, q_copy.get("options"))
+            options = q_copy.get("options")
+            a_clean = re.sub(
+                r"^(?:đáp\s*án(?:\s*đúng)?|chọn|kết\s*quả|answer|dap\s*an)\s*[:\-]?\s*",
+                "",
+                a_str,
+                flags=re.IGNORECASE,
+            ).strip() or a_str
+
+            if evaluate_mcq_answer(a_clean, t_str, options):
+                return False
+
+            import html as _html
+            from app.utils.helpers import normalize_formula_text
+
+            re_only_letter = r"^\*?\s*([A-Fa-f])[\.\:\)]?\s*$"
+            re_prefix = r"^\*?\s*([A-Fa-f])(?:[\.\:\)]\s*|\s+)"
+
+            def _extract_norm(val_str: str) -> tuple:
+                raw = val_str.strip()
+                if raw.isdigit() and isinstance(options, list):
+                    idx = int(raw)
+                    if 0 <= idx < len(options):
+                        raw = str(options[idx]).strip()
+                norm = normalize_formula_text(_html.unescape(raw)).strip()
+                m_only = re.match(re_only_letter, norm)
+                if m_only:
+                    ch = m_only.group(1).upper()
+                    content = ""
+                    if isinstance(options, list):
+                        idx = ord(ch) - ord("A")
+                        if 0 <= idx < len(options):
+                            opt_norm = normalize_formula_text(_html.unescape(str(options[idx]).strip())).strip()
+                            m_op = re.match(re_prefix, opt_norm)
+                            content = (opt_norm[m_op.end():] if m_op else opt_norm).strip().lower()
+                    return ch, content
+                m_p = re.match(re_prefix, norm)
+                if m_p:
+                    return m_p.group(1).upper(), norm[m_p.end():].strip().lower()
+                return None, norm.strip().lower()
+
+            a_char, a_norm = _extract_norm(a_clean)
+            t_char, t_norm = _extract_norm(t_str)
+            a_cmp = a_norm.rstrip(".;, ")
+            t_cmp = t_norm.rstrip(".;, ")
+
+            if a_cmp and t_cmp and a_cmp == t_cmp:
+                return False
+
+            if a_char and t_char and a_char == t_char:
+                a_no_caret = a_norm.replace("^", "").rstrip(".;, ")
+                t_no_caret = t_norm.replace("^", "").rstrip(".;, ")
+                if a_no_caret and t_no_caret and a_no_caret == t_no_caret:
+                    matches_other_option = False
+                    if isinstance(options, list) and a_cmp != t_cmp:
+                        for idx, opt in enumerate(options):
+                            if chr(65 + idx) == t_char:
+                                continue
+                            _, opt_norm = _extract_norm(str(opt))
+                            if opt_norm.rstrip(".;, ") == a_cmp:
+                                matches_other_option = True
+                                break
+                    if not matches_other_option:
+                        return False
+
+            return True
         return False
     if q_type == "true_false":
         t_tf = parse_tf_answer(teacher_ca)
@@ -2812,7 +2871,14 @@ def _evaluate_ai_mismatch(
     t_str = str(teacher_ca or "").strip()
     a_str = str(ai_ans or "").strip()
     if t_str and a_str:
-        return not evaluate_short_answer(a_str, t_str)
+        if evaluate_short_answer(a_str, t_str):
+            return False
+        a_trimmed = a_str.rstrip(". ")
+        t_trimmed = t_str.rstrip(". ")
+        if (a_trimmed != a_str or t_trimmed != t_str) and a_trimmed and t_trimmed:
+            if evaluate_short_answer(a_trimmed, t_trimmed):
+                return False
+        return True
     return False
 
 

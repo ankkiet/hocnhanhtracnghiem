@@ -630,11 +630,7 @@ def evaluate_correct_answer(options: List[Dict], full_text: str, format_weights:
 
             
 
-    best_score = -1
-
-    best_option_text = None
-
-    
+    scored_options = []
 
     marker_weights = [format_weights[opt['start_idx']] if opt['start_idx'] < len(format_weights) else 0 for opt in options]
     all_markers_bold = len(marker_weights) >= 2 and all(w == 1 for w in marker_weights)
@@ -698,29 +694,35 @@ def evaluate_correct_answer(options: List[Dict], full_text: str, format_weights:
 
                     
 
-        if score > best_score:
+        if char_html:
 
-            best_score = score
+            opt_text = f"{opt['char']}. {get_html(content_start, content_end)}"
 
-            if char_html:
+        else:
 
-                best_option_text = f"{opt['char']}. {get_html(content_start, content_end)}"
+            opt_len = split_option_and_leading_text(opt['text_raw'])
 
-            else:
+            opt_text = f"{opt['char']}. {opt['text_raw'][:opt_len].strip()}"
 
-                opt_len = split_option_and_leading_text(opt['text_raw'])
+        scored_options.append((score, opt_text))
 
-                best_option_text = f"{opt['char']}. {opt['text_raw'][:opt_len].strip()}"
+    if not scored_options:
 
-            
+        return None
+
+    best_score = max(s for s, _ in scored_options)
 
     if best_score <= 0:
 
         return None
 
-        
+    top_matches = [txt for s, txt in scored_options if s == best_score]
 
-    return best_option_text
+    if len(top_matches) != 1:
+
+        return None
+
+    return top_matches[0]
 
 
 

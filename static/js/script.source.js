@@ -996,6 +996,27 @@ function escapeHtml(str) {
               .replace(/'/g, '&#039;');
 }
 
+function formatCrossCheckAnswerHtml(val) {
+    if (val === null || val === undefined || val === '') return 'Chưa rõ';
+    if (typeof val === 'object') {
+        const keys = Object.keys(val);
+        const tfKeys = ['a', 'b', 'c', 'd'];
+        if (keys.some(k => tfKeys.includes(k.toLowerCase()))) {
+            const ordered = [...tfKeys.filter(k => Object.prototype.hasOwnProperty.call(val, k)), ...keys.filter(k => !tfKeys.includes(k.toLowerCase()))];
+            return ordered.map(k => {
+                const v = val[k];
+                const label = v === true ? 'Đúng' : (v === false ? 'Sai' : escapeHtml(String(v)));
+                return `${escapeHtml(k)}) ${label}`;
+            }).join(' · ');
+        }
+        return escapeHtml(JSON.stringify(val));
+    }
+    let safe = String(val).replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    safe = safe.replace(/&lt;(\/?(?:sub|sup|b|strong|i|em|u))&gt;/gi, '<$1>');
+    safe = safe.replace(/&lt;br\s*\/?&gt;/gi, '<br>');
+    return formatRichContent(safe);
+}
+
 // Hàm chuyển đổi bảng Markdown (| ... | ... |) thành bảng HTML chuyên nghiệp
 function renderMarkdownTables(text) {
     if (!text || typeof text !== 'string' || text.indexOf('|') === -1) return text;
@@ -8329,6 +8350,9 @@ function analyzeQuestionAudit(q) {
 
     const anomalies = [];
     const shortTags = [];
+    let hasMissingAnswer = false;
+    let missingTfCount = 0;
+    let missingAnswerHint = '';
 
     const qTextRaw = String((q && q.question) || '')
         .replace(/^(?:(?:\[|\()?\s*(?:Câu|Bài|Question|Q)\s*\d*[\.\:\-\/\)]?\s*(?:\]|\))?|\d+[\.\:\)\/])\s*/i, '');
@@ -8348,6 +8372,8 @@ function analyzeQuestionAudit(q) {
         if (optCount === 0) {
             anomalies.push('Trắc nghiệm chưa có phương án (0 ĐA)');
             shortTags.push('0 ĐA');
+            hasMissingAnswer = true;
+            missingAnswerHint = 'Thêm các phương án A, B, C, D và đánh dấu đáp án đúng';
         } else {
             if (optCount !== 4) {
                 anomalies.push(`Trắc nghiệm có ${optCount} phương án (khác 4 ĐA)`);
@@ -8377,6 +8403,8 @@ function analyzeQuestionAudit(q) {
             if (!hasCorrect) {
                 anomalies.push('Chưa có đáp án đúng');
                 shortTags.push('Thiếu ĐA');
+                hasMissingAnswer = true;
+                missingAnswerHint = 'Bấm chọn một phương án bên dưới hoặc thêm * trước đáp án';
             }
         }
     } else if (baseType === 'true_false') {
@@ -8401,6 +8429,11 @@ function analyzeQuestionAudit(q) {
         if (missingTf > 0) {
             anomalies.push(`Thiếu đáp án đúng / sai (${missingTf} ý)`);
             shortTags.push('Thiếu Đ/S');
+            hasMissingAnswer = true;
+            missingTfCount = missingTf;
+            missingAnswerHint = missingTf === opts.length
+                ? 'Chọn Đúng hoặc Sai cho từng ý bên dưới'
+                : `Còn thiếu Đúng / Sai ở ${missingTf} ý bên dưới`;
         }
         if (hasEmptyTf) {
             anomalies.push('Có ý đúng / sai bị trống nội dung');
@@ -8411,6 +8444,8 @@ function analyzeQuestionAudit(q) {
         if (!caVal) {
             anomalies.push('Chưa có đáp án trả lời ngắn');
             shortTags.push('Thiếu ĐA');
+            hasMissingAnswer = true;
+            missingAnswerHint = 'Nhập đáp án ngắn vào ô bên dưới hoặc thêm dòng Đáp án';
         }
     }
 
@@ -8432,6 +8467,9 @@ function analyzeQuestionAudit(q) {
         optCount,
         isMcqOther: baseType === 'mcq' && optCount !== 4,
         isAbnormal: anomalies.length > 0,
+        hasMissingAnswer,
+        missingTfCount,
+        missingAnswerHint,
         anomalies,
         shortTags,
         typeLabel
@@ -9416,6 +9454,26 @@ async function confirmPublish() {
 
     try {
         const cleanQuestions = getLatestUnshuffledQuizDataForPublish();
+        const missingIndices = [];
+        cleanQuestions.forEach((q, idx) => {
+            if (typeof analyzeQuestionAudit === 'function' && analyzeQuestionAudit(q).hasMissingAnswer) {
+                missingIndices.push(idx);
+            }
+        });
+        if (missingIndices.length > 0) {
+            const listText = missingIndices.slice(0, 10).map(i => `Câu ${i + 1}`).join(', ') + (missingIndices.length > 10 ? '...' : '');
+            const proceedAnyway = confirm(
+                `Cảnh báo: Đề thi hiện có ${missingIndices.length} câu chưa có đáp án (${listText}).\n\n` +
+                `Học sinh làm các câu này sẽ không được chấm điểm chính xác. Bạn nên quay lại thêm đáp án ngay!\n\n` +
+                `Bấm "Hủy" để quay lại thêm đáp án, hoặc "OK" nếu bạn vẫn muốn tiếp tục.`
+            );
+            if (!proceedAnyway) {
+                btn.innerText = "🚀 Lưu & xuất bản ngay";
+                btn.disabled = false;
+                hideGlobalLoader();
+                return;
+            }
+        }
         const scoringMode = (document.getElementById('modalScoringMode') && document.getElementById('modalScoringMode').value) || 'auto';
         const mcqCnt = (window.currentPublishMcqList && window.currentPublishMcqList.length) || 0;
         const tfCnt = (window.currentPublishTfList && window.currentPublishTfList.length) || 0;
@@ -11916,6 +11974,7 @@ function parseEditorText(text, existingData = null) {
             
             // Nhận diện đáp án đúng MCQ: dấu *, thẻ <u>, thẻ <MARK>, tick, nhãn [ĐÚNG]
             const isCorrect = charRaw.includes('*')
+                || /^\s*(?:<[^>]+>\s*)*\*/.test(line)
                 || /<\/?(?:MARK|u)>/i.test(line)
                 || /[✓✔☑]/i.test(line)
                 || /\[(ĐÚNG|DUNG|Đ|TRUE|T)\]|\((Đúng|Dung|Đ|True|T)\)/i.test(line);
@@ -11962,6 +12021,7 @@ function parseEditorText(text, existingData = null) {
             if (trailingTf && !isLeadingStar) {
                 isTrue = trailingTf.isTrue;
             }
+            const hasExplicitTfMark = isLeadingStar || isUnderlined || isMarked || hasCorrectTag || hasFalseTag || Boolean(trailingTf);
 
             // Làm sạch nội dung phương án và giữ lại nhãn ma trận HocNhanhTN nếu có
             let optContent = line.replace(/\[(ĐÚNG|DUNG|SAI|Đ|S|TRUE|FALSE|T|F)\]|\((Đúng|Dung|Sai|Đ|S|True|False|T|F)\)|[✓✔☑✗✘]/gi, '').trim();
@@ -11991,12 +12051,17 @@ function parseEditorText(text, existingData = null) {
 
             const fullOpt = `${char}) ${optContent}`;
             currentQ.options.push(fullOpt);
-            currentQ.correct_answer[char] = isTrue;
+            currentQ._tfExplicitMarks = currentQ._tfExplicitMarks || {};
+            if (hasExplicitTfMark) {
+                currentQ._tfExplicitMarks[char] = isTrue;
+            }
         } else if (!inExplain && currentQ && currentQ.type === 'true_false' && currentQ.options && currentQ.options.length >= 2 && matchTf4Sequence(trimmed)) {
             // Chuỗi 4 chữ Đ/S từ bảng đáp án ngang HocNhanhTN (chỉ nhận sau khi đã có các phương án a, b, c, d)
             const seqDict = matchTf4Sequence(trimmed);
             if (seqDict) {
                 Object.assign(currentQ.correct_answer, seqDict);
+                currentQ._tfExplicitMarks = currentQ._tfExplicitMarks || {};
+                Object.assign(currentQ._tfExplicitMarks, seqDict);
             }
         } else if (!inExplain && shortAnsRegex.test(line)) {
             if (currentQ) {
@@ -12042,6 +12107,8 @@ function parseEditorText(text, existingData = null) {
                         });
                     }
                     currentQ.correct_answer = tfDict;
+                    currentQ._tfExplicitMarks = currentQ._tfExplicitMarks || {};
+                    Object.assign(currentQ._tfExplicitMarks, tfDict);
                 } else if (currentQ.type === 'essay') {
                     currentQ.options = [];
                     currentQ.correct_answer = ansContent;
@@ -12090,17 +12157,43 @@ function parseEditorText(text, existingData = null) {
         q.type = realType;
         if (realType === 'mcq') {
             if (!q.correct_answer || typeof q.correct_answer === 'object') {
-                q.correct_answer = q.options[0] || null;
+                q.correct_answer = "";
             }
         } else if (realType === 'true_false') {
-            if (typeof q.correct_answer !== 'object' || !q.correct_answer || Object.keys(q.correct_answer).length === 0) {
-                // Bảo toàn đáp án đã thiết lập trước đó nếu có
-                if (existingData && existingData[qIndex] && typeof existingData[qIndex].correct_answer === 'object' && Object.keys(existingData[qIndex].correct_answer).length > 0) {
-                    q.correct_answer = { ...existingData[qIndex].correct_answer };
+            const explicitMarks = q._tfExplicitMarks || {};
+            const explicitKeys = Object.keys(explicitMarks);
+            if (explicitKeys.length > 0) {
+                if (explicitKeys.some(k => explicitMarks[k] === true)) {
+                    const tfDict = {};
+                    const parsedChars = (q.options || []).map((opt, oIdx) => {
+                        const mChar = String(opt || '').trim().match(/^\*?\s*([a-d])[\)\.\:\-\]\/]/i);
+                        return mChar ? mChar[1].toLowerCase() : String.fromCharCode(97 + oIdx);
+                    });
+                    const charsToFill = parsedChars.length > 0 ? parsedChars : ['a', 'b', 'c', 'd'];
+                    charsToFill.forEach(ch => {
+                        tfDict[ch] = explicitMarks[ch] === true;
+                    });
+                    q.correct_answer = tfDict;
                 } else {
-                    q.correct_answer = {};
+                    q.correct_answer = { ...explicitMarks };
                 }
+            } else if (typeof q.correct_answer === 'object' && q.correct_answer !== null && Object.keys(q.correct_answer).length > 0) {
+                // Giữ nguyên đáp án có sẵn
+            } else if (
+                existingData
+                && existingData[qIndex]
+                && existingData[qIndex].type === 'true_false'
+                && typeof existingData[qIndex].correct_answer === 'object'
+                && existingData[qIndex].correct_answer !== null
+                && Object.keys(existingData[qIndex].correct_answer).length > 0
+                && Object.values(existingData[qIndex].correct_answer).every(v => v === false)
+            ) {
+                // Bảo toàn đáp án khi giáo viên chọn toàn bộ là Sai
+                q.correct_answer = { ...existingData[qIndex].correct_answer };
+            } else {
+                q.correct_answer = {};
             }
+            delete q._tfExplicitMarks;
         } else if (realType === 'short_answer') {
             q.options = [];
             if (!q.correct_answer) q.correct_answer = "";
@@ -12118,13 +12211,19 @@ function renderPreviewAll() {
     previewContent.innerHTML = '';
     
     currentData.forEach((q, qIndex) => {
+        const audit = (typeof analyzeQuestionAudit === 'function') ? analyzeQuestionAudit(q) : { hasMissingAnswer: false, missingAnswerHint: '' };
         const prevBox = document.createElement('div');
-        prevBox.className = 'question-box';
+        prevBox.className = 'question-box' + (audit.hasMissingAnswer ? ' question-box-missing-answer' : '');
         prevBox.id = `preview_q_${qIndex}`;
         prevBox.style.marginBottom = '24px';
         prevBox.style.cursor = 'pointer';
         prevBox.title = 'Nhấn để nhảy tới mã Code của câu này';
         prevBox.onclick = () => scrollToQuestionInEditor(qIndex);
+        if (audit.hasMissingAnswer) {
+            prevBox.style.borderColor = 'rgba(15, 23, 42, 0.1)';
+            prevBox.style.borderLeft = '2px solid #dc2626';
+            prevBox.style.background = '#ffffff';
+        }
         
         let hasError = window.activeAIFeedbacks && window.activeAIFeedbacks[qIndex];
         if (hasError) {
@@ -12159,6 +12258,18 @@ function renderPreviewAll() {
 
         html += `${groupTitleHtml}<div class="question-title" style="font-size: 1.05rem; font-weight: 700; margin-bottom: 12px; line-height: 1.6;">Câu ${qIndex + 1}: ${formatRichContent(qClean)} ${typeBadge} ${aiSuggestedBadge}</div>`;
 
+        if (audit.hasMissingAnswer) {
+            html += `
+                <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 0 0 12px; padding: 8px 12px; background: #fafafa; border: 1px solid rgba(220, 38, 38, 0.18); border-radius: 8px;" onclick="event.stopPropagation();">
+                    <div style="display: inline-flex; align-items: center; gap: 8px; color: #b91c1c; font-size: 13px; font-weight: 500;">
+                        <span style="display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #dc2626; flex-shrink: 0;"></span>
+                        <span>Câu này chưa có đáp án, cần thêm ngay</span>
+                    </div>
+                    ${audit.missingAnswerHint ? `<div style="color: #64748b; font-size: 12px; line-height: 16px;">${escapeHtml(audit.missingAnswerHint)}</div>` : ''}
+                </div>
+            `;
+        }
+
         if (qType === 'true_false') {
             let tfMap = (typeof q.correct_answer === 'object' && q.correct_answer !== null) ? q.correct_answer : {};
             html += `<div style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px;">`;
@@ -12182,11 +12293,15 @@ function renderPreviewAll() {
             });
             html += `</div>`;
         } else if (qType === 'short_answer') {
-            let caVal = (q.correct_answer !== undefined && q.correct_answer !== null) ? String(q.correct_answer) : 'Chưa nhập đáp án';
+            let rawCa = (q.correct_answer !== undefined && q.correct_answer !== null) ? String(q.correct_answer).trim() : '';
+            let caVal = rawCa || 'Chưa nhập đáp án';
+            let badgeBg = rawCa ? '#ffffff' : '#fef2f2';
+            let badgeColor = rawCa ? '#0f172a' : '#b91c1c';
+            let badgeBorder = rawCa ? 'rgba(15, 23, 42, 0.12)' : 'rgba(220, 38, 38, 0.28)';
             html += `
-                <div style="display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: #f8fafc; border: 1.5px dashed #cbd5e1; border-radius: 8px; margin-bottom: 10px;">
-                    <span style="font-weight: 700; color: #0284c7; font-size: 0.95rem;">✍️ Đáp án ngắn:</span>
-                    <span style="font-weight: 700; font-size: 1.05rem; background: #dcfce7; color: #15803d; padding: 3px 12px; border-radius: 6px; border: 1px solid #86efac;">${escapeHtml(caVal)}</span>
+                <div style="display: flex; align-items: center; gap: 12px; padding: 8px 12px; background: #f8fafc; border: 1px solid rgba(15, 23, 42, 0.08); border-radius: 8px; margin-bottom: 12px;">
+                    <span style="font-weight: 500; color: #475569; font-size: 13px; display: inline-flex; align-items: center; gap: 8px;"><i class="ri-edit-line"></i> Đáp án ngắn</span>
+                    <span style="font-weight: 500; font-size: 14px; font-variant-numeric: tabular-nums; background: ${badgeBg}; color: ${badgeColor}; padding: 4px 12px; border-radius: 8px; border: 1px solid ${badgeBorder};">${escapeHtml(caVal)}</span>
                 </div>`;
         } else if (qType === 'essay') {
             let caVal = (q.correct_answer !== undefined && q.correct_answer !== null) ? String(q.correct_answer) : 'Chưa có hướng dẫn chấm';
@@ -12217,8 +12332,8 @@ function renderPreviewAll() {
         // KIỂM TRA CHÉO ĐÁP ÁN: CẢNH BÁO NẾU AI GIẢI KHÁC ĐÁP ÁN GỐC
         if (q.has_cross_check_warning && q.cross_check_info) {
             let info = q.cross_check_info;
-            let tAns = typeof info.teacher_answer === 'object' ? JSON.stringify(info.teacher_answer) : String(info.teacher_answer || 'Chưa rõ');
-            let aiAns = typeof info.ai_answer === 'object' ? JSON.stringify(info.ai_answer) : String(info.ai_answer || 'Chưa rõ');
+            let tAnsHtml = formatCrossCheckAnswerHtml(info.teacher_answer);
+            let aiAnsHtml = formatCrossCheckAnswerHtml(info.ai_answer);
             let aiExp = info.ai_explain || '';
             
             html += `
@@ -12226,14 +12341,14 @@ function renderPreviewAll() {
                     <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
                         <span style="font-weight: 700; color: #c2410c; display: flex; align-items: center; gap: 6px; font-size: 0.92rem;">
                             <i class="ri-alert-fill" style="color: #ea580c; font-size: 1.15rem;"></i>
-                            CẢNH BÁO KIỂM TRA CHÉO: AI giải khác đáp án của giáo viên!
+                            Cảnh báo kiểm tra chéo: AI giải khác đáp án của giáo viên!
                         </span>
                         <span style="font-size: 0.78rem; background: #ffedd5; color: #9a3412; padding: 2px 8px; border-radius: 4px; font-weight: 700;">Cần rà soát</span>
                     </div>
                     <div style="font-size: 0.88rem; color: #7c2d12; margin-bottom: 10px; line-height: 1.5;">
-                        <div><b>Đáp án hiện tại (giáo viên / gốc):</b> <span style="background: #fed7aa; color: #7c2d12; padding: 2px 8px; border-radius: 4px; font-weight: 700;">${escapeHtml(tAns)}</span></div>
-                        <div style="margin-top: 5px;"><b>Đáp án do AI độc lập giải:</b> <span style="background: #bbf7d0; color: #166534; padding: 2px 8px; border-radius: 4px; font-weight: 700;">${escapeHtml(aiAns)}</span></div>
-                        ${aiExp ? `<div style="margin-top: 8px; font-size: 0.85rem; color: #431407; background: #ffffff; padding: 8px 10px; border-radius: 6px; border: 1px dashed #fdba74;"><b>💡 Lời giải độc lập của AI:</b> ${aiExp.replace(/(?:\r\n|\r|\n|\\n)/g, '<br>')}</div>` : ''}
+                        <div><b>Đáp án hiện tại (giáo viên / gốc):</b> <span style="background: #fed7aa; color: #7c2d12; padding: 2px 8px; border-radius: 4px; font-weight: 700;">${tAnsHtml}</span></div>
+                        <div style="margin-top: 5px;"><b>Đáp án do AI độc lập giải:</b> <span style="background: #bbf7d0; color: #166534; padding: 2px 8px; border-radius: 4px; font-weight: 700;">${aiAnsHtml}</span></div>
+                        ${aiExp ? `<div style="margin-top: 8px; font-size: 0.85rem; color: #431407; background: #ffffff; padding: 8px 10px; border-radius: 6px; border: 1px dashed #fdba74;"><b>💡 Lời giải độc lập của AI:</b> ${formatRichContent(aiExp)}</div>` : ''}
                     </div>
                     <div style="display: flex; gap: 8px; flex-wrap: wrap;">
                         <button type="button" class="btn-primary" style="padding: 5px 12px; font-size: 0.82rem; background: #ea580c; border: none; border-radius: 6px; cursor: pointer;" onclick="acceptAICrossCheckAnswer(${qIndex}); event.stopPropagation();">
@@ -15819,9 +15934,15 @@ window.acceptAICrossCheckAnswer = function(qIndex) {
     if (aiAns !== undefined && aiAns !== null) {
         const qType = getRealQuestionType(currentData[qIndex]);
         if (qType === 'mcq' && Array.isArray(currentData[qIndex].options)) {
-            let foundOpt = currentData[qIndex].options.find(opt => {
-                let optLetter = (opt.trim().match(/^[A-F]/i) || [])[0];
-                return opt === aiAns || (optLetter && optLetter.toUpperCase() === String(aiAns).trim().toUpperCase());
+            const rawAi = String(aiAns).trim();
+            const cleanedAi = rawAi.replace(/^(?:đáp\s*án(?:\s*đúng)?|chọn|kết\s*quả|answer|dap\s*an)\s*[:\-]?\s*/i, '').trim();
+            const aiLetterMatch = cleanedAi.match(/^\*?\s*([A-F])(?:[\.\:\)]|\s*$)/i);
+            const aiLetter = aiLetterMatch ? aiLetterMatch[1].toUpperCase() : '';
+            let foundOpt = currentData[qIndex].options.find((opt, optIdx) => {
+                if (opt === aiAns || opt === cleanedAi) return true;
+                const optLetterMatch = String(opt).trim().match(/^\*?\s*([A-F])(?:[\.\:\)]|\s*$)/i);
+                const optLetter = optLetterMatch ? optLetterMatch[1].toUpperCase() : String.fromCharCode(65 + optIdx);
+                return Boolean(aiLetter && optLetter === aiLetter);
             });
             currentData[qIndex].correct_answer = foundOpt || aiAns;
         } else {

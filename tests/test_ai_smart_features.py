@@ -109,11 +109,24 @@ class TestAISuggestedAnswerTagging(unittest.TestCase):
             "options": ["A. Hà Nội", "B. TP. Hồ Chí Minh", "C. Đà Nẵng", "D. Hải Phòng"],
             "type": "mcq"
         }
-        # No answer key supplied and no * marked option -> AI suggests
+        # Không tự nhận đáp án mặc định (như A) khi đề chưa có đáp án
         normalized = normalize_question_data(raw_question)
-        self.assertTrue(normalized.get("is_ai_suggested"))
-        self.assertIn("AI đề xuất", normalized.get("ai_suggestion_note", ""))
-        self.assertIn(normalized.get("correct_answer"), normalized["options"])
+        self.assertEqual(normalized.get("correct_answer"), "")
+        self.assertFalse(normalized.get("is_ai_suggested", False))
+        self.assertEqual(normalized.get("ai_suggestion_note", ""), "")
+
+        # Khi câu hỏi có đáp án và cờ is_ai_suggested=True từ quy trình AI rõ ràng -> giữ nguyên cờ
+        explicit_ai_q = {
+            "question": "Thủ đô của Việt Nam là gì?",
+            "options": ["A. Hà Nội", "B. TP. Hồ Chí Minh", "C. Đà Nẵng", "D. Hải Phòng"],
+            "correct_answer": "A. Hà Nội",
+            "is_ai_suggested": True,
+            "type": "mcq"
+        }
+        normalized_ai = normalize_question_data(explicit_ai_q)
+        self.assertTrue(normalized_ai.get("is_ai_suggested"))
+        self.assertIn("AI đề xuất", normalized_ai.get("ai_suggestion_note", ""))
+        self.assertEqual(normalized_ai.get("correct_answer"), "A. Hà Nội")
 
     def test_mcq_with_marked_option_not_ai_suggested(self):
         raw_question = {
@@ -144,8 +157,19 @@ class TestAISuggestedAnswerTagging(unittest.TestCase):
             "type": "true_false"
         }
         normalized = normalize_question_data(raw_question)
-        self.assertTrue(normalized.get("is_ai_suggested"))
-        self.assertIsInstance(normalized.get("correct_answer"), dict)
+        self.assertEqual(normalized.get("correct_answer"), {})
+        self.assertFalse(normalized.get("is_ai_suggested", False))
+
+        explicit_tf = {
+            "question": "Cho các nhận định sau về tam giác đều:",
+            "options": ["a) Ba cạnh bằng nhau", "b) Ba góc bằng 90 độ", "c) Có 3 trục đối xứng", "d) Có 1 tâm đối xứng"],
+            "correct_answer": {"a": True, "b": False, "c": True, "d": False},
+            "is_ai_suggested": True,
+            "type": "true_false"
+        }
+        normalized_tf = normalize_question_data(explicit_tf)
+        self.assertTrue(normalized_tf.get("is_ai_suggested"))
+        self.assertIsInstance(normalized_tf.get("correct_answer"), dict)
 
     def test_without_ai_never_tags_ai_suggested(self):
         mcq_question = {
@@ -154,6 +178,7 @@ class TestAISuggestedAnswerTagging(unittest.TestCase):
             "type": "mcq"
         }
         norm_mcq = normalize_question_data(mcq_question, use_ai=False)
+        self.assertEqual(norm_mcq.get("correct_answer"), "")
         self.assertFalse(norm_mcq.get("is_ai_suggested", False))
         self.assertFalse(norm_mcq.get("ai_suggestion_note", ""))
 
@@ -163,6 +188,7 @@ class TestAISuggestedAnswerTagging(unittest.TestCase):
             "type": "true_false"
         }
         norm_tf = normalize_question_data(tf_question, use_ai=False)
+        self.assertEqual(norm_tf.get("correct_answer"), {})
         self.assertFalse(norm_tf.get("is_ai_suggested", False))
         self.assertFalse(norm_tf.get("ai_suggestion_note", ""))
 
@@ -220,6 +246,70 @@ class TestCrossCheckAnswers(unittest.TestCase):
         self.assertEqual(res.get("mismatch_count"), 0)
         checked_quiz = res.get("data", [])
         self.assertFalse(checked_quiz[0].get("has_cross_check_warning", False))
+
+    @patch("services.ai_service.call_gemini_with_fallback")
+    def test_cross_check_chemical_subscripts_no_false_mismatch(self, mock_gemini):
+        """Regression test: C. CH<sub>3</sub>COOCH<sub>3</sub>. vs C. CH₃COOCH₃. (và dạng LaTeX / thiếu dấu chấm / tiền tố) không báo lệch."""
+        options = [
+            "A. CH<sub>3</sub>COOC<sub>2</sub>H<sub>5</sub>.",
+            "B. HCOOC<sub>2</sub>H<sub>5</sub>.",
+            "C. CH<sub>3</sub>COOCH<sub>3</sub>.",
+            "D. HCOOCH<sub>3</sub>.",
+        ]
+        equivalent_ai_answers = [
+            "C. CH₃COOCH₃.",
+            "C. CH₃COOCH₃",
+            "C. $\\text{CH}_3\\text{COOCH}_3$",
+            "C. CH_{3}COOCH_{3}",
+            "Đáp án C. CH₃COOCH₃.",
+        ]
+
+        for ai_ans in equivalent_ai_answers:
+            quiz_data = [{
+                "question": "Công thức của methyl acetate là",
+                "options": options,
+                "correct_answer": "C. CH<sub>3</sub>COOCH<sub>3</sub>.",
+                "type": "mcq",
+            }]
+            mock_resp = MagicMock()
+            mock_resp.text = json.dumps([{
+                "index": 0,
+                "ai_solved_answer": ai_ans,
+                "explain": "Methyl acetate là CH₃COOCH₃.",
+            }])
+            mock_gemini.return_value = mock_resp
+
+            res = asyncio.run(cross_check_answers(quiz_data, api_keys=["fake-key"]))
+            self.assertEqual(res.get("mismatch_count"), 0, f"Báo lệch nhầm cho đáp án AI: {ai_ans}")
+            self.assertFalse(res["data"][0].get("has_cross_check_warning", False))
+
+    @patch("services.ai_service.call_gemini_with_fallback")
+    def test_cross_check_real_chemical_mismatch_still_flagged(self, mock_gemini):
+        """Đáp án khác chất hoặc sai nội dung (dù trùng chữ cái C) vẫn phải cảnh báo lệch."""
+        options = [
+            "A. CH<sub>3</sub>COOC<sub>2</sub>H<sub>5</sub>.",
+            "B. HCOOC<sub>2</sub>H<sub>5</sub>.",
+            "C. CH<sub>3</sub>COOCH<sub>3</sub>.",
+            "D. HCOOCH<sub>3</sub>.",
+        ]
+        for wrong_ai_ans in ["A. CH₃COOC₂H₅.", "C. HCOOCH₃."]:
+            quiz_data = [{
+                "question": "Công thức của methyl acetate là",
+                "options": options,
+                "correct_answer": "C. CH<sub>3</sub>COOCH<sub>3</sub>.",
+                "type": "mcq",
+            }]
+            mock_resp = MagicMock()
+            mock_resp.text = json.dumps([{
+                "index": 0,
+                "ai_solved_answer": wrong_ai_ans,
+                "explain": "Giải khác.",
+            }])
+            mock_gemini.return_value = mock_resp
+
+            res = asyncio.run(cross_check_answers(quiz_data, api_keys=["fake-key"]))
+            self.assertEqual(res.get("mismatch_count"), 1, f"Không phát hiện lệch cho đáp án AI: {wrong_ai_ans}")
+            self.assertTrue(res["data"][0].get("has_cross_check_warning"))
 
 
 class TestGenerateSimilarQuestions(unittest.TestCase):

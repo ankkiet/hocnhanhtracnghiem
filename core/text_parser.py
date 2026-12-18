@@ -667,7 +667,12 @@ def extract_questions_from_text_bulletproof(raw_text: str, image_mapping: dict =
                         cleaned_k = re.sub(r'<(?:b|strong)\b[^>]*>\s*</(?:b|strong)>', '', raw_k, flags=re.IGNORECASE)
                         cleaned_k = re.sub(r'\*\*\s*\*\*', '', cleaned_k)
                         content_after_marker = re.sub(r'^\s*(?:<(?:b|strong)\b[^>]*>\s*)*\*?[A-Fa-f][\.\:\)](?:\s*</(?:b|strong)>)*\s*', '', cleaned_k.strip(), flags=re.IGNORECASE)
-                        if bold_pattern.search(content_after_marker) or re.search(r'</(?:b|strong)>', content_after_marker, re.IGNORECASE):
+                        has_open_bold_in_prefix = bool(
+                            re.match(r'^\s*<(?:b|strong)\b[^>]*>(?:(?!</(?:b|strong)>).)*\*?[A-Fa-f][\.\:\)]', cleaned_k.strip(), re.IGNORECASE)
+                        )
+                        if bold_pattern.search(content_after_marker) or (
+                            has_open_bold_in_prefix and re.search(r'\S.*?</(?:b|strong)>', content_after_marker, re.IGNORECASE | re.DOTALL)
+                        ):
                             bold_content_opts.append(opt_str)
                         if bold_pattern.search(cleaned_k):
                             bold_total_opts.append(opt_str)

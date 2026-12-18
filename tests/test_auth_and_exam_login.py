@@ -192,7 +192,7 @@ class TestAuthAndExamLoginFixes(unittest.TestCase):
     def test_frontend_auth_modal_css_and_js_fixes_synced(self):
         """Kiểm tra CSS modal tab, cache-buster và các hàm xử lý đăng nhập trong script đã đồng bộ."""
         index_html = Path("templates/index.html").read_text(encoding="utf-8")
-        self.assertIn("/script.js?v=20261217_fix_auth_exam_v1", index_html)
+        self.assertIn("/script.js?v=20261218_unslop_missing_ui_v1", index_html)
 
         # .auth-mobile-tab phải nằm ngoài @media (max-width: 991px) để desktop modal hiển thị đúng
         media_991_pos = index_html.index("@media (max-width: 991px)")
