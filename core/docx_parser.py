@@ -38,11 +38,13 @@ from core.answer_key_extractor import (
 
 )
 
-from core.image_converter import process_image_blob
+from core.image_converter import detect_image_format, process_image_blob, wmf_layout_to_latex
 
 from core.image_placeholders import make_image_placeholder, replace_image_placeholders
 
 from core.mathml_parser import parse_omath
+
+from core.mtef_parser import ole_equation_to_latex, wmf_equation_to_latex
 
 from services.r2_service import upload_image_to_r2
 
@@ -274,6 +276,84 @@ def find_image_part_and_id(img_node, doc):
 
 
     return rId, image_part
+
+
+def _is_non_equation_ole(container_node) -> bool:
+    """Trả về True nếu container chứa đối tượng OLE không phải công thức toán (ví dụ ChemWindow, Excel)."""
+    if container_node is None:
+        return False
+    try:
+        for ole_node in container_node.xpath('.//*[local-name()="OLEObject"]'):
+            for attr_k, attr_v in (ole_node.attrib or {}).items():
+                if attr_k.rsplit('}', 1)[-1].lower() == 'progid':
+                    prog_id = str(attr_v or "").strip()
+                    if prog_id and not prog_id.lower().startswith("equation"):
+                        return True
+    except Exception:
+        return False
+    return False
+
+
+def _try_extract_ole_equation_latex(object_node, doc) -> Optional[str]:
+    """
+    Tầng 1: Trích xuất và chuyển đổi công thức Equation Editor 3.0 / MathType (OLE MTEF)
+    từ phần tử <w:object>/<w:pict> sang chuỗi LaTeX chuẩn.
+    """
+    if object_node is None or doc is None or _is_non_equation_ole(object_node):
+        return None
+    try:
+        ole_nodes = object_node.xpath('.//*[local-name()="OLEObject"]')
+        for ole_node in ole_nodes:
+            _rId, ole_part = find_image_part_and_id(ole_node, doc)
+            blob = getattr(ole_part, 'blob', None) if ole_part is not None else None
+            if blob:
+                latex = ole_equation_to_latex(blob)
+                if latex:
+                    return latex
+    except Exception:
+        return None
+    return None
+
+
+def _try_extract_equation_latex(container_node, doc) -> Optional[str]:
+    """
+    Chuỗi nhận diện công thức Equation Editor 3.0 / MathType 3 tầng:
+    - Tầng 1: Đọc luồng nhị phân OLE2 (oleObject*.bin) -> MTEF -> LaTeX.
+    - Tầng 2: Đọc comment AppsMFCC nhúng trong ảnh WMF/EMF -> MTEF -> LaTeX.
+    - Tầng 3: Tái dựng LaTeX từ bố cục ký tự & thanh phân số trong WMF thuần văn bản.
+    Bỏ qua toàn bộ đối tượng OLE không phải Equation (như ChemWindow, Excel).
+    """
+    if container_node is None or doc is None or _is_non_equation_ole(container_node):
+        return None
+
+    # Tầng 1: OLE2 MTEF
+    latex = _try_extract_ole_equation_latex(container_node, doc)
+    if latex:
+        return latex
+
+    # Tầng 2 & 3: WMF/EMF preview đi kèm trong <w:object>, <w:pict> hoặc <w:drawing>
+    try:
+        img_nodes = _get_owned_image_nodes(container_node)
+        for img_node in img_nodes:
+            if img_node.tag.endswith('}svgBlip') and img_node.xpath('ancestor::*[local-name()="blip"]'):
+                continue
+            _rId, image_part = find_image_part_and_id(img_node, doc)
+            blob = getattr(image_part, 'blob', None) if image_part is not None else None
+            if not blob or len(blob) < 18:
+                continue
+            fmt = detect_image_format(blob)
+            if fmt in ("wmf", "emf"):
+                latex = wmf_equation_to_latex(blob)
+                if latex:
+                    return latex
+                if fmt == "wmf":
+                    latex = wmf_layout_to_latex(blob)
+                    if latex:
+                        return latex
+            break
+    except Exception:
+        return None
+    return None
 
 
 
@@ -893,6 +973,34 @@ def extract_formatting_from_docx(file_path: str) -> List[Dict[str, Any]]:
                     pass
 
             elif node.tag.endswith('}drawing') or node.tag.endswith('}pict') or node.tag.endswith('}object'):
+
+                if not (node.tag.endswith('}pict') and node.xpath('.//*[local-name()="object"]')):
+
+                    math_latex = _try_extract_equation_latex(node, doc)
+
+                    if math_latex:
+
+                        r = node.getparent()
+
+                        rPr = r.xpath('./*[local-name()="rPr"]')[0] if r is not None and r.tag.endswith('}r') and r.xpath('./*[local-name()="rPr"]') else None
+
+                        is_bold, _is_it, is_underline, is_highlighted, is_red_text, _is_sub, _is_sup = inspect_run_formatting(rPr, "")
+
+                        weight = 3 if (is_red_text or is_highlighted or is_underline) else (1 if is_bold else 0)
+
+                        encoded_math = math_latex.replace("<", "&lt;").replace(">", "&gt;")
+
+                        math_tag = f" \\({encoded_math}\\) "
+
+                        full_text_list.append(math_tag)
+
+                        format_weights.extend([weight] * len(math_tag))
+
+                        for char in math_tag:
+
+                            char_html.append(f"<i>{char}</i>")
+
+                        continue
 
                 img_nodes = _get_owned_image_nodes(node)
 
@@ -1553,6 +1661,32 @@ def _process_p_element(p_element, doc, counters: dict, image_mapping: dict) -> s
                 para_text += f" \\({encoded_math}\\) "
 
         elif node.tag.endswith('}drawing') or node.tag.endswith('}pict') or node.tag.endswith('}object'):
+
+            if not (node.tag.endswith('}pict') and node.xpath('.//*[local-name()="object"]')):
+
+                math_latex = _try_extract_equation_latex(node, doc)
+
+                if math_latex:
+
+                    r = node.getparent()
+
+                    rPr = r.xpath('./*[local-name()="rPr"]')[0] if r is not None and r.tag.endswith('}r') and r.xpath('./*[local-name()="rPr"]') else None
+
+                    _is_b, _is_i, is_underline, is_highlighted, is_red_text, _is_sub, _is_sup = inspect_run_formatting(rPr, "")
+
+                    encoded_math = math_latex.replace("<", "&lt;").replace(">", "&gt;")
+
+                    math_chunk = f" \\({encoded_math}\\) "
+
+                    if (is_red_text or is_highlighted or is_underline) and not is_heading_para:
+
+                        para_text += f"<MARK>{math_chunk}</MARK>"
+
+                    else:
+
+                        para_text += math_chunk
+
+                    continue
 
             img_nodes = _get_owned_image_nodes(node)
 
