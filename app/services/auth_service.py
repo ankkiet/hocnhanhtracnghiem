@@ -437,9 +437,12 @@ class AuthService:
             "full_name": full_name
         }
         jwt_token = create_access_token(token_payload)
+        refresh_token = create_refresh_token(token_payload)
         return {
             "status": "approved",
             "token": jwt_token,
+            "access_token": jwt_token,
+            "refresh_token": refresh_token,
             "role": role,
             "full_name": full_name,
             "class_name": user_data.get('class_name', ''),
@@ -552,12 +555,14 @@ class AuthService:
             "school": final_school
         }
         jwt_token = create_access_token(token_payload)
+        refresh_token = create_refresh_token(token_payload)
 
         return {
             "status": "success",
             "message": "Cập nhật thông tin hồ sơ thành công!",
             "token": jwt_token,
             "access_token": jwt_token,
+            "refresh_token": refresh_token,
             "user_id": user_id,
             "role": role,
             "full_name": final_name,

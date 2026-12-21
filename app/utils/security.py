@@ -17,7 +17,7 @@ logger = logging.getLogger(__name__)
 SECRET_KEY = os.environ.get("JWT_SECRET_KEY", "hocnhanhtn-secret-jwt-key-2026-secure-token-999")
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_DAYS = int(os.environ.get("JWT_ACCESS_EXPIRE_DAYS", 30))
-REFRESH_TOKEN_EXPIRE_DAYS = int(os.environ.get("JWT_REFRESH_EXPIRE_DAYS", 14))
+REFRESH_TOKEN_EXPIRE_DAYS = int(os.environ.get("JWT_REFRESH_EXPIRE_DAYS", 90))
 
 
 def hash_password(password: str) -> str:
@@ -68,7 +68,7 @@ def create_access_token(data: Dict[str, Any], expires_delta: Optional[timedelta]
 
 
 def create_refresh_token(data: Dict[str, Any], expires_delta: Optional[timedelta] = None) -> str:
-    """Tạo JWT Refresh Token có thời hạn dài (mặc định 14 ngày) để làm mới Access Token."""
+    """Tạo JWT Refresh Token có thời hạn dài (mặc định 90 ngày) để làm mới Access Token."""
     to_encode = data.copy()
     if expires_delta:
         expire = datetime.now(timezone.utc) + expires_delta
@@ -189,6 +189,10 @@ def get_user_from_token(token: str, db) -> Optional[Dict[str, Any]]:
         USER_CACHE[token] = {'time': now, 'user': final_user}
         return final_user.copy()
             
+    # Không tra cứu Firestore nếu chuỗi có dạng JWT (3 phần) hoặc chứa '/' để tránh tốn quota đọc vô ích
+    if token.count(".") == 2 or "/" in token:
+        return None
+
     try:
         doc = db.collection('users').document(token).get()
         if doc.exists:

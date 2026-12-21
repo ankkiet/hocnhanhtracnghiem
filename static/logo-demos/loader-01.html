@@ -1,0 +1,1356 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hiệu ứng tải trang từ logo Mẫu 01 · HocNhanhTN</title>
+  <meta name="description" content="Xem trước 4 hiệu ứng loading mượt 60fps thiết kế từ logo Mẫu 01 của HocNhanhTN, thử toàn màn hình trên 4 nền thật và sao chép mã HTML/CSS.">
+  <link rel="icon" type="image/svg+xml" href="./logo-01-h-check.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <style>
+    /* Hallmark v2.0.0 · Logo 01 loading animation studio for HocNhanhTN · GPU-friendly SVG motion */
+    /* critique: four distinct choreographies built strictly on logo-01 geometry with matching cutout strokes */
+    :root {
+      --font-display: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      --font-body: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+
+      /* Page shell tokens */
+      --page-bg: #fcfcfd;
+      --page-surface: #fdfeff;
+      --page-tone: #f1f3f7;
+      --page-ink: #090d16;
+      --page-muted: #475569;
+      --page-border: #e4e4e7;
+      --brand-cobalt: #1d4ed8;
+      --brand-cobalt-hover: #1e40af;
+      --brand-emerald: #059669;
+      --brand-emerald-mint: #34d399;
+      --sky-accent: #60a5fa;
+      --dark-bg: #0b101b;
+      --dark-surface: #131b2c;
+      --dark-ink: #f4f7fb;
+      --dark-muted: #cbd5e1;
+      --dark-border: #243047;
+      --cobalt-deep: #1e40af;
+      --cobalt-muted: #dbeafe;
+      --cobalt-border: rgba(255, 255, 255, 0.24);
+      --exam-paper: #FFFDF7;
+      --exam-navy: #0D3896;
+      --exam-border: #ebe3d2;
+      --paper-muted: #3b5898;
+      --pure-white: #fdfeff;
+      --subtle-ring: rgba(9, 13, 22, 0.16);
+      --toast-bg: #090d16;
+      --toast-ink: #f4f7fb;
+      --focus-ring: #1d4ed8;
+      --aura-light: rgba(29, 78, 216, 0.12);
+      --aura-dark: rgba(96, 165, 250, 0.2);
+      --aura-cobalt: rgba(255, 255, 255, 0.18);
+      --aura-paper: rgba(13, 56, 150, 0.1);
+      --overlay-light: rgba(252, 252, 253, 0.92);
+      --overlay-dark: rgba(11, 16, 27, 0.92);
+      --overlay-cobalt: rgba(29, 78, 216, 0.94);
+      --overlay-paper: rgba(255, 253, 247, 0.94);
+      --orbit-track-light: rgba(29, 78, 216, 0.16);
+      --orbit-track-dark: rgba(148, 163, 184, 0.26);
+      --orbit-track-cobalt: rgba(255, 255, 255, 0.24);
+      --orbit-track-paper: rgba(13, 56, 150, 0.16);
+      --btn-spinner-bg: #1d4ed8;
+      --btn-spinner-ink: #fdfeff;
+      --btn-spinner-accent: #6ee7b7;
+
+      /* Adaptive preview defaults (light) */
+      --preview-bg: var(--page-bg);
+      --preview-surface: var(--page-surface);
+      --preview-ink: var(--page-ink);
+      --preview-muted: var(--page-muted);
+      --preview-border: var(--page-border);
+      --preview-aura: var(--aura-light);
+      --preview-overlay: var(--overlay-light);
+      --logo-primary: var(--brand-cobalt);
+      --logo-emerald: var(--brand-emerald);
+      --logo-cutout: var(--page-surface);
+      --orbit-track: var(--orbit-track-light);
+      --nav-btn-bg: var(--brand-cobalt);
+      --nav-btn-ink: var(--pure-white);
+
+      /* Animation timing multiplier */
+      --speed-mult: 1;
+
+      --max-w: 1320px;
+      --pad-x: clamp(20px, 3vw, 48px);
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --radius-pill: 999px;
+      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+      --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+    }
+
+    [data-preview-theme="light"] {
+      --preview-bg: var(--page-bg);
+      --preview-surface: var(--page-surface);
+      --preview-ink: var(--page-ink);
+      --preview-muted: var(--page-muted);
+      --preview-border: var(--page-border);
+      --preview-aura: var(--aura-light);
+      --preview-overlay: var(--overlay-light);
+      --logo-primary: var(--brand-cobalt);
+      --logo-emerald: var(--brand-emerald);
+      --logo-cutout: var(--page-surface);
+      --orbit-track: var(--orbit-track-light);
+      --nav-btn-bg: var(--brand-cobalt);
+      --nav-btn-ink: var(--pure-white);
+    }
+
+    [data-preview-theme="dark"] {
+      --preview-bg: var(--dark-bg);
+      --preview-surface: var(--dark-surface);
+      --preview-ink: var(--dark-ink);
+      --preview-muted: var(--dark-muted);
+      --preview-border: var(--dark-border);
+      --preview-aura: var(--aura-dark);
+      --preview-overlay: var(--overlay-dark);
+      --logo-primary: var(--sky-accent);
+      --logo-emerald: var(--brand-emerald-mint);
+      --logo-cutout: var(--dark-surface);
+      --orbit-track: var(--orbit-track-dark);
+      --nav-btn-bg: var(--dark-ink);
+      --nav-btn-ink: var(--dark-bg);
+    }
+
+    [data-preview-theme="cobalt"] {
+      --preview-bg: var(--brand-cobalt);
+      --preview-surface: var(--cobalt-deep);
+      --preview-ink: var(--pure-white);
+      --preview-muted: var(--cobalt-muted);
+      --preview-border: var(--cobalt-border);
+      --preview-aura: var(--aura-cobalt);
+      --preview-overlay: var(--overlay-cobalt);
+      --logo-primary: var(--pure-white);
+      --logo-emerald: var(--brand-emerald-mint);
+      --logo-cutout: var(--cobalt-deep);
+      --orbit-track: var(--orbit-track-cobalt);
+      --nav-btn-bg: var(--pure-white);
+      --nav-btn-ink: var(--brand-cobalt);
+    }
+
+    [data-preview-theme="paper"] {
+      --preview-bg: var(--exam-paper);
+      --preview-surface: var(--exam-paper);
+      --preview-ink: var(--exam-navy);
+      --preview-muted: var(--paper-muted);
+      --preview-border: var(--exam-border);
+      --preview-aura: var(--aura-paper);
+      --preview-overlay: var(--overlay-paper);
+      --logo-primary: var(--exam-navy);
+      --logo-emerald: var(--brand-emerald);
+      --logo-cutout: var(--exam-paper);
+      --orbit-track: var(--orbit-track-paper);
+      --nav-btn-bg: var(--exam-navy);
+      --nav-btn-ink: var(--exam-paper);
+    }
+
+    body[data-speed="slow"] { --speed-mult: 1.5; }
+    body[data-speed="normal"] { --speed-mult: 1; }
+    body[data-speed="fast"] { --speed-mult: 0.68; }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      overflow-x: clip;
+      background-color: var(--page-bg);
+      color: var(--page-ink);
+      font-family: var(--font-body);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, a {
+      font-family: inherit;
+    }
+
+    :focus-visible {
+      outline: 2.5px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+
+    /* Sticky top bar */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      height: 72px;
+      background-color: var(--preview-bg);
+      color: var(--preview-ink);
+      border-bottom: 1px solid var(--preview-border);
+      transition: background-color 220ms var(--ease-out), color 220ms var(--ease-out), border-color 220ms var(--ease-out);
+      --logo-cutout: var(--preview-bg);
+    }
+
+    .topbar-inner {
+      max-width: var(--max-w);
+      height: 100%;
+      margin: 0 auto;
+      padding-inline: var(--pad-x);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      min-width: 0;
+    }
+
+    .back-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      text-decoration: none;
+      color: inherit;
+      font-size: 0.88rem;
+      font-weight: 600;
+      padding: 8px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--preview-border);
+      white-space: nowrap;
+      transition: border-color 160ms var(--ease-out), background-color 160ms var(--ease-out);
+    }
+
+    .back-link:hover {
+      border-color: var(--logo-primary);
+    }
+
+    .back-link svg {
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+    }
+
+    .topbar-brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-display);
+      font-weight: 800;
+      font-size: 1.08rem;
+      letter-spacing: -0.025em;
+      white-space: nowrap;
+    }
+
+    .topbar-brand span {
+      display: inline-flex;
+      align-items: center;
+      flex-shrink: 0;
+    }
+
+    .topbar-brand svg {
+      width: 28px;
+      height: 28px;
+      display: block;
+      flex-shrink: 0;
+    }
+
+    .topbar-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .ctrl-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--preview-border);
+    }
+
+    .ctrl-pill {
+      appearance: none;
+      border: none;
+      background-color: transparent;
+      color: inherit;
+      font-size: 0.82rem;
+      font-weight: 600;
+      padding: 4px 12px;
+      border-radius: var(--radius-pill);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out);
+    }
+
+    .ctrl-pill[aria-pressed="true"] {
+      background-color: var(--nav-btn-bg);
+      color: var(--nav-btn-ink);
+    }
+
+    .pause-btn {
+      appearance: none;
+      border: 1px solid var(--preview-border);
+      background-color: transparent;
+      color: inherit;
+      font-size: 0.84rem;
+      font-weight: 600;
+      padding: 8px 12px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+      transition: border-color 160ms var(--ease-out), background-color 160ms var(--ease-out);
+    }
+
+    .pause-btn:hover {
+      border-color: var(--logo-primary);
+    }
+
+    .pause-btn:active,
+    .ctrl-pill:active,
+    .theme-pill:active,
+    .btn:active {
+      transform: translateY(1px);
+    }
+
+    .pause-btn:disabled,
+    .ctrl-pill:disabled,
+    .theme-pill:disabled,
+    .btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    /* Main shell */
+    .page-shell {
+      max-width: var(--max-w);
+      margin: 0 auto;
+      padding-inline: var(--pad-x);
+      padding-bottom: 80px;
+    }
+
+    /* Hero */
+    .hero {
+      padding-top: clamp(36px, 4.5vw, 56px);
+      padding-bottom: 32px;
+      border-bottom: 1px solid var(--page-border);
+      display: grid;
+      grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
+      gap: 32px;
+      align-items: end;
+    }
+
+    .hero-title {
+      margin: 0 0 12px 0;
+      font-family: var(--font-display);
+      font-size: clamp(1.9rem, 3.6vw, 2.9rem);
+      font-weight: 800;
+      line-height: 1.08;
+      letter-spacing: -0.035em;
+      color: var(--page-ink);
+      text-wrap: balance;
+      overflow-wrap: break-word;
+      min-width: 0;
+    }
+
+    .hero-desc {
+      margin: 0;
+      max-width: 58ch;
+      font-size: 1rem;
+      color: var(--page-muted);
+    }
+
+    .hero-controls {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      align-items: flex-end;
+    }
+
+    .control-caption {
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--page-muted);
+    }
+
+    .theme-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: flex-end;
+    }
+
+    .theme-pill {
+      appearance: none;
+      border: 1px solid var(--page-border);
+      background-color: var(--page-surface);
+      color: var(--page-ink);
+      padding: 8px 16px;
+      border-radius: var(--radius-pill);
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+      transition: background-color 160ms var(--ease-out), border-color 160ms var(--ease-out), color 160ms var(--ease-out);
+    }
+
+    .theme-pill:hover {
+      border-color: var(--brand-cobalt);
+    }
+
+    .theme-pill[aria-pressed="true"] {
+      background-color: var(--page-ink);
+      border-color: var(--page-ink);
+      color: var(--pure-white);
+    }
+
+    .swatch {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      border: 1px solid var(--subtle-ring);
+      flex-shrink: 0;
+    }
+
+    .swatch-light { background-color: var(--pure-white); }
+    .swatch-dark { background-color: var(--dark-bg); }
+    .swatch-cobalt { background-color: var(--brand-cobalt); }
+    .swatch-paper { background-color: var(--exam-paper); }
+
+    /* 2x2 Showcase Grid */
+    .loader-grid {
+      padding-top: 36px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 28px;
+    }
+
+    .loader-item {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-width: 0;
+    }
+
+    .loader-stage {
+      position: relative;
+      background-color: var(--preview-surface);
+      color: var(--preview-ink);
+      border: 1px solid var(--preview-border);
+      border-radius: var(--radius-lg);
+      min-height: 248px;
+      padding: 32px 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 20px;
+      overflow: hidden;
+      transition: background-color 220ms var(--ease-out), color 220ms var(--ease-out), border-color 220ms var(--ease-out);
+    }
+
+    .stage-aura {
+      position: absolute;
+      width: 168px;
+      height: 168px;
+      border-radius: 50%;
+      background: radial-gradient(circle, var(--preview-aura) 0%, transparent 72%);
+      pointer-events: none;
+      animation: hntnAuraPulse calc(2.2s * var(--speed-mult)) ease-in-out infinite;
+    }
+
+    .loader-figure {
+      position: relative;
+      z-index: 1;
+      width: 96px;
+      height: 96px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .loader-figure svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+      overflow: visible;
+    }
+
+    .stage-status {
+      position: relative;
+      z-index: 1;
+      font-size: 0.92rem;
+      font-weight: 600;
+      color: var(--preview-muted);
+      letter-spacing: -0.01em;
+    }
+
+    /* Real-world mini context strip */
+    .context-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+      border: 1px solid var(--page-border);
+      border-radius: var(--radius-md);
+      background-color: var(--page-surface);
+    }
+
+    .mini-btn-demo {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 16px;
+      border-radius: var(--radius-sm);
+      background-color: var(--btn-spinner-bg);
+      color: var(--btn-spinner-ink);
+      font-size: 0.86rem;
+      font-weight: 600;
+      white-space: nowrap;
+      --logo-primary: var(--btn-spinner-ink);
+      --logo-emerald: var(--btn-spinner-accent);
+      --logo-cutout: var(--btn-spinner-bg);
+      --orbit-track: var(--orbit-track-cobalt);
+    }
+
+    .mini-btn-demo svg {
+      width: 20px;
+      height: 20px;
+      display: block;
+      flex-shrink: 0;
+    }
+
+    .mini-inline-demo {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.82rem;
+      font-weight: 500;
+      color: var(--page-muted);
+      --logo-cutout: var(--page-surface);
+      --logo-primary: var(--brand-cobalt);
+      --logo-emerald: var(--brand-emerald);
+      --orbit-track: var(--orbit-track-light);
+    }
+
+    .mini-inline-demo svg {
+      width: 36px;
+      height: 36px;
+      display: block;
+      flex-shrink: 0;
+    }
+
+    /* Loader metadata & actions */
+    .loader-meta {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .loader-index {
+      font-family: var(--font-display);
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--brand-cobalt);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .loader-tag {
+      font-size: 0.8rem;
+      font-weight: 500;
+      color: var(--page-muted);
+      padding: 4px 12px;
+      border-radius: var(--radius-pill);
+      background-color: var(--page-tone);
+    }
+
+    .loader-title {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 1.38rem;
+      font-weight: 800;
+      line-height: 1.2;
+      letter-spacing: -0.025em;
+      color: var(--page-ink);
+      text-wrap: balance;
+    }
+
+    .loader-desc {
+      margin: 0;
+      font-size: 0.94rem;
+      color: var(--page-muted);
+      max-width: 54ch;
+    }
+
+    .action-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding-top: 4px;
+    }
+
+    .btn {
+      appearance: none;
+      border-radius: var(--radius-sm);
+      padding: 12px 16px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+      transition: background-color 160ms var(--ease-out), border-color 160ms var(--ease-out), color 160ms var(--ease-out);
+    }
+
+    .btn-primary {
+      background-color: var(--brand-cobalt);
+      border: 1px solid var(--brand-cobalt);
+      color: var(--pure-white);
+    }
+
+    .btn-primary:hover {
+      background-color: var(--brand-cobalt-hover);
+      border-color: var(--brand-cobalt-hover);
+    }
+
+    .btn-outline {
+      background-color: var(--page-surface);
+      border: 1px solid var(--page-border);
+      color: var(--page-ink);
+    }
+
+    .btn-outline:hover {
+      border-color: var(--brand-cobalt);
+      color: var(--brand-cobalt);
+    }
+
+    /* Full-screen preloader simulator modal */
+    .fullscreen-sim {
+      position: fixed;
+      inset: 0;
+      z-index: 250;
+      background-color: var(--preview-overlay);
+      color: var(--preview-ink);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 20px;
+      padding: 24px;
+      opacity: 0;
+      pointer-events: none;
+      visibility: hidden;
+      transition: opacity 220ms var(--ease-out), visibility 220ms var(--ease-out);
+      --logo-cutout: var(--preview-surface);
+    }
+
+    .fullscreen-sim .sim-logo-box .stage-aura {
+      width: 180px;
+      height: 180px;
+    }
+
+    #simLogoSlot {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .fullscreen-sim[data-preview-theme="light"] {
+      --logo-cutout: var(--page-bg);
+    }
+
+    .fullscreen-sim[data-preview-theme="dark"] {
+      --logo-cutout: var(--dark-bg);
+    }
+
+    .fullscreen-sim[data-preview-theme="cobalt"] {
+      --logo-cutout: var(--brand-cobalt);
+    }
+
+    .fullscreen-sim[data-preview-theme="paper"] {
+      --logo-cutout: var(--exam-paper);
+    }
+
+    .fullscreen-sim.is-open {
+      opacity: 1;
+      pointer-events: auto;
+      visibility: visible;
+    }
+
+    .sim-logo-box {
+      position: relative;
+      width: 112px;
+      height: 112px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .sim-logo-box svg {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      height: 100%;
+      display: block;
+      overflow: visible;
+    }
+
+    .sim-title {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 1.25rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .sim-status {
+      margin: 0;
+      font-size: 0.94rem;
+      color: var(--preview-muted);
+      min-height: 24px;
+      text-align: center;
+    }
+
+    .sim-close {
+      margin-top: 12px;
+      appearance: none;
+      border: 1px solid var(--preview-border);
+      background-color: var(--preview-surface);
+      color: var(--preview-ink);
+      padding: 12px 20px;
+      border-radius: var(--radius-sm);
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .sim-close:hover {
+      border-color: var(--logo-primary);
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      right: 24px;
+      bottom: 24px;
+      z-index: 320;
+      background-color: var(--toast-bg);
+      color: var(--toast-ink);
+      padding: 12px 16px;
+      border-radius: var(--radius-sm);
+      font-size: 0.88rem;
+      font-weight: 500;
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out);
+    }
+
+    .toast.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* ============================================================
+       4 LOGO 01 LOADING CHOREOGRAPHIES
+       ============================================================ */
+    body.is-paused svg * {
+      animation-play-state: paused !important;
+    }
+
+    body.is-paused .stage-aura {
+      animation-play-state: paused !important;
+    }
+
+    @keyframes hntnAuraPulse {
+      0%, 100% { transform: scale(0.92); opacity: 0.6; }
+      50% { transform: scale(1.12); opacity: 1; }
+    }
+
+    /* 1. Quét nét chấm đúng (Draw-on Checkmark) */
+    .loader-draw .h-bar-left,
+    .loader-draw .h-bar-right {
+      transform-box: fill-box;
+      transform-origin: bottom center;
+    }
+
+    .loader-draw .h-bar-left {
+      animation: hntnBarRiseLeft calc(2.2s * var(--speed-mult)) var(--ease-out) infinite;
+    }
+
+    .loader-draw .h-bar-right {
+      animation: hntnBarRiseRight calc(2.2s * var(--speed-mult)) var(--ease-out) infinite;
+    }
+
+    .loader-draw .h-check-cutout,
+    .loader-draw .h-check-stroke {
+      stroke-dasharray: 100 100;
+      stroke-dashoffset: 100;
+      animation: hntnCheckDraw calc(2.2s * var(--speed-mult)) var(--ease-out) infinite;
+    }
+
+    .loader-draw .h-tip-ripple {
+      transform-box: fill-box;
+      transform-origin: center;
+      opacity: 0;
+      animation: hntnTipRipple calc(2.2s * var(--speed-mult)) var(--ease-out) infinite;
+    }
+
+    @keyframes hntnBarRiseLeft {
+      0% { transform: scaleY(0.2); opacity: 0; }
+      18%, 82% { transform: scaleY(1); opacity: 1; }
+      96%, 100% { transform: scaleY(0.92); opacity: 0; }
+    }
+
+    @keyframes hntnBarRiseRight {
+      0%, 7% { transform: scaleY(0.2); opacity: 0; }
+      25%, 82% { transform: scaleY(1); opacity: 1; }
+      96%, 100% { transform: scaleY(0.92); opacity: 0; }
+    }
+
+    @keyframes hntnCheckDraw {
+      0%, 16% { stroke-dashoffset: 100; opacity: 0; }
+      20% { opacity: 1; }
+      52%, 82% { stroke-dashoffset: 0; opacity: 1; }
+      96%, 100% { stroke-dashoffset: 0; opacity: 0; }
+    }
+
+    @keyframes hntnTipRipple {
+      0%, 49% { transform: scale(0.4); opacity: 0; }
+      54% { opacity: 0.72; }
+      74%, 100% { transform: scale(2.15); opacity: 0; }
+    }
+
+    /* 2. Nhịp bước đồng bộ (100% GPU Transform + Opacity) */
+    .loader-kinetic .h-bar-left,
+    .loader-kinetic .h-bar-right,
+    .loader-kinetic .h-check-group {
+      transform-box: fill-box;
+      transform-origin: center;
+    }
+
+    .loader-kinetic .h-bar-left {
+      animation: hntnKineticLeft calc(1.5s * var(--speed-mult)) var(--ease-spring) infinite;
+    }
+
+    .loader-kinetic .h-bar-right {
+      animation: hntnKineticRight calc(1.5s * var(--speed-mult)) var(--ease-spring) infinite;
+    }
+
+    .loader-kinetic .h-check-group {
+      animation: hntnKineticCheck calc(1.5s * var(--speed-mult)) var(--ease-spring) infinite;
+    }
+
+    @keyframes hntnKineticLeft {
+      0%, 100% { transform: translateY(0) scaleY(1); opacity: 0.92; }
+      18% { transform: translateY(-4px) scaleY(1.04); opacity: 1; }
+      38% { transform: translateY(0) scaleY(1); opacity: 0.92; }
+    }
+
+    @keyframes hntnKineticRight {
+      0%, 12%, 100% { transform: translateY(0) scaleY(1); opacity: 0.92; }
+      30% { transform: translateY(-4px) scaleY(1.05); opacity: 1; }
+      50% { transform: translateY(0) scaleY(1); opacity: 0.92; }
+    }
+
+    @keyframes hntnKineticCheck {
+      0%, 24%, 100% { transform: translateY(0) scale(1); }
+      44% { transform: translateY(-3.5px) scale(1.045); }
+      66% { transform: translateY(0) scale(1); }
+    }
+
+    /* 3. Quỹ đạo quét AI (Orbit Ring) */
+    .loader-orbit .orbit-ring-spin {
+      transform-box: view-box;
+      transform-origin: 32px 32px;
+      animation: hntnOrbitRotate calc(1.8s * var(--speed-mult)) linear infinite;
+    }
+
+    .loader-orbit .orbit-arc {
+      stroke-dasharray: 28 72;
+      animation: hntnOrbitBreath calc(1.8s * var(--speed-mult)) ease-in-out infinite;
+    }
+
+    .loader-orbit .h-check-group {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: hntnOrbitPulse calc(1.8s * var(--speed-mult)) ease-in-out infinite;
+    }
+
+    @keyframes hntnOrbitRotate {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    @keyframes hntnOrbitBreath {
+      0%, 100% { stroke-dasharray: 22 78; }
+      50% { stroke-dasharray: 42 58; }
+    }
+
+    @keyframes hntnOrbitPulse {
+      0%, 100% { transform: scale(1); opacity: 0.9; }
+      50% { transform: scale(1.04); opacity: 1; }
+    }
+
+    /* 4. Dòng chảy dấu tích (Calm Flow Shimmer) */
+    .loader-flow .h-check-flow {
+      stroke-dasharray: 56 100;
+      stroke-dashoffset: 100;
+      animation: hntnFlowGlide calc(1.7s * var(--speed-mult)) linear infinite;
+    }
+
+    .loader-flow .h-check-track {
+      opacity: 0.22;
+    }
+
+    @keyframes hntnFlowGlide {
+      0% { stroke-dashoffset: 100; }
+      100% { stroke-dashoffset: -56; }
+    }
+
+    /* Responsive */
+    @media (max-width: 960px) {
+      .hero {
+        grid-template-columns: minmax(0, 1fr);
+        align-items: start;
+      }
+
+      .hero-controls {
+        align-items: flex-start;
+      }
+
+      .theme-pills {
+        justify-content: flex-start;
+      }
+
+      .topbar-brand svg {
+        width: 28px;
+        height: 28px;
+      }
+
+      .loader-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+
+      .topbar-brand {
+        display: none;
+      }
+    }
+
+    @media (max-width: 600px) {
+      .ctrl-group {
+        display: none;
+      }
+
+      .context-strip {
+        justify-content: flex-start;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      svg *,
+      .stage-aura {
+        animation: none !important;
+      }
+      .loader-draw .h-check-cutout,
+      .loader-draw .h-check-stroke {
+        stroke-dashoffset: 0 !important;
+        opacity: 1 !important;
+      }
+      .loader-draw .h-bar-left,
+      .loader-draw .h-bar-right {
+        transform: scaleY(1) !important;
+        opacity: 1 !important;
+      }
+      .loader-draw .h-tip-ripple {
+        opacity: 0 !important;
+      }
+    }
+  </style>
+</head>
+<body data-preview-theme="light" data-speed="normal">
+  <header class="topbar" id="topbar" data-preview-theme="light" aria-label="Thanh điều khiển hiệu ứng loading">
+    <div class="topbar-inner">
+      <div class="topbar-left">
+        <a href="./index.html" class="back-link">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M19 12H5"></path>
+            <path d="M12 19l-7-7 7-7"></path>
+          </svg>
+          <span>Quay lại bộ logo</span>
+        </a>
+        <div class="topbar-brand">
+          <span id="topbarMiniLogo"></span>
+          <span>Loading Mẫu 01</span>
+        </div>
+      </div>
+
+      <div class="topbar-controls">
+        <div class="ctrl-group" role="group" aria-label="Chọn tốc độ chuyển động">
+          <button type="button" class="ctrl-pill" data-speed-btn="slow" aria-pressed="false">Chậm</button>
+          <button type="button" class="ctrl-pill" data-speed-btn="normal" aria-pressed="true">Chuẩn</button>
+          <button type="button" class="ctrl-pill" data-speed-btn="fast" aria-pressed="false">Nhanh</button>
+        </div>
+        <button type="button" class="pause-btn" id="pauseToggleBtn" aria-pressed="false">Tạm dừng</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="page-shell">
+    <section class="hero" aria-labelledby="pageTitle">
+      <div>
+        <h1 id="pageTitle" class="hero-title">Hiệu ứng tải trang từ logo Mẫu 01</h1>
+        <p class="hero-desc">Bốn chuyển động mượt 60fps từ biểu tượng H dấu tích, sẵn sàng tích hợp vào phòng thi.</p>
+      </div>
+      <div class="hero-controls">
+        <div class="control-caption">Thử nghiệm trên 4 nền thật của website</div>
+        <div class="theme-pills" role="group" aria-label="Chọn nền hiển thị xem trước">
+          <button type="button" class="theme-pill" data-theme="light" aria-pressed="true">
+            <span class="swatch swatch-light" aria-hidden="true"></span>Nền sáng
+          </button>
+          <button type="button" class="theme-pill" data-theme="dark" aria-pressed="false">
+            <span class="swatch swatch-dark" aria-hidden="true"></span>Nền tối
+          </button>
+          <button type="button" class="theme-pill" data-theme="cobalt" aria-pressed="false">
+            <span class="swatch swatch-cobalt" aria-hidden="true"></span>Nền xanh Cobalt
+          </button>
+          <button type="button" class="theme-pill" data-theme="paper" aria-pressed="false">
+            <span class="swatch swatch-paper" aria-hidden="true"></span>Giấy thi kem
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <section class="loader-grid" id="loaderGrid" aria-label="Danh sách 4 kiểu hiệu ứng loading"></section>
+  </main>
+
+  <!-- Full-screen preloader simulator -->
+  <div id="fullscreenSim" class="fullscreen-sim" data-preview-theme="light" role="dialog" aria-modal="true" aria-labelledby="simTitle" aria-hidden="true">
+    <div class="sim-logo-box">
+      <div class="stage-aura" aria-hidden="true"></div>
+      <div id="simLogoSlot"></div>
+    </div>
+    <h2 id="simTitle" class="sim-title">HocNhanhTN</h2>
+    <p id="simStatus" class="sim-status" aria-live="polite">Đang tải dữ liệu phòng thi...</p>
+    <button type="button" id="simCloseBtn" class="sim-close">Đóng mô phỏng</button>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+
+  <script>
+    (function () {
+      const CHECK_PATH = 'M16.5 31 L29 43.5 L53.5 13.5';
+
+      function makeSvg(styleId) {
+        if (styleId === 'orbit') {
+          return `<svg class="loader-orbit" viewBox="-14 -14 92 92" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <circle cx="32" cy="32" r="41" fill="none" stroke="var(--orbit-track)" stroke-width="4.5"/>
+  <g class="orbit-ring-spin">
+    <circle class="orbit-arc" cx="32" cy="32" r="41" fill="none" stroke="var(--logo-emerald)" stroke-width="4.5" stroke-linecap="round" pathLength="100"/>
+  </g>
+  <rect class="h-bar-left" x="9" y="10" width="11.5" height="44" rx="4" fill="var(--logo-primary)"/>
+  <rect class="h-bar-right" x="43.5" y="30" width="11.5" height="24" rx="4" fill="var(--logo-primary)"/>
+  <g class="h-check-group">
+    <path d="${CHECK_PATH}" fill="none" stroke="var(--logo-cutout)" stroke-width="14.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="${CHECK_PATH}" fill="none" stroke="var(--logo-emerald)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>`;
+        }
+
+        if (styleId === 'draw') {
+          return `<svg class="loader-draw" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <rect class="h-bar-left" x="9" y="10" width="11.5" height="44" rx="4" fill="var(--logo-primary)"/>
+  <rect class="h-bar-right" x="43.5" y="30" width="11.5" height="24" rx="4" fill="var(--logo-primary)"/>
+  <path class="h-check-cutout" d="${CHECK_PATH}" pathLength="100" fill="none" stroke="var(--logo-cutout)" stroke-width="14.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path class="h-check-stroke" d="${CHECK_PATH}" pathLength="100" fill="none" stroke="var(--logo-emerald)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle class="h-tip-ripple" cx="53.5" cy="13.5" r="5" fill="none" stroke="var(--logo-emerald)" stroke-width="2.6"/>
+</svg>`;
+        }
+
+        if (styleId === 'kinetic') {
+          return `<svg class="loader-kinetic" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <rect class="h-bar-left" x="9" y="10" width="11.5" height="44" rx="4" fill="var(--logo-primary)"/>
+  <rect class="h-bar-right" x="43.5" y="30" width="11.5" height="24" rx="4" fill="var(--logo-primary)"/>
+  <g class="h-check-group">
+    <path d="${CHECK_PATH}" fill="none" stroke="var(--logo-cutout)" stroke-width="14.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="${CHECK_PATH}" fill="none" stroke="var(--logo-emerald)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>`;
+        }
+
+        return `<svg class="loader-flow" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <rect x="9" y="10" width="11.5" height="44" rx="4" fill="var(--logo-primary)"/>
+  <rect x="43.5" y="30" width="11.5" height="24" rx="4" fill="var(--logo-primary)"/>
+  <path d="${CHECK_PATH}" fill="none" stroke="var(--logo-cutout)" stroke-width="14.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path class="h-check-track" d="${CHECK_PATH}" fill="none" stroke="var(--logo-emerald)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+  <path class="h-check-flow" d="${CHECK_PATH}" pathLength="100" fill="none" stroke="var(--logo-emerald)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>`;
+      }
+
+      const STYLES = [
+        {
+          id: 'draw',
+          num: '01',
+          tag: 'Khuyên dùng cho màn hình tải trang',
+          title: 'Quét nét chấm đúng',
+          status: 'Đang tải phòng thi...',
+          btnText: 'Đang khởi tạo...',
+          desc: 'Hai trụ chữ H dựng lên tuần tự, ngay sau đó dấu tích xanh lục tự vẽ trọn nét và lan một vòng xác nhận nhẹ ở đầu mũi.',
+          cssSnippet: `.loader-draw .h-bar-left, .loader-draw .h-bar-right { transform-box: fill-box; transform-origin: bottom center; }
+.loader-draw .h-bar-left { animation: hntnBarRiseLeft 2.2s cubic-bezier(0.22,1,0.36,1) infinite; }
+.loader-draw .h-bar-right { animation: hntnBarRiseRight 2.2s cubic-bezier(0.22,1,0.36,1) infinite; }
+.loader-draw .h-check-cutout, .loader-draw .h-check-stroke { stroke-dasharray: 100 100; stroke-dashoffset: 100; animation: hntnCheckDraw 2.2s cubic-bezier(0.22,1,0.36,1) infinite; }
+.loader-draw .h-tip-ripple { transform-box: fill-box; transform-origin: center; opacity: 0; animation: hntnTipRipple 2.2s cubic-bezier(0.22,1,0.36,1) infinite; }
+@keyframes hntnBarRiseLeft { 0% { transform: scaleY(0.2); opacity: 0; } 18%, 82% { transform: scaleY(1); opacity: 1; } 96%, 100% { transform: scaleY(0.92); opacity: 0; } }
+@keyframes hntnBarRiseRight { 0%, 7% { transform: scaleY(0.2); opacity: 0; } 25%, 82% { transform: scaleY(1); opacity: 1; } 96%, 100% { transform: scaleY(0.92); opacity: 0; } }
+@keyframes hntnCheckDraw { 0%, 16% { stroke-dashoffset: 100; opacity: 0; } 20% { opacity: 1; } 52%, 82% { stroke-dashoffset: 0; opacity: 1; } 96%, 100% { stroke-dashoffset: 0; opacity: 0; } }
+@keyframes hntnTipRipple { 0%, 49% { transform: scale(0.4); opacity: 0; } 54% { opacity: 0.72; } 74%, 100% { transform: scale(2.15); opacity: 0; } }`
+        },
+        {
+          id: 'kinetic',
+          num: '02',
+          tag: 'Thuần GPU transform · hợp nút bấm',
+          title: 'Nhịp bước đồng bộ',
+          status: 'Đang lưu đáp án...',
+          btnText: 'Đang lưu...',
+          desc: 'Chỉ dùng transform và opacity nên siêu nhẹ, không tốn chi phí vẽ lại SVG. Vẫn rất rõ và gọn ngay cả khi đặt trong nút 20px.',
+          cssSnippet: `.loader-kinetic .h-bar-left, .loader-kinetic .h-bar-right, .loader-kinetic .h-check-group { transform-box: fill-box; transform-origin: center; }
+.loader-kinetic .h-bar-left { animation: hntnKineticLeft 1.5s cubic-bezier(0.34,1.4,0.64,1) infinite; }
+.loader-kinetic .h-bar-right { animation: hntnKineticRight 1.5s cubic-bezier(0.34,1.4,0.64,1) infinite; }
+.loader-kinetic .h-check-group { animation: hntnKineticCheck 1.5s cubic-bezier(0.34,1.4,0.64,1) infinite; }
+@keyframes hntnKineticLeft { 0%, 100% { transform: translateY(0) scaleY(1); opacity: .92; } 18% { transform: translateY(-4px) scaleY(1.04); opacity: 1; } 38% { transform: translateY(0) scaleY(1); opacity: .92; } }
+@keyframes hntnKineticRight { 0%, 12%, 100% { transform: translateY(0) scaleY(1); opacity: .92; } 30% { transform: translateY(-4px) scaleY(1.05); opacity: 1; } 50% { transform: translateY(0) scaleY(1); opacity: .92; } }
+@keyframes hntnKineticCheck { 0%, 24%, 100% { transform: translateY(0) scale(1); } 44% { transform: translateY(-3.5px) scale(1.045); } 66% { transform: translateY(0) scale(1); } }`
+        },
+        {
+          id: 'orbit',
+          num: '03',
+          tag: 'Hợp bước AI số hóa Word/PDF',
+          title: 'Quỹ đạo quét AI',
+          status: 'Đang số hóa đề Word/PDF...',
+          btnText: 'Đang phân tích...',
+          desc: 'Vòng cung xanh lục co giãn và xoay đều quanh biểu tượng H dấu tích, truyền cảm giác hệ thống đang quét và nhận diện công thức liên tục.',
+          cssSnippet: `.loader-orbit .orbit-ring-spin { transform-box: view-box; transform-origin: 32px 32px; animation: hntnOrbitRotate 1.8s linear infinite; }
+.loader-orbit .orbit-arc { stroke-dasharray: 28 72; animation: hntnOrbitBreath 1.8s ease-in-out infinite; }
+.loader-orbit .h-check-group { transform-box: fill-box; transform-origin: center; animation: hntnOrbitPulse 1.8s ease-in-out infinite; }
+@keyframes hntnOrbitRotate { to { transform: rotate(360deg); } }
+@keyframes hntnOrbitBreath { 0%, 100% { stroke-dasharray: 22 78; } 50% { stroke-dasharray: 42 58; } }
+@keyframes hntnOrbitPulse { 0%, 100% { transform: scale(1); opacity: .9; } 50% { transform: scale(1.04); opacity: 1; } }`
+        },
+        {
+          id: 'flow',
+          num: '04',
+          tag: 'Dịu mắt · hợp màn hình chờ thi',
+          title: 'Dòng chảy dấu tích',
+          status: 'Đang đồng bộ câu hỏi...',
+          btnText: 'Đang đồng bộ...',
+          desc: 'Hai trụ chữ H giữ yên hoàn toàn để không gây mỏi mắt cho thí sinh, chỉ có vệt xanh lục mượt mà trượt liên tục theo nét dấu tích.',
+          cssSnippet: `.loader-flow .h-check-track { opacity: 0.22; }
+.loader-flow .h-check-flow { stroke-dasharray: 56 100; stroke-dashoffset: 100; animation: hntnFlowGlide 1.7s linear infinite; }
+@keyframes hntnFlowGlide { 0% { stroke-dashoffset: 100; } 100% { stroke-dashoffset: -56; } }`
+        }
+      ];
+
+      const SIM_STEPS = [
+        'Đang tải dữ liệu phòng thi...',
+        'Đang khởi tạo công thức Toán học...',
+        'Đang kiểm tra kết nối và đồng bộ đáp án...',
+        'Sẵn sàng vào bài làm'
+      ];
+
+      const grid = document.getElementById('loaderGrid');
+      const topbar = document.getElementById('topbar');
+      const topbarMiniLogo = document.getElementById('topbarMiniLogo');
+      const pauseToggleBtn = document.getElementById('pauseToggleBtn');
+      const fullscreenSim = document.getElementById('fullscreenSim');
+      const simLogoSlot = document.getElementById('simLogoSlot');
+      const simStatus = document.getElementById('simStatus');
+      const simCloseBtn = document.getElementById('simCloseBtn');
+      const toastEl = document.getElementById('toast');
+
+      let toastTimer = null;
+      let simInterval = null;
+      let lastTrigger = null;
+
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('is-visible');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () {
+          toastEl.classList.remove('is-visible');
+        }, 2400);
+      }
+
+      function buildSnippet(style) {
+        return `<style>
+:root { --logo-primary: #1d4ed8; --logo-emerald: #059669; --logo-cutout: #fcfcfd; --orbit-track: rgba(29,78,216,0.16); }
+${style.cssSnippet}
+@media (prefers-reduced-motion: reduce) { svg * { animation: none !important; } }
+</style>
+${makeSvg(style.id)}`;
+      }
+
+      async function copySnippet(style) {
+        const text = buildSnippet(style);
+        try {
+          if (navigator.clipboard && window.isSecureContext) {
+            await navigator.clipboard.writeText(text);
+          } else {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.setAttribute('readonly', '');
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+          }
+          showToast('Đã sao chép mã: ' + style.title);
+        } catch (err) {
+          showToast('Không thể sao chép tự động, vui lòng thử lại.');
+        }
+      }
+
+      function renderGrid() {
+        grid.innerHTML = STYLES.map(function (s) {
+          return `
+      <article class="loader-item" aria-labelledby="title-${s.id}">
+        <div class="loader-stage">
+          <div class="stage-aura" aria-hidden="true"></div>
+          <div class="loader-figure">${makeSvg(s.id)}</div>
+          <div class="stage-status">${s.status}</div>
+        </div>
+
+        <div class="context-strip">
+          <span class="mini-btn-demo">
+            ${makeSvg(s.id)}
+            <span>${s.btnText}</span>
+          </span>
+          <span class="mini-inline-demo">
+            ${makeSvg(s.id)}
+            <span>Cỡ 36px</span>
+          </span>
+        </div>
+
+        <div class="loader-meta">
+          <span class="loader-index">Kiểu ${s.num}</span>
+          <span class="loader-tag">${s.tag}</span>
+        </div>
+        <h2 id="title-${s.id}" class="loader-title">${s.title}</h2>
+        <p class="loader-desc">${s.desc}</p>
+        <div class="action-row">
+          <button type="button" class="btn btn-primary" data-open-sim="${s.id}">Xem toàn màn hình</button>
+          <button type="button" class="btn btn-outline" data-copy-style="${s.id}">Sao chép mã HTML/CSS</button>
+        </div>
+      </article>`;
+        }).join('');
+      }
+
+      function openSimulator(styleId, triggerEl) {
+        lastTrigger = triggerEl || null;
+        simLogoSlot.innerHTML = makeSvg(styleId);
+        let idx = 0;
+        simStatus.textContent = SIM_STEPS[idx];
+        clearInterval(simInterval);
+        simInterval = setInterval(function () {
+          idx = (idx + 1) % SIM_STEPS.length;
+          simStatus.textContent = SIM_STEPS[idx];
+        }, 1900);
+        fullscreenSim.classList.add('is-open');
+        fullscreenSim.setAttribute('aria-hidden', 'false');
+        simCloseBtn.focus();
+      }
+
+      function closeSimulator() {
+        fullscreenSim.classList.remove('is-open');
+        fullscreenSim.setAttribute('aria-hidden', 'true');
+        clearInterval(simInterval);
+        if (lastTrigger) lastTrigger.focus();
+      }
+
+      // Theme switching
+      document.querySelectorAll('.theme-pill[data-theme]').forEach(function (pill) {
+        pill.addEventListener('click', function () {
+          const theme = pill.getAttribute('data-theme');
+          document.body.setAttribute('data-preview-theme', theme);
+          topbar.setAttribute('data-preview-theme', theme);
+          fullscreenSim.setAttribute('data-preview-theme', theme);
+          document.querySelectorAll('.theme-pill[data-theme]').forEach(function (other) {
+            other.setAttribute('aria-pressed', other === pill ? 'true' : 'false');
+          });
+        });
+      });
+
+      // Speed switching
+      document.querySelectorAll('[data-speed-btn]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          const speed = btn.getAttribute('data-speed-btn');
+          document.body.setAttribute('data-speed', speed);
+          document.querySelectorAll('[data-speed-btn]').forEach(function (other) {
+            other.setAttribute('aria-pressed', other === btn ? 'true' : 'false');
+          });
+        });
+      });
+
+      // Pause toggle
+      pauseToggleBtn.addEventListener('click', function () {
+        const paused = document.body.classList.toggle('is-paused');
+        pauseToggleBtn.setAttribute('aria-pressed', paused ? 'true' : 'false');
+        pauseToggleBtn.textContent = paused ? 'Chạy tiếp' : 'Tạm dừng';
+      });
+
+      // Grid actions
+      document.addEventListener('click', function (e) {
+        const simBtn = e.target.closest('[data-open-sim]');
+        if (simBtn) {
+          openSimulator(simBtn.getAttribute('data-open-sim'), simBtn);
+          return;
+        }
+        const copyBtn = e.target.closest('[data-copy-style]');
+        if (copyBtn) {
+          const st = STYLES.find(function (x) { return x.id === copyBtn.getAttribute('data-copy-style'); });
+          if (st) copySnippet(st);
+        }
+      });
+
+      simCloseBtn.addEventListener('click', closeSimulator);
+      fullscreenSim.addEventListener('click', function (e) {
+        if (e.target === fullscreenSim) closeSimulator();
+      });
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && fullscreenSim.classList.contains('is-open')) {
+          closeSimulator();
+        }
+      });
+
+      topbarMiniLogo.innerHTML = makeSvg('draw');
+      renderGrid();
+    })();
+  </script>
+</body>
+</html>

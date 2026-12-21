@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Biểu tượng HocNhanhTN mẫu lưới phiếu trắc nghiệm">
+  <circle cx="19" cy="19" r="9.5" fill="none" stroke="#090d16" stroke-width="4.2"/>
+  <circle cx="19" cy="45" r="9.5" fill="none" stroke="#090d16" stroke-width="4.2"/>
+  <circle cx="45" cy="45" r="9.5" fill="none" stroke="#090d16" stroke-width="4.2"/>
+  <circle cx="45" cy="19" r="12" fill="#1d4ed8"/>
+  <path d="M39.5 19.2 L43.3 23 L50.8 15.2" fill="none" stroke="#ffffff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

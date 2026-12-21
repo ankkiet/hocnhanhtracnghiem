@@ -4,11 +4,19 @@ import unittest
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
+from datetime import timedelta
+
 from fastapi.testclient import TestClient
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
-from core.security import create_access_token
+from app.config.settings import settings
+from core.security import (
+    ACCESS_TOKEN_EXPIRE_DAYS,
+    REFRESH_TOKEN_EXPIRE_DAYS,
+    create_access_token,
+    get_user_from_token,
+)
 from core.state import QUIZ_CACHE, USER_CACHE
 from main import app
 
@@ -189,6 +197,90 @@ class TestAuthAndExamLoginFixes(unittest.TestCase):
             self.assertEqual(r_start_ok.status_code, 200)
             self.assertEqual(r_start_ok.json()["status"], "success")
 
+    def test_refresh_token_lifetime_exceeds_access_token(self):
+        """Refresh Token phải có thời hạn mặc định dài hơn hoặc bằng Access Token."""
+        self.assertGreaterEqual(REFRESH_TOKEN_EXPIRE_DAYS, ACCESS_TOKEN_EXPIRE_DAYS)
+        self.assertGreaterEqual(settings.REFRESH_TOKEN_EXPIRE_DAYS, ACCESS_TOKEN_EXPIRE_DAYS)
+
+    def test_get_user_from_token_skips_firestore_for_invalid_jwt(self):
+        """JWT hết hạn hoặc sai chữ ký phải trả về None ngay mà không tốn lượt đọc Firestore."""
+        mock_db = MagicMock()
+        expired_jwt = create_access_token(
+            {"sub": "stu_exp_1", "role": "student"},
+            expires_delta=timedelta(seconds=-10),
+        )
+        self.assertIsNone(get_user_from_token(expired_jwt, mock_db))
+        self.assertIsNone(get_user_from_token("invalid.jwt.signature", mock_db))
+        mock_db.collection.assert_not_called()
+
+    def test_get_user_from_token_preserves_legacy_doc_id_lookup(self):
+        """Token cũ dạng Firestore document ID (không phải JWT) vẫn tra cứu được trong users."""
+        mock_db = MagicMock()
+        legacy_doc = MagicMock()
+        legacy_doc.exists = True
+        legacy_doc.id = "legacy_uid_123"
+        legacy_doc.to_dict.return_value = {
+            "username": "legacy@example.com",
+            "role": "student",
+            "status": "approved",
+        }
+        mock_db.collection.return_value.document.return_value.get.return_value = legacy_doc
+
+        user = get_user_from_token("legacy_uid_123", mock_db)
+        self.assertIsNotNone(user)
+        self.assertEqual(user["id"], "legacy_uid_123")
+        mock_db.collection.assert_called_with("users")
+        mock_db.collection.return_value.document.assert_called_with("legacy_uid_123")
+
+    @patch("app.services.auth_service._get_db")
+    def test_check_approval_and_update_profile_return_refresh_token(self, mock_get_db):
+        """check_approval_status và update_user_profile đều phải trả về refresh_token."""
+        mock_db = MagicMock()
+        mock_get_db.return_value = mock_db
+
+        user_doc = MagicMock()
+        user_doc.exists = True
+        user_doc.id = "u_prof_1"
+        user_doc.to_dict.return_value = {
+            "email": "prof@example.com",
+            "username": "prof@example.com",
+            "role": "student",
+            "status": "approved",
+            "full_name": "Nguyễn Thị C",
+            "class_name": "12A2",
+            "school": "THPT B",
+            "phone": "0900000001",
+        }
+        mock_db.collection.return_value.document.return_value.get.return_value = user_doc
+
+        res_approval = self.client.get("/api/auth/check_approval_status?user_id=u_prof_1")
+        self.assertEqual(res_approval.status_code, 200)
+        approval_data = res_approval.json()
+        self.assertTrue(approval_data.get("token"))
+        self.assertEqual(approval_data.get("access_token"), approval_data.get("token"))
+        self.assertTrue(approval_data.get("refresh_token"))
+
+        valid_token = create_access_token({
+            "sub": "u_prof_1",
+            "username": "prof@example.com",
+            "role": "student",
+            "full_name": "Nguyễn Thị C",
+        })
+        res_upd = self.client.post(
+            "/api/auth/update_profile",
+            json={
+                "token": valid_token,
+                "full_name": "Nguyễn Thị C",
+                "class_name": "12A3",
+                "school": "THPT B",
+                "phone": "0900000001",
+            },
+        )
+        self.assertEqual(res_upd.status_code, 200)
+        upd_data = res_upd.json()
+        self.assertTrue(upd_data.get("token"))
+        self.assertTrue(upd_data.get("refresh_token"))
+
     def test_frontend_auth_modal_css_and_js_fixes_synced(self):
         """Kiểm tra CSS modal tab, cache-buster và các hàm xử lý đăng nhập trong script đã đồng bộ."""
         index_html = Path("templates/index.html").read_text(encoding="utf-8")
@@ -208,20 +300,30 @@ class TestAuthAndExamLoginFixes(unittest.TestCase):
 
         for required_symbol in (
             "function persistAuthSession(",
+            "function syncAuthVarsFromStorage(",
+            "function getLatestAuthToken(",
+            "function isJwtTokenExpired(",
             "async function tryRefreshAuthToken(",
+            "async function ensureFreshAuthToken(",
             "async function syncExamUserProfileFromServer(",
             "async function refreshExamStateAfterLogin(",
             "isExamAuthModalOpen",
             "keepExamAuthModal",
             "_examAuthPopupInProgress",
+            "_pendingExamSubmitAfterLogin",
         ):
             self.assertIn(required_symbol, src)
 
         for min_symbol in (
             "persistAuthSession",
+            "syncAuthVarsFromStorage",
+            "getLatestAuthToken",
+            "isJwtTokenExpired",
             "tryRefreshAuthToken",
+            "ensureFreshAuthToken",
             "syncExamUserProfileFromServer",
             "refreshExamStateAfterLogin",
             "_examAuthPopupInProgress",
+            "_pendingExamSubmitAfterLogin",
         ):
             self.assertIn(min_symbol, js_min)

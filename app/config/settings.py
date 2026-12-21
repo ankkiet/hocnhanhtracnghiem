@@ -83,7 +83,7 @@ class Settings:
     SECRET_KEY: str = os.getenv("SECRET_KEY", "hocnhanhtracnghiem-super-secret-key-2026-production")
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "43200"))  # 30 days
-    REFRESH_TOKEN_EXPIRE_DAYS: int = int(os.getenv("REFRESH_TOKEN_EXPIRE_DAYS", "14"))
+    REFRESH_TOKEN_EXPIRE_DAYS: int = int(os.getenv("REFRESH_TOKEN_EXPIRE_DAYS", "90"))
 
     # External services credentials
     GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "")

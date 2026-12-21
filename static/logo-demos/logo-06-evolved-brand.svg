@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Biểu tượng HocNhanhTN bản cải tiến tông xanh thiên thanh">
+  <path d="M32 5 L46.5 11 L32 17 L17.5 11 Z" fill="#1d4ed8"/>
+  <path d="M24 15.8 L32 19.1 L40 15.8 V19.2 C40 20.6 36.4 22 32 22 C27.6 22 24 20.6 24 19.2 Z" fill="#0ea5e9"/>
+  <path d="M8.5 24 V47.5 C8.5 50.2 10.6 52 13.4 52 C21.5 52 27.5 53.6 32 57.5 C36.5 53.6 42.5 52 50.6 52 C53.4 52 55.5 50.2 55.5 47.5 V29.5" fill="none" stroke="#1d4ed8" stroke-width="4.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="17" y="23.5" width="7.2" height="23.5" rx="2.6" fill="#1d4ed8"/>
+  <rect x="39.8" y="34" width="7.2" height="13" rx="2.6" fill="#1d4ed8"/>
+  <path d="M21.5 34.5 L31.5 43.2 L50.5 19.5" fill="none" stroke="#fcfcfd" stroke-width="10.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M21.5 34.5 L31.5 43.2 L50.5 19.5" fill="none" stroke="#0ea5e9" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M55.5 6 C55.9 9.5 57.5 11.1 61 11.5 C57.5 11.9 55.9 13.5 55.5 17 C55.1 13.5 53.5 11.9 50 11.5 C53.5 11.1 55.1 9.5 55.5 6 Z" fill="#0ea5e9"/>
+</svg>
