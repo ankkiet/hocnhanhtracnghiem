@@ -874,8 +874,15 @@
 
         activeQuestions.forEach((q, idx) => {
             let groupTitle = (q.group_title || '').trim();
-            // Lọc sạch toàn bộ thẻ HTML thừa/vỡ như </B>, <B>, <b>, vv. khỏi tiêu đề nhóm
-            groupTitle = groupTitle.replace(/<\/?[^>]+(>|$)/gi, ' ').replace(/\s+/g, ' ').trim();
+            // Lọc sạch toàn bộ thẻ HTML định dạng thừa như </B>, <B>, <b> khỏi tiêu đề nhóm và giải mã entity trước khi escapeHtml
+            groupTitle = groupTitle.replace(/<\/?(?:b|strong|i|em|u|s|strike|del|sub|sup|mark|code|pre|span|font|br|p|div)\b[^>]*>/gi, ' ')
+                .replace(/&lt;/gi, '<')
+                .replace(/&gt;/gi, '>')
+                .replace(/&quot;/gi, '"')
+                .replace(/&#0?39;/gi, "'")
+                .replace(/&nbsp;/gi, ' ')
+                .replace(/&amp;/gi, '&')
+                .replace(/\s+/g, ' ').trim();
             if (groupTitle && groupTitle !== currentGroup) {
                 currentGroup = groupTitle;
                 html += `<div class="paper-part-header">${escapeHtml(groupTitle)}</div>`;
@@ -1188,9 +1195,29 @@
         return sNoStar.slice(0, 3);
     }
 
+    function escapeUnknownExportTags(html) {
+        if (!html || !html.includes('<')) return html;
+        const allowed = new Set([
+            'b', 'strong', 'i', 'em', 'u', 's', 'strike', 'del',
+            'sub', 'sup', 'mark', 'code', 'pre', 'span', 'font',
+            'br', 'img', 'table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td',
+            'col', 'colgroup', 'caption'
+        ]);
+        return html.replace(/<(\/?)(!--[\s\S]*?--!?>|!DOCTYPE(?:\s[^<>]*)?|[a-zA-Z][a-zA-Z0-9:-]*((?:\s[^<>]*)?\/?)?)>/gi, (match, slash, body) => {
+            if (!body) return match;
+            if (body.startsWith('!--') || /^!DOCTYPE\b/i.test(body)) {
+                return match.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            }
+            const tagMatch = body.match(/^([a-zA-Z][a-zA-Z0-9:-]*)/);
+            const tagName = tagMatch ? tagMatch[1].toLowerCase() : '';
+            if (allowed.has(tagName)) return match;
+            return match.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        });
+    }
+
     function formatText(text) {
         if (!text) return "";
-        let s = String(text);
+        let s = escapeUnknownExportTags(String(text));
         s = s.replace(/\n/g, '<br>');
         return s;
     }

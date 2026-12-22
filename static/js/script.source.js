@@ -1197,8 +1197,27 @@ function formatRichContent(content) {
     let str = String(content).trim();
     if (!str) return '';
 
-    // 0. Nếu chuỗi đã từng bị escape trước đó (vd: &lt;b&gt;, &lt;img ...&gt;), khôi phục lại các thẻ an toàn
-    str = str.replace(/&lt;(\/?(?:b|strong|i|em|u|s|sub|sup|span|mark|font|p|div|br|img|table|thead|tbody|tfoot|tr|th|td))\b([^&]*)&gt;/gi, '<$1$2>');
+    // 0. Bảo vệ khối mã nguồn <pre><code>...</code></pre>, <code>...</code> và <pre>...</pre> (escape an toàn nếu bên trong còn thẻ thô)
+    // Tuyệt đối KHÔNG giải mã ngược &lt;b&gt;, &lt;p&gt;, &lt;table&gt;... thành thẻ HTML thật để giữ nguyên đề Tin học
+    const codeBlocks = [];
+    str = str.replace(/<pre\b[^>]*>\s*<code\b[^>]*>([\s\S]*?)<\/code>\s*<\/pre>/gi, (m, inner) => {
+        const safeInner = inner.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        codeBlocks.push(`<pre><code>${safeInner}</code></pre>`);
+        return `\uFFF0CODE${codeBlocks.length - 1}\uFFF1`;
+    });
+    str = str.replace(/<(code|pre)\b[^>]*>([\s\S]*?)<\/\1>/gi, (m, tagName, inner) => {
+        const lowerTag = tagName.toLowerCase();
+        const safeInner = inner.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        codeBlocks.push(`<${lowerTag}>${safeInner}</${lowerTag}>`);
+        return `\uFFF0CODE${codeBlocks.length - 1}\uFFF1`;
+    });
+
+    // 0.5. Bảo vệ thẻ HTML dạng entity (vd: &lt;H1&gt;, &lt;div id="x1"&gt;, &lt;img src="a_1.png"&gt;) để không bị hỏng bởi regex hóa học/chỉ số dưới/markdown
+    const entityTagBlocks = [];
+    str = str.replace(/&lt;\/?(?:!--|!DOCTYPE|[a-zA-Z][a-zA-Z0-9:-]*)(?:\s(?:(?!&lt;|&gt;)[^\r\n])*?)?\/?&gt;/g, (m) => {
+        entityTagBlocks.push(m);
+        return `\uFFF0ETAG${entityTagBlocks.length - 1}\uFFF1`;
+    });
 
     // 1. Bảo vệ toàn bộ công thức toán LaTeX ($$...$$, \[...\], \(...\), $...$)
     const mathBlocks = [];
@@ -1346,6 +1365,12 @@ function formatRichContent(content) {
     unitBlocks.forEach((unit, idx) => {
         str = str.split(`\uFFF0UNIT${idx}\uFFF1`).join(unit);
     });
+    for (let idx = entityTagBlocks.length - 1; idx >= 0; idx--) {
+        str = str.split(`\uFFF0ETAG${idx}\uFFF1`).join(entityTagBlocks[idx]);
+    }
+    for (let idx = codeBlocks.length - 1; idx >= 0; idx--) {
+        str = str.split(`\uFFF0CODE${idx}\uFFF1`).join(codeBlocks[idx]);
+    }
 
     // 9.5. Dọn dẹp khoảng trắng thừa giữa chữ cái và thẻ sub/sup
     str = str.replace(/<sub>\s*([^<]+?)\s*<\/sub>/gi, '<sub>$1</sub>');
@@ -11863,7 +11888,7 @@ function cleanEditorClosingTags(text) {
         .trim();
     if (!s || !s.includes('<')) return s;
 
-    const inlineTagRe = /<(\/?)(b|strong|i|em|u|s|sub|sup|mark|span|font)\b([^>]*)>/gi;
+    const inlineTagRe = /<(\/?)(b|strong|i|em|u|s|sub|sup|mark|span|font|code)\b([^>]*)>/gi;
     const stack = [];
     let out = '';
     let lastPos = 0;
@@ -11902,7 +11927,7 @@ function cleanEditorClosingTags(text) {
     }
 
     for (let pass = 0; pass < 2; pass++) {
-        out = out.replace(/<(b|strong|i|em|u|s|mark|span|font)\b[^>]*>\s*<\/\1>/gi, '');
+        out = out.replace(/<(b|strong|i|em|u|s|mark|span|font|code)\b[^>]*>\s*<\/\1>/gi, '');
     }
     return out.trim();
 }
@@ -11912,6 +11937,25 @@ function parseEditorText(text, existingData = null) {
     let restoredText = text;
     for (let key in globalEditorImageStorage) {
         restoredText = restoredText.split(key).join(globalEditorImageStorage[key]);
+    }
+    // Escape các thẻ HTML lạ (ngoài danh sách định dạng/media hợp lệ) để đề Tin học trên trình soạn thảo phụ trong index.html không bị mất thẻ
+    const _safeInlineTags = new Set([
+        'b', 'strong', 'i', 'em', 'u', 's', 'strike', 'del',
+        'sub', 'sup', 'mark', 'code', 'pre', 'span', 'font',
+        'br', 'img', 'table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td',
+        'col', 'colgroup', 'caption'
+    ]);
+    if (restoredText && restoredText.includes('<')) {
+        restoredText = restoredText.replace(/<(\/?)(!--[\s\S]*?--!?>|!DOCTYPE(?:\s[^<>]*)?|[a-zA-Z][a-zA-Z0-9:-]*((?:\s[^<>]*)?\/?)?)>/gi, (match, slash, body) => {
+            if (!body) return match;
+            if (body.startsWith('!--') || /^!DOCTYPE\b/i.test(body)) {
+                return match.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            }
+            const tagMatch = body.match(/^([a-zA-Z][a-zA-Z0-9:-]*)/);
+            const tagName = tagMatch ? tagMatch[1].toLowerCase() : '';
+            if (_safeInlineTags.has(tagName)) return match;
+            return match.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        });
     }
 
     // Nhận diện dòng Câu hỏi (Câu 1:, Câu 1., Bài 1:, Q1:, vv.) miễn nhiễm hoàn toàn với các thẻ HTML bao ngoài
@@ -12968,7 +13012,19 @@ function normalizeOptionCompareText(s) {
         return ` [img:${val}] `;
     });
     t = t.replace(/\{\{HNTN_IMG_\d+\}\}|\[IMG_\d+\]/gi, m => ` [${m.toLowerCase()}] `);
+    const decodeEnt = (str) => String(str || '')
+        .replace(/&lt;/gi, '<')
+        .replace(/&gt;/gi, '>')
+        .replace(/&quot;/gi, '"')
+        .replace(/&#0?39;/gi, "'")
+        .replace(/&nbsp;/gi, ' ')
+        .replace(/&amp;/gi, '&');
+    const rawBeforeStrip = t;
     t = t.replace(/<[^>]+>/g, '');
+    if (!t.trim() && rawBeforeStrip.trim()) {
+        t = rawBeforeStrip;
+    }
+    t = decodeEnt(t);
     t = t.replace(/\\\(|\\\)|[\$]/g, '');
     t = t.replace(/[−–—]/g, '-');
     t = t.replace(/[\u00a0\u200b\s]+/g, ' ');
@@ -15459,10 +15515,31 @@ function setAIQuickPrompt(text) {
 // 1. So khớp thông minh câu trả lời ngắn chuẩn Bộ GD&ĐT
 function evaluateShortAnswerJS(userAns, correctAns) {
     if (userAns === null || userAns === undefined || correctAns === null || correctAns === undefined) return false;
+    const decodeEntities = (str) => String(str || '')
+        .replace(/&lt;/gi, '<')
+        .replace(/&gt;/gi, '>')
+        .replace(/&quot;/gi, '"')
+        .replace(/&#0?39;/gi, "'")
+        .replace(/&nbsp;/gi, ' ')
+        .replace(/&amp;/gi, '&');
+
     const cStr = String(correctAns || '').trim();
-    if (cStr.includes('|') || (cStr.includes(';') && !/\d+;\d+/.test(cStr))) {
-        const cands = cStr.split(/[|;]/).map(p => p.trim()).filter(Boolean);
+    // Bảo vệ các HTML entity (&lt;, &gt;, &amp;, &quot;, &#...;) trước khi kiểm tra tách dấu ';'
+    const cForSplit = cStr.replace(/&(?:lt|gt|amp|quot|nbsp|#\d+|#x[0-9a-fA-F]+);/gi, (m) => m.slice(0, -1) + '\uFFF2');
+    if (cForSplit.includes('|') || (cForSplit.includes(';') && !/\d+;\d+/.test(cForSplit))) {
+        const cands = cForSplit.split(/[|;]/).map(p => p.replace(/\uFFF2/g, ';').trim()).filter(Boolean);
         return cands.some(cand => evaluateShortAnswerJS(userAns, cand));
+    }
+
+    // So khớp nguyên văn cho đáp án chứa thẻ HTML / mã nguồn (ví dụ: <br>, <b>Hello</b>, <code>&lt;table&gt;</code>)
+    const uRaw = String(userAns || '').trim();
+    const cUnwrapped = cStr.replace(/^<code\b[^>]*>([\s\S]*?)<\/code>$/i, '$1').trim();
+    const isHtmlOrCodeAnswer = /<[a-zA-Z\/!][^>]*>/.test(uRaw) || /&lt;\/?[a-zA-Z!]/i.test(cUnwrapped) || /^<code\b/i.test(cStr);
+    if (isHtmlOrCodeAnswer) {
+        const normLit = (s) => decodeEntities(s).replace(/[\u00a0\u200b\s]+/g, ' ').trim().toLowerCase();
+        const uLit = normLit(uRaw);
+        const cLit = normLit(cUnwrapped);
+        return Boolean(uLit && cLit && uLit === cLit);
     }
 
     function clean(s) {

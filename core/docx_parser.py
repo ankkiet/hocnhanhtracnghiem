@@ -369,20 +369,55 @@ def replace_placeholders(data, mapping):
 
 
 
+def _unescape_plain_text_segment(seg: str) -> str:
+    """Giải mã thực thể so sánh thuần (x &lt; 5, GD&amp;ĐT) nhưng bảo toàn thẻ HTML escaped và entity literal."""
+    if not seg or '&' not in seg:
+        return seg
+    placeholders: List[str] = []
+
+    def _stash(m: re.Match) -> str:
+        placeholders.append(m.group(0))
+        return f"\x00HNTNRU{len(placeholders) - 1}\x00"
+
+    # Bảo vệ thẻ HTML escaped (vd: &lt;b&gt;, &lt;p&gt;, &lt;table&gt;, &lt;a href="#"&gt;, &lt;br&gt;)
+    protected = re.sub(
+        r'&lt;/?(?:!--|!DOCTYPE|[a-zA-Z][a-zA-Z0-9:-]*)(?:\s(?:(?!&lt;|&gt;)[^\r\n])*?)?/?&gt;',
+        _stash,
+        seg,
+    )
+    # Bảo vệ entity literal bị double-escape (vd: &amp;nbsp;, &amp;lt;, &amp;gt;)
+    protected = re.sub(
+        r'&amp;(?:lt|gt|amp|quot|nbsp|#\d+|#x[0-9a-fA-F]+);',
+        _stash,
+        protected,
+        flags=re.IGNORECASE,
+    )
+    protected = protected.replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
+    for idx in range(len(placeholders) - 1, -1, -1):
+        protected = protected.replace(f"\x00HNTNRU{idx}\x00", placeholders[idx])
+    return protected
+
+
 def recursive_unescape(data):
-
+    """Giải mã &lt;/&gt;/&amp; trong công thức LaTeX và bất đẳng thức thuần, giữ nguyên thẻ HTML đề Tin học."""
     if isinstance(data, dict):
-
         return {k: recursive_unescape(v) for k, v in data.items()}
-
     elif isinstance(data, list):
-
         return [recursive_unescape(v) for v in data]
-
     elif isinstance(data, str):
-
-        return data.replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
-
+        if '&' not in data:
+            return data
+        math_re = re.compile(
+            r'(\$\$[\s\S]*?\$\$|\\\[[\s\S]*?\\\]|\\\([\s\S]*?\\\)|(?<!\\)\$(?!\$)[^\$\n]+?(?<!\\)\$)'
+        )
+        parts = math_re.split(data)
+        out = []
+        for idx, part in enumerate(parts):
+            if idx % 2 == 1:
+                out.append(part.replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&"))
+            else:
+                out.append(_unescape_plain_text_segment(part))
+        return "".join(out)
     return data
 
 
@@ -528,6 +563,19 @@ def split_option_and_leading_text(text: str) -> int:
 
 
 
+def _get_protected_html_code_ranges(text: str) -> List[tuple]:
+    """Trả về danh sách (start, end) các vùng <table>, <code>, <pre>, và thẻ entity &lt;...&gt; để không cắt nhầm phương án."""
+    ranges: List[tuple] = []
+    for pat in (
+        r'<table\b[^>]*>[\s\S]*?</table>',
+        r'<(code|pre)\b[^>]*>[\s\S]*?</\1>',
+        r'&lt;/?(?:!--|!DOCTYPE|[a-zA-Z][a-zA-Z0-9:-]*)(?:\s(?:(?!&lt;|&gt;)[^\r\n])*?)?/?&gt;',
+    ):
+        for m in re.finditer(pat, text, flags=re.IGNORECASE):
+            ranges.append((m.start(), m.end()))
+    return ranges
+
+
 def split_merged_options(options: List[str]) -> List[str]:
 
     """Hàm cứu hộ: Nếu 1 phương án bị gộp nhiều đáp án (ví dụ A chứa cả B, C, D), tự động bóc tách."""
@@ -536,39 +584,34 @@ def split_merged_options(options: List[str]) -> List[str]:
 
         return options
 
+    def _is_protected_pos(pos: int, ranges: List[tuple]) -> bool:
+        return any(s <= pos < e for s, e in ranges)
 
+    opt_split_pattern = re.compile(
+        r'(?:^|\n|\t|\s{2,}|(?<!&lt)(?<!&gt)(?<!&amp)(?<!&quot)(?<!&nbsp)(?<=[;\.\:\?!])\s*|(?<=[\)\}\]\'\"\>])\s{2,})(?:\(?\[?([A-F])(?:[\.\:\/\)\]\-]|\b))\s*',
+        re.IGNORECASE
+    )
 
     has_merged = False
 
     for opt in options:
-
-        if re.search(r'(?:(?<=[;\.\:\?!])\s*|\t|\s{2,})[B-F][\.\:\)\/\-]\s*', opt):
-
-            has_merged = True
-
+        p_ranges = _get_protected_html_code_ranges(opt)
+        for m_chk in re.finditer(r'(?:(?<!&lt)(?<!&gt)(?<!&amp)(?<!&quot)(?<!&nbsp)(?<=[;\.\:\?!])\s*|\t|\s{2,})[B-F][\.\:\)\/\-]\s*', opt):
+            if not _is_protected_pos(m_chk.start(), p_ranges):
+                has_merged = True
+                break
+        if has_merged:
             break
 
     if not has_merged:
 
         return options
 
-
-
     new_options = []
 
-    opt_split_pattern = re.compile(
-
-        r'(?:^|\n|\t|\s{2,}|(?<=[;\.\:\?!])\s*|(?<=[\)\}\]\'\"\>])\s{2,})(?:\(?\[?([A-F])(?:[\.\:\/\)\]\-]|\b))\s*',
-
-        re.IGNORECASE
-
-    )
-
-
-
     for opt in options:
-
-        matches = list(opt_split_pattern.finditer(opt))
+        p_ranges = _get_protected_html_code_ranges(opt)
+        matches = [m for m in opt_split_pattern.finditer(opt) if not _is_protected_pos(m.start(), p_ranges)]
 
         if len(matches) <= 1:
 
@@ -587,8 +630,6 @@ def split_merged_options(options: List[str]) -> List[str]:
                 content = opt[c_start:c_end].strip()
 
                 new_options.append(f"{char}. {content}")
-
-
 
     return new_options
 
@@ -1176,7 +1217,8 @@ def extract_formatting_from_docx(file_path: str) -> List[Dict[str, Any]]:
 
                 
 
-                for char in run_text:
+                safe_run_text = re.sub(r'&(?=(?:#\d+|#x[0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]+);)', '&amp;', run_text)
+                for char in safe_run_text:
 
                     encoded_char = char.replace("<", "&lt;").replace(">", "&gt;")
 
@@ -1852,7 +1894,7 @@ def _process_p_element(p_element, doc, counters: dict, image_mapping: dict) -> s
 
 
 
-            formatted_text = run_text.replace("<", "&lt;").replace(">", "&gt;")
+            formatted_text = re.sub(r'&(?=(?:#\d+|#x[0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]+);)', '&amp;', run_text).replace("<", "&lt;").replace(">", "&gt;")
 
             if is_subscript: formatted_text = f"<sub>{formatted_text}</sub>"
 
@@ -2685,6 +2727,25 @@ def parse_docx_to_marked_text(file_path):
                         char_key = ['a', 'b', 'c', 'd'][r_i] if r_i < 4 else chr(ord('a') + r_i)
                         statements.append(f"{char_key}) {cnt_clean}")
                     full_text.append("\n" + "\n".join(statements) + "\n")
+                    continue
+
+            # 4c. Khung mã nguồn 1x1 trong Word (giáo viên Tin học hay đóng khung đoạn code HTML/Python/C++ bằng bảng 1 ô)
+            if len(tbl.rows) == 1 and len(tbl.rows[0].cells) == 1:
+                single_cell = tbl.rows[0].cells[0]
+                code_lines = []
+                for cp in single_cell._element.xpath(
+                    './/*[local-name()="p" and not(ancestor::*[local-name()="txbxContent"]) and not(ancestor::*[local-name()="Fallback"])]'
+                ):
+                    pt = _process_p_element(cp, doc, counters, image_mapping)
+                    if pt and pt.strip():
+                        code_lines.append(pt.rstrip())
+                joined_code = "\n".join(code_lines).strip()
+                if joined_code and (
+                    re.search(r'&lt;/?(?:!DOCTYPE|!--|[a-zA-Z][a-zA-Z0-9:-]*)(?:\s(?:(?!&lt;|&gt;)[^\r\n])*?)?/?&gt;', joined_code)
+                    or re.search(r'(?:^|\n)\s*(?:#include\b|def\s+\w+\s*\(|class\s+\w+|function\s+\w+|SELECT\s+|CREATE\s+TABLE\b)', joined_code, re.IGNORECASE)
+                ):
+                    clean_code = re.sub(r'</?(?:b|strong|i|em|u|MARK)\b[^>]*>', '', joined_code, flags=re.IGNORECASE)
+                    full_text.append(f"\n<pre><code>{clean_code}</code></pre>\n")
                     continue
 
             # 5. Bảng thông thường (bảng dữ liệu thí nghiệm, số liệu...), bóc tách thành HTML Table để hiển thị đúng định dạng

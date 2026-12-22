@@ -278,6 +278,7 @@ def add_formatted_text(
     is_strike = False
     is_sup = False
     is_sub = False
+    is_code = False
     active_color = base_color
 
     for part in parts:
@@ -287,7 +288,7 @@ def add_formatted_text(
         lower_part = part.lower().strip()
 
         # 1. Thẻ HTML xuống dòng hoặc ký tự newline
-        if re.match(r'^<br\b[^>]*\/?>$', lower_part) or lower_part in ('\n', '\r\n', '&lt;br&gt;', '&lt;br/&gt;', '&lt;br /&gt;') or part in ('\n', '\r\n'):
+        if re.match(r'^<br\b[^>]*\/?>$', lower_part) or lower_part in ('\n', '\r\n') or part in ('\n', '\r\n'):
             run = paragraph.add_run()
             run.add_break()
             continue
@@ -328,6 +329,12 @@ def add_formatted_text(
             continue
         elif lower_part in ('</s>', '</strike>', '</del>'):
             is_strike = False
+            continue
+        elif lower_part == '<code>' or lower_part.startswith('<code ') or lower_part == '<pre>' or lower_part.startswith('<pre '):
+            is_code = True
+            continue
+        elif lower_part in ('</code>', '</pre>'):
+            is_code = False
             continue
         elif lower_part.startswith('<span') or lower_part.startswith('<font'):
             # Trích xuất mã màu từ style="color: #..." hoặc color="..."
@@ -416,7 +423,7 @@ def add_formatted_text(
         # Loại bỏ dấu backslash thừa ở cuối dòng text (ví dụ: "có bảng biến thiên như sau:\")
         unescaped_text = re.sub(r'\\+(?=\s*$)', '', unescaped_text)
         run = paragraph.add_run(unescaped_text)
-        run.font.name = font_name
+        run.font.name = "Consolas" if is_code else font_name
         run.font.size = Pt(font_size_pt)
         run.bold = is_bold
         run.italic = is_italic
@@ -440,9 +447,8 @@ def markdown_table_to_html(text: str) -> str:
     text = re.sub(r'\\?\s*\bearrow\b', r'\\nearrow', text)
     text = re.sub(r'\\?\s*\bsearrow\b', r'\\searrow', text)
 
-    # Chuẩn hóa các ký tự xuống dòng thoát \\n hoặc <br> thành newline
+    # Chuẩn hóa các ký tự xuống dòng thoát \\n hoặc <br> thành newline (giữ nguyên literal &lt;br&gt; cho đề Tin học)
     text_norm = re.sub(r'\\n', '\n', text)
-    text_norm = re.sub(r'\\?&lt;br\s*\/?&gt;', '\n', text_norm)
     text_norm = re.sub(r'\\?<br\s*\/?>', '\n', text_norm)
 
     lines = text_norm.split('\n')

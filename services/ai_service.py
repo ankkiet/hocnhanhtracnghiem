@@ -383,6 +383,12 @@ def clean_subscripts_and_formulas(text: str) -> str:
     # 2. Bao ve cac khoi LaTeX math (inline va display) voi bat ky so luong backslash nao
     text = re.sub(r'(\\+\[[\s\S]*?\\+\]|\\+\([\s\S]*?\\+\)|\$\$[\s\S]*?\$\$|\$[^\$]+?\$)', save_ph, text)
 
+    # 2.5. Bao ve khoi ma nguon <code>...</code> va <pre>...</pre> (de Tin hoc)
+    text = re.sub(r'<(code|pre)\b[^>]*>[\s\S]*?<\/\1>', save_ph, text, flags=re.IGNORECASE)
+
+    # 2.6. Bao ve cac the HTML dang entity (vd: &lt;H1&gt;, &lt;div id="x1"&gt;) de khong bi doi thanh <sub>
+    text = re.sub(r'&lt;/?(?:!--|!DOCTYPE|[a-zA-Z][a-zA-Z0-9:-]*)(?:\s(?:(?!&lt;|&gt;)[^\r\n])*?)?/?&gt;', save_ph, text)
+
     # 3. Bao ve bang bieu HTML va cac the HTML khac (ngoai tru sub, sup de duoc don dep khoang trang)
     text = re.sub(r'(<table\b[\s\S]*?<\/table>|<(?!/?(?:sub|sup)\b)[^>]+>)', save_ph, text)
 
@@ -457,7 +463,342 @@ def clean_subscripts_and_formulas(text: str) -> str:
 
 
 
-INLINE_BALANCE_TAG_RE = re.compile(r'<(/?)(b|strong|i|em|u|s|sub|sup)\b([^>]*)>', re.IGNORECASE)
+INLINE_BALANCE_TAG_RE = re.compile(r'<(/?)(b|strong|i|em|u|s|sub|sup|code)\b([^>]*)>', re.IGNORECASE)
+
+SAFE_RICH_HTML_TAGS = {
+    'b', 'strong', 'i', 'em', 'u', 's', 'strike', 'del',
+    'sub', 'sup', 'mark', 'code', 'pre', 'span', 'font',
+    'br', 'img', 'table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td',
+    'col', 'colgroup', 'caption',
+}
+_ANY_RAW_HTML_TAG_RE = re.compile(
+    r'<(/?)(!--[\s\S]*?--!?>|!DOCTYPE(?:\s[^<>]*)?|[a-zA-Z][a-zA-Z0-9:-]*(?:\s[^<>]*)?/?)>',
+    re.IGNORECASE,
+)
+_REAL_IMG_SRC_RE = re.compile(
+    r"""src\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))""",
+    re.IGNORECASE,
+)
+_IT_PROSE_TAG_RE = re.compile(
+    r'(?i)((?:\b(?:thẻ|cặp\s*thẻ|tag|phần\s*tử|element|lệnh)|[\/,])\s+)'
+    r'(<\/?(?:b|strong|i|em|u|s|strike|del|sub|sup|mark|code|pre|span|font|br|img|table|thead|tbody|tfoot|tr|th|td)\b[^<>]*>)'
+    r'(\s*(?:\.\.\.|…|\s+và\s+|\s*\/\s*|\s*-\s*)\s*(<\/?[a-zA-Z][a-zA-Z0-9:-]*[^<>]*>))?'
+)
+
+
+_HTML_DOMAIN_TAG_RE = re.compile(
+    r'(?:&lt;|<)/?(?:!DOCTYPE|!--|html|head|body|title|meta|link|style|script|h[1-6]|p|div|a|ul|ol|li|dl|dt|dd|form|input|button|select|option|textarea|label|fieldset|legend|iframe|video|audio|source|canvas|nav|header|footer|section|article|aside|main|hr|br)\b',
+    re.IGNORECASE,
+)
+_ESCAPED_HTML_TAG_RE = re.compile(
+    r'&lt;/?(?:!--[\s\S]*?--!?>|!DOCTYPE(?:\s(?:(?!&lt;|&gt;)[^\r\n])*)?|[a-zA-Z][a-zA-Z0-9:-]*(?:\s(?:(?!&lt;|&gt;)[^\r\n])*?)?/?)&gt;',
+    re.IGNORECASE,
+)
+_HTML_CUE_KEYWORDS_RE = re.compile(
+    r'\b(?:html|css|xml|siêu\s*văn\s*bản|trang\s*web|thuộc\s*tính|cặp\s*thẻ|thẻ\s*mở|thẻ\s*đóng|thẻ\s*đơn|thẻ\s*kép|'
+    r'đoạn\s*mã|mã\s*nguồn|cú\s*pháp|trình\s*duyệt|siêu\s*liên\s*kết|biểu\s*mẫu|colspan|rowspan|href\s*=|<!DOCTYPE)\b|'
+    r'\b(?:thẻ|tag)\s+(?:nào|dùng|gì|tạo|định\s*dạng|hiển\s*thị|chèn|liên\s*kết|nhấn\s*mạnh|in\s*đậm|in\s*nghiêng|gạch\s*chân|xuống\s*dòng|bảng|tiêu\s*đề|đoạn|danh\s*sách|ảnh|video|âm\s*thanh|biểu\s*mẫu|&lt;|<)',
+    re.IGNORECASE,
+)
+
+
+def detect_html_code_document(items_or_text: Any) -> bool:
+    """Tự động nhận diện tệp đề thi có chứa nội dung mã HTML/XML (môn Tin học)."""
+    if not items_or_text:
+        return False
+    if isinstance(items_or_text, str):
+        blob = items_or_text
+    elif isinstance(items_or_text, list):
+        chunks = []
+        for it in items_or_text:
+            if isinstance(it, dict):
+                chunks.append(str(it.get("question", "")))
+                chunks.append(str(it.get("explain", "")))
+                opts = it.get("options") or []
+                if isinstance(opts, list):
+                    chunks.extend(str(o) for o in opts)
+            else:
+                chunks.append(str(it))
+        blob = "\n".join(chunks)
+    else:
+        blob = str(items_or_text)
+
+    if len(_ESCAPED_HTML_TAG_RE.findall(blob)) >= 2:
+        return True
+    if len(_HTML_DOMAIN_TAG_RE.findall(blob)) >= 2:
+        return True
+    if _HTML_CUE_KEYWORDS_RE.search(blob) and (
+        _ESCAPED_HTML_TAG_RE.search(blob)
+        or _HTML_DOMAIN_TAG_RE.search(blob)
+        or re.search(r'</?(?:b|i|u|strong|em|span|font|table|tr|td|th|sub|sup)\b', blob, re.IGNORECASE)
+    ):
+        return True
+    return False
+
+
+def detect_html_code_question(item: Dict[str, Any], is_html_doc: bool = False) -> bool:
+    """Tự động nhận diện câu hỏi cụ thể có chứa thẻ/mã HTML (đề Tin học)."""
+    if not isinstance(item, dict):
+        return False
+    q_txt = str(item.get("question") or "")
+    exp_txt = str(item.get("explain") or "")
+    opts = item.get("options") if isinstance(item.get("options"), list) else []
+    opts_joined = "\n".join(str(o) for o in opts)
+    combined = f"{q_txt}\n{opts_joined}\n{exp_txt}"
+
+    # 1. Đã có thẻ HTML escaped (&lt;...&gt;) trong câu hỏi hoặc phương án
+    if _ESCAPED_HTML_TAG_RE.search(combined):
+        return True
+
+    # 2. Có thẻ HTML miền web đặc trưng (<html>, <p>, <a>, <h1>, <div>, <input>, <form>, <ul>, <ol>, <li>, <hr>, <br> trong phương án...)
+    if _HTML_DOMAIN_TAG_RE.search(opts_joined):
+        return True
+    if re.search(
+        r'</?(?:!DOCTYPE|!--|html|head|body|title|meta|link|style|script|h[1-6]|p|div|a|ul|ol|li|form|input|button|select|option|textarea|label|iframe|video|audio|nav|header|footer|section|article|hr)\b',
+        q_txt,
+        re.IGNORECASE,
+    ):
+        return True
+
+    # 3. Có <table> không phải quiz-table do hệ thống sinh, hoặc <img> không có src thật
+    if re.search(r'<table(?![^>]*class=["\'][^"\']*quiz-table)[^>]*>', opts_joined, re.IGNORECASE):
+        return True
+    for img_m in re.finditer(r'<img\b[^<>]*>', combined, re.IGNORECASE):
+        src_m = _REAL_IMG_SRC_RE.search(img_m.group(0))
+        src_val = (src_m.group(1) or src_m.group(2) or src_m.group(3) or '').strip().lower() if src_m else ''
+        if not src_val.startswith(('data:', '/api/images/', 'http://', 'https://')):
+            return True
+
+    # 4. Ngữ cảnh câu hỏi nhắc rõ HTML/thẻ/cú pháp/trang web kèm thẻ trong phương án hoặc đề bài
+    has_cue = bool(_HTML_CUE_KEYWORDS_RE.search(q_txt) or _HTML_CUE_KEYWORDS_RE.search(exp_txt))
+    has_any_tag_in_opts = bool(re.search(r'</?(?:b|strong|i|em|u|s|sub|sup|span|font|table|tr|td|th|br|p|div|img|a)\b', opts_joined, re.IGNORECASE))
+    if has_cue and (has_any_tag_in_opts or re.search(r'(?i)(?:thẻ|cặp\s*thẻ|tag)\s+</?[a-zA-Z]', q_txt)):
+        return True
+
+    # 5. Toàn bộ đề đã được nhận diện là đề HTML và >= 2 phương án của câu này chứa thẻ HTML
+    if is_html_doc and opts:
+        tag_opt_count = sum(
+            1 for o in opts
+            if re.search(r'</?(?:b|strong|i|em|u|s|sub|sup|span|font|table|tr|td|th|br|p|div|img|a)\b', re.sub(r'^\s*(?:<MARK>|<u>|<b>)*\*?[A-Fa-f][\.\:\)](?:</(?:u|MARK|b)>)*\s*', '', str(o), flags=re.IGNORECASE), re.IGNORECASE)
+        )
+        if tag_opt_count >= 2:
+            return True
+
+    return False
+
+
+def auto_wrap_html_code_snippets(text: str) -> str:
+    """Tự động bọc các đoạn mã HTML đã escape (&lt;...&gt;) vào <code> hoặc <pre><code> để hiển thị rõ như đề Tin học chuẩn."""
+    if not text or not isinstance(text, str) or '&lt;' not in text:
+        return text
+
+    protected: List[str] = []
+
+    def _stash(m: re.Match) -> str:
+        protected.append(m.group(0))
+        return f"\x00HNTNCW{len(protected) - 1}\x00"
+
+    # 1. Bảo vệ <code>, <pre>, <table> thật, <img> thật, placeholder ảnh và LaTeX
+    s = re.sub(r'<(code|pre)\b[^>]*>[\s\S]*?</\1>', _stash, text, flags=re.IGNORECASE)
+    s = re.sub(r'<table\b[^>]*class=["\'][^"\']*quiz-table[^"\']*["\'][^>]*>[\s\S]*?</table>', _stash, s, flags=re.IGNORECASE)
+    s = re.sub(r'<img\b[^<>]*>', _stash, s, flags=re.IGNORECASE)
+    s = re.sub(r'(\{\{HNTN_IMG_\d+\}\}|\[(?:IMG|HÌNH_ẢNH)_\d+\])', _stash, s)
+    s = re.sub(r'(\\+\[[\s\S]*?\\+\]|\\+\([\s\S]*?\\+\)|\$\$[\s\S]*?\$\$|\$[^\$]+?\$)', _stash, s)
+
+    # 2. Nhóm các dòng mã HTML liên tiếp (>= 2 dòng bắt đầu bằng &lt;) thành khối <pre><code>...</code></pre>
+    lines = s.split('\n')
+    if len(lines) >= 2:
+        rebuilt: List[str] = []
+        code_buf: List[str] = []
+
+        def _flush_buf():
+            if len(code_buf) >= 2:
+                block_html = f"<pre><code>{chr(10).join(code_buf)}</code></pre>"
+                protected.append(block_html)
+                rebuilt.append(f"\x00HNTNCW{len(protected) - 1}\x00")
+            else:
+                rebuilt.extend(code_buf)
+            code_buf.clear()
+
+        for ln in lines:
+            stripped_ln = ln.strip()
+            if stripped_ln.startswith('&lt;') and _ESCAPED_HTML_TAG_RE.search(stripped_ln):
+                code_buf.append(ln)
+            else:
+                _flush_buf()
+                rebuilt.append(ln)
+        _flush_buf()
+        s = "\n".join(rebuilt)
+
+    # 3. Bọc chuỗi thẻ HTML nối tiếp/cặp thẻ (vd: &lt;table&gt;&lt;tr&gt;&lt;td&gt;Ô 1&lt;/td&gt;&lt;/tr&gt;&lt;/table&gt;, &lt;b&gt;Tin học 12&lt;/b&gt;)
+    paired_or_seq_re = re.compile(
+        r'(?:&lt;([a-zA-Z][a-zA-Z0-9:-]*)(?:\s(?:(?!&lt;|&gt;)[^\r\n])*?)?&gt;(?:(?!</?(?:div|p)\b)[^\r\n])*?&lt;/\1&gt;)'
+        r'|(?:' + _ESCAPED_HTML_TAG_RE.pattern + r')',
+        re.IGNORECASE,
+    )
+
+    def _wrap_inline(m: re.Match) -> str:
+        chunk = m.group(0)
+        if '\x00HNTNCW' in chunk:
+            return chunk
+        # Nếu giữa thẻ mở và thẻ đóng chỉ là từ nối tiếng Việt ("và", "hoặc", "hay") thì bọc riêng từng thẻ
+        m_conn = re.match(
+            r'^(&lt;[a-zA-Z][a-zA-Z0-9:-]*(?:\s(?:(?!&lt;|&gt;)[^\r\n])*?)?&gt;)(\s+(?:và|hoặc|hay)\s+)(&lt;/[a-zA-Z][a-zA-Z0-9:-]*&gt;)$',
+            chunk,
+            re.IGNORECASE,
+        )
+        if m_conn:
+            return f"<code>{m_conn.group(1)}</code>{m_conn.group(2)}<code>{m_conn.group(3)}</code>"
+        return f"<code>{chunk}</code>"
+
+    s = paired_or_seq_re.sub(_wrap_inline, s)
+
+    # Gộp các thẻ <code> liền kề nhau khi thuộc cùng 1 chuỗi thẻ (vd: <code>&lt;tr&gt;</code><code>&lt;td&gt;</code>)
+    s = re.sub(r'</code><code>', '', s)
+
+    for idx in range(len(protected) - 1, -1, -1):
+        s = s.replace(f"\x00HNTNCW{idx}\x00", protected[idx])
+    return s
+
+
+def escape_literal_html_tags_in_text(text: str, is_option_body: bool = False, force_escape_all_html: bool = False) -> str:
+    """Escape các thẻ HTML minh họa (đề Tin học) bị AI/parser trả về dạng thô, giữ nguyên định dạng thật."""
+    if not text or not isinstance(text, str) or '<' not in text:
+        return text
+
+    # Bảo vệ placeholder ảnh và công thức LaTeX
+    protected: List[str] = []
+
+    def _stash(m: re.Match) -> str:
+        protected.append(m.group(0))
+        return f"\x00HNTNLT{len(protected) - 1}\x00"
+
+    s = re.sub(r'(\{\{HNTN_IMG_\d+\}\}|\[(?:IMG|HÌNH_ẢNH)_\d+\])', _stash, text)
+    s = re.sub(r'(\\+\[[\s\S]*?\\+\]|\\+\([\s\S]*?\\+\)|\$\$[\s\S]*?\$\$|\$[^\$]+?\$)', _stash, s)
+    # Bảo vệ nội dung bên trong <pre><code>...</code></pre>, <code>...</code> và <pre>...</pre> (nhưng escape thẻ thô bên trong)
+    def _stash_pre_code(m: re.Match) -> str:
+        inner = m.group(1).replace('<', '&lt;').replace('>', '&gt;')
+        protected.append(f"<pre><code>{inner}</code></pre>")
+        return f"\x00HNTNLT{len(protected) - 1}\x00"
+
+    s = re.sub(r'<pre\b[^>]*>\s*<code\b[^>]*>([\s\S]*?)<\/code>\s*<\/pre>', _stash_pre_code, s, flags=re.IGNORECASE)
+
+    def _stash_code(m: re.Match) -> str:
+        tag_name = m.group(1).lower()
+        inner = m.group(2).replace('<', '&lt;').replace('>', '&gt;')
+        protected.append(f"<{tag_name}>{inner}</{tag_name}>")
+        return f"\x00HNTNLT{len(protected) - 1}\x00"
+
+    s = re.sub(r'<(code|pre)\b[^>]*>([\s\S]*?)<\/\1>', _stash_code, s, flags=re.IGNORECASE)
+
+    # Bảo vệ thẻ <img src="data:/api/images/http(s):"> thật và bảng <table class="quiz-table"> thật
+    def _stash_real_img(m: re.Match) -> str:
+        full = m.group(0)
+        src_m = _REAL_IMG_SRC_RE.search(full)
+        src_val = (src_m.group(1) or src_m.group(2) or src_m.group(3) or '').strip().lower() if src_m else ''
+        if src_val.startswith(('data:', '/api/images/', 'http://', 'https://')):
+            protected.append(full)
+            return f"\x00HNTNLT{len(protected) - 1}\x00"
+        return full
+
+    s = re.sub(r'<img\b[^<>]*>', _stash_real_img, s, flags=re.IGNORECASE)
+
+    def _stash_real_table(m: re.Match) -> str:
+        full = m.group(0)
+        is_quiz_tbl = bool(re.match(r'^<table\b[^>]*class=["\'][^"\']*quiz-table', full, flags=re.IGNORECASE))
+        if (is_quiz_tbl or not force_escape_all_html) and re.search(r'<(?:tr|td|th)\b', full, flags=re.IGNORECASE):
+            if not (force_escape_all_html and not is_quiz_tbl):
+                protected.append(full)
+                return f"\x00HNTNLT{len(protected) - 1}\x00"
+        return full
+
+    s = re.sub(r'<table\b[\s\S]*?<\/table>', _stash_real_table, s, flags=re.IGNORECASE)
+
+    def _esc_tag(tag_str: str) -> str:
+        return tag_str.replace('<', '&lt;').replace('>', '&gt;')
+
+    # 0. Chế độ ép escape toàn bộ thẻ HTML thô cho câu hỏi mã HTML (giữ nguyên <MARK> đánh dấu đáp án nếu có)
+    if force_escape_all_html:
+        def _esc_non_mark(m: re.Match) -> str:
+            full = m.group(0)
+            if re.match(r'^</?MARK>$', full, flags=re.IGNORECASE):
+                return full
+            return _esc_tag(full)
+
+        s = _ANY_RAW_HTML_TAG_RE.sub(_esc_non_mark, s)
+        for idx in range(len(protected) - 1, -1, -1):
+            s = s.replace(f"\x00HNTNLT{idx}\x00", protected[idx])
+        return s
+
+    # 1. Nếu là phần thân phương án (sau tiền tố 'A. ' / 'a) ') và chỉ gồm toàn thẻ HTML / '...' / dấu câu
+    if is_option_body:
+        stripped_for_check = re.sub(r'</?MARK>', '', s, flags=re.IGNORECASE).strip()
+        residual = _ANY_RAW_HTML_TAG_RE.sub('', stripped_for_check)
+        residual = re.sub(r'[\s\.\,\;\:\-\–\—\/\(\)\[\]\{\}\…"\'`]+', '', residual)
+        if not residual and _ANY_RAW_HTML_TAG_RE.search(stripped_for_check):
+            s = _ANY_RAW_HTML_TAG_RE.sub(lambda m: _esc_tag(m.group(0)), s)
+            for idx in range(len(protected) - 1, -1, -1):
+                s = s.replace(f"\x00HNTNLT{idx}\x00", protected[idx])
+            return s
+
+    has_real_table_structure = bool(re.search(r'<(?:tr|td|th)\b', s, flags=re.IGNORECASE))
+
+    # 2. Escape thẻ HTML đứng sau ngữ cảnh Tin học ("thẻ <b>", "cặp thẻ <p> và </p>", "tag <br>")
+    def _esc_it_prose(m: re.Match) -> str:
+        prefix, tag1, tail_all, tag2 = m.group(1), m.group(2), m.group(3) or '', m.group(4) or ''
+        # Không escape <img src='data:...'> hay <img src='/api/images/...'> thật
+        if re.match(r'^<img\b', tag1, flags=re.IGNORECASE):
+            src_m = _REAL_IMG_SRC_RE.search(tag1)
+            src_val = (src_m.group(1) or src_m.group(2) or src_m.group(3) or '').strip().lower() if src_m else ''
+            if src_val.startswith(('data:', '/api/images/', 'http://', 'https://')):
+                return m.group(0)
+        res = prefix + _esc_tag(tag1)
+        if tail_all and tag2:
+            res += tail_all[: len(tail_all) - len(tag2)] + _esc_tag(tag2)
+        return res
+
+    s = _IT_PROSE_TAG_RE.sub(_esc_it_prose, s)
+
+    # 3. Escape mọi thẻ lạ ngoài allowlist, <img> giả/demo, và <table> đứng đơn lẻ không có <tr>/<td>/<th>
+    def _check_tag(m: re.Match) -> str:
+        full = m.group(0)
+        body = m.group(2) or ''
+        if body.startswith('!--') or re.match(r'^!DOCTYPE\b', body, flags=re.IGNORECASE):
+            return _esc_tag(full)
+        tag_m = re.match(r'^([a-zA-Z][a-zA-Z0-9:-]*)', body)
+        tag_name = tag_m.group(1).lower() if tag_m else ''
+        if tag_name not in SAFE_RICH_HTML_TAGS:
+            return _esc_tag(full)
+        if tag_name == 'img':
+            src_m = _REAL_IMG_SRC_RE.search(full)
+            src_val = (src_m.group(1) or src_m.group(2) or src_m.group(3) or '').strip().lower() if src_m else ''
+            if not src_val.startswith(('data:', '/api/images/', 'http://', 'https://')):
+                return _esc_tag(full)
+        if tag_name in ('table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td', 'col', 'colgroup', 'caption') and not has_real_table_structure:
+            return _esc_tag(full)
+        return full
+
+    s = _ANY_RAW_HTML_TAG_RE.sub(_check_tag, s)
+
+    for idx in range(len(protected) - 1, -1, -1):
+        s = s.replace(f"\x00HNTNLT{idx}\x00", protected[idx])
+    return s
+
+
+def _escape_option_body_preserving_prefix(opt: Any, force_escape_all_html: bool = False) -> str:
+    """Tách tiền tố phương án (A. / a) / <MARK><u>A.</u></MARK>) rồi chỉ escape phần thân phương án."""
+    s = str(opt or '')
+    m_pref = re.match(
+        r'^(\s*(?:(?:<MARK>\s*|<u>\s*|<b>\s*)*\[\s*\d*\s*\,?\s*(?:NB|TH|VD|VDC)\s*\]\s*(?:</MARK>\s*|</u>\s*|</b>\s*)*)?'
+        r'(?:<MARK>\s*|<u>\s*|<b>\s*)*(?:\*\s*)?[\(\[]?[A-Fa-f\d][\)\.\:\-\]\/](?:\s*</(?:u|MARK|b)>)*\s*)',
+        s,
+        flags=re.IGNORECASE,
+    )
+    if m_pref:
+        prefix = m_pref.group(1)
+        body = s[m_pref.end():]
+        return prefix + escape_literal_html_tags_in_text(body, is_option_body=True, force_escape_all_html=force_escape_all_html)
+    return escape_literal_html_tags_in_text(s, is_option_body=True, force_escape_all_html=force_escape_all_html)
 
 
 def balance_inline_html_tags(text: str) -> str:
@@ -901,17 +1242,20 @@ def extract_sub_statements_from_text(text: str) -> tuple:
     return stem, options
 
 
-def normalize_question_data(item: Dict[str, Any], use_ai: bool = True) -> Dict[str, Any]:
+def normalize_question_data(item: Dict[str, Any], use_ai: bool = True, is_html_doc: bool = False) -> Dict[str, Any]:
     """
     Chuẩn hóa toàn diện dữ liệu câu hỏi theo chuẩn Bộ GD&ĐT (GDPT 2018):
     1. Trắc nghiệm nhiều lựa chọn (mcq): 4 lựa chọn A, B, C, D, đáp án khớp nguyên văn với lựa chọn A-D.
     2. Trắc nghiệm Đúng / Sai (true_false): 4 ý a), b), c), d), đáp án dict {"a": bool, "b": bool, "c": bool, "d": bool}.
     3. Trắc nghiệm Trả lời ngắn (short_answer): options=[], đáp án chuỗi ngắn.
     Làm sạch chỉ số dưới hóa học/toán học (CH_2 -> CH<sub>2</sub>), giữ nguyên ảnh [IMG_X] và thẻ HTML.
-    Loại bỏ triệt để tiền tố 'Câu 1:', '1.' bị lặp lại trong nội dung câu hỏi.
+    Tự động nhận diện câu hỏi mã HTML (Tin học) để escape & bọc <code>/<pre><code> sạch sẽ.
     """
     if not isinstance(item, dict):
         return item
+
+    is_html_q = detect_html_code_question(item, is_html_doc=is_html_doc)
+    force_opt_html_escape = bool(use_ai and is_html_q)
 
     # 1. Trích xuất question_number nếu AI hoặc parser trả về
     raw_num = item.get("question_number") or item.get("question_id") or item.get("id") or item.get("stt") or item.get("number")
@@ -942,13 +1286,21 @@ def normalize_question_data(item: Dict[str, Any], use_ai: bool = True) -> Dict[s
     q_clean = clean_question_prefix(raw_q)
     # Loại bỏ thẻ MARK khỏi nội dung câu hỏi để tránh tự động highlight màu nền
     q_cleaned = re.sub(r'</?MARK>', '', (q_clean or raw_q), flags=re.IGNORECASE)
-    item["question"] = strip_outer_whole_bold(balance_inline_html_tags(clean_subscripts_and_formulas(q_cleaned)))
+    q_cleaned = escape_literal_html_tags_in_text(q_cleaned, is_option_body=False)
+    q_final = strip_outer_whole_bold(balance_inline_html_tags(clean_subscripts_and_formulas(q_cleaned)))
+    if is_html_q:
+        q_final = auto_wrap_html_code_snippets(q_final)
+    item["question"] = q_final
 
     # 3. Chuẩn hóa group_title & explain
     if "group_title" in item:
-        gt = str(item.get("group_title", "")).strip()
+        gt = escape_literal_html_tags_in_text(str(item.get("group_title", "")).strip(), is_option_body=False)
         item["group_title"] = clean_subscripts_and_formulas(gt)
-    item["explain"] = balance_inline_html_tags(clean_subscripts_and_formulas(str(item.get("explain", "")))).strip()
+    explain_escaped = escape_literal_html_tags_in_text(str(item.get("explain", "")), is_option_body=False)
+    explain_final = balance_inline_html_tags(clean_subscripts_and_formulas(explain_escaped)).strip()
+    if is_html_q:
+        explain_final = auto_wrap_html_code_snippets(explain_final)
+    item["explain"] = explain_final
 
     raw_type = str(item.get("type", "")).lower().strip()
 
@@ -1115,10 +1467,13 @@ def normalize_question_data(item: Dict[str, Any], use_ai: bool = True) -> Dict[s
 
 
         for idx, opt in enumerate(options[:4]):
-            clean_text, is_corr, is_fls, ext_char = clean_option_text(opt)
-            if not clean_text and ('<img' in str(opt).lower() or '[img_' in str(opt).lower()):
-                clean_text = re.sub(r'^\s*[\(\[]?[a-d][\)\.\:\-\]\/]\s*', '', str(opt), flags=re.IGNORECASE).strip()
+            opt_safe = _escape_option_body_preserving_prefix(opt, force_escape_all_html=force_opt_html_escape)
+            clean_text, is_corr, is_fls, ext_char = clean_option_text(opt_safe)
+            if not clean_text and ('<img' in str(opt_safe).lower() or '[img_' in str(opt_safe).lower()):
+                clean_text = re.sub(r'^\s*[\(\[]?[a-d][\)\.\:\-\]\/]\s*', '', str(opt_safe), flags=re.IGNORECASE).strip()
             clean_text = balance_inline_html_tags(clean_subscripts_and_formulas(clean_text))
+            if is_html_q:
+                clean_text = auto_wrap_html_code_snippets(clean_text)
 
             char_key = ['a', 'b', 'c', 'd'][idx]
 
@@ -1254,10 +1609,13 @@ def normalize_question_data(item: Dict[str, Any], use_ai: bool = True) -> Dict[s
 
 
         for idx, opt in enumerate(options[:6]):
-            clean_text, is_corr, _, ext_char = clean_option_text(opt)
-            if not clean_text and ('<img' in str(opt).lower() or '[img_' in str(opt).lower()):
-                clean_text = re.sub(r'^\s*[\(\[]?[A-Fa-f\d][\)\.\:\-\]\/]\s*', '', str(opt), flags=re.IGNORECASE).strip()
+            opt_safe = _escape_option_body_preserving_prefix(opt, force_escape_all_html=force_opt_html_escape)
+            clean_text, is_corr, _, ext_char = clean_option_text(opt_safe)
+            if not clean_text and ('<img' in str(opt_safe).lower() or '[img_' in str(opt_safe).lower()):
+                clean_text = re.sub(r'^\s*[\(\[]?[A-Fa-f\d][\)\.\:\-\]\/]\s*', '', str(opt_safe), flags=re.IGNORECASE).strip()
             clean_text = balance_inline_html_tags(clean_subscripts_and_formulas(clean_text))
+            if is_html_q:
+                clean_text = auto_wrap_html_code_snippets(clean_text)
 
             pref = prefixes[idx] if idx < len(prefixes) else ""
 
@@ -1289,8 +1647,11 @@ def normalize_question_data(item: Dict[str, Any], use_ai: bool = True) -> Dict[s
         raw_ca = str(raw_ca_obj or "").strip()
 
         if raw_ca and not final_ca:
-            ca_content, _, _, _ = clean_option_text(raw_ca)
+            raw_ca_safe = _escape_option_body_preserving_prefix(raw_ca, force_escape_all_html=force_opt_html_escape)
+            ca_content, _, _, _ = clean_option_text(raw_ca_safe)
             ca_content_clean = clean_subscripts_and_formulas(ca_content).strip()
+            if is_html_q:
+                ca_content_clean = auto_wrap_html_code_snippets(ca_content_clean)
 
             # 1. Kiểm tra nếu raw_ca có dạng nhãn chữ cái rõ ràng (VD: "A", "A.", "*A", "Đáp án A", "Chọn B")
             m_explicit_letter = re.match(r'^\*?\s*([A-F])(?:[\.\:\)]|\s*$)', raw_ca, re.IGNORECASE)
@@ -1979,6 +2340,9 @@ async def generate_mcq_with_gemini(
         "Nhiệm vụ của bạn là bóc tách chuẩn xác toàn bộ câu hỏi và đáp án từ tài liệu được cung cấp. "
         "Quy tắc bất di bất dịch:\n"
         "1. Giữ nguyên các thẻ định dạng HTML (<b>, <i>, <u>, <sub>, <sup>) và mã giữ chỗ ảnh bọc code {{HNTN_IMG_X}}. "
+        "RIÊNG ĐỀ TIN HỌC / HTML / XML / CODE: Mọi thẻ HTML là nội dung câu hỏi hoặc phương án (ví dụ thẻ <html>, <head>, <b>, <i>, <u>, <p>, <table>, <a>, <br>, <img>...) "
+        "BẮT BUỘC phải giữ dạng escape &lt;b&gt;, &lt;p&gt;, &lt;table&gt;, &lt;a href=\"...\"&gt;, &lt;br&gt; (hoặc bọc trong <code>&lt;...&gt;</code>), "
+        "TUYỆT ĐỐI KHÔNG xuất ra dưới dạng thẻ HTML thô chưa escape. "
         "BẢO TOÀN BẢNG DỮ LIỆU HTML VÀ BẢNG BIẾN THIÊN: Nếu câu hỏi có bảng dữ liệu hoặc bảng biến thiên, "
         "BẮT BUỘC giữ nguyên vẹn 100% cấu trúc thẻ <table> thực chất trong trường 'question' (hoặc dựng thẻ <table class=\"quiz-table\" border=\"1\">...</table> như tạo bảng trong Word), tuyệt đối không xóa bảng hay làm xáo trộn các cột. "
         "BẮT BUỘC giữ nguyên vẹn 100% cấu trúc thẻ <table> trong trường 'question'. Nếu câu hỏi có bảng biến thiên/bảng số liệu, "
@@ -2326,8 +2690,8 @@ async def generate_mcq_from_pdf(
             txt = b[4].strip()
 
             if txt:
-
-                page_items.append((b[1], b[0], 'text', b[4]))
+                safe_b_txt = re.sub(r'&(?=(?:#\d+|#x[0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]+);)', '&amp;', b[4]).replace('<', '&lt;').replace('>', '&gt;')
+                page_items.append((b[1], b[0], 'text', safe_b_txt))
                 text_boxes.append((b[1], b[0], b[3], b[2], txt))
 
         # 2. Khối hình ảnh
@@ -2485,7 +2849,8 @@ async def process_pdf_with_ocr(
         "Nhiệm vụ: Đọc ảnh trang đề thi chụp/scan và bóc tách CHÍNH XÁC toàn bộ câu hỏi theo chuẩn GDPT 2018 (mcq, true_false, short_answer).\n"
         "Quy tắc sống còn:\n"
         "1. Nhận diện trung thực mọi chữ, số, công thức toán/hóa học, bảng biểu từ ảnh.\n"
-        "2. Biểu thức toán BẮT BUỘC đặt trong \\( và \\). Công thức hóa học / chỉ số dưới dùng thẻ HTML <sub> và <sup> (vd: H<sub>2</sub>SO<sub>4</sub>, Fe<sup>3+</sup>).\n"
+        "2. Biểu thức toán BẮT BUỘC đặt trong \\( và \\). Công thức hóa học / chỉ số dưới dùng thẻ HTML <sub> và <sup> (vd: H<sub>2</sub>SO<sub>4</sub>, Fe<sup>3+</sup>). "
+        "Riêng đề Tin học có thẻ HTML (<b>, <p>, <table>, <a>, <br>, <img>...): BẮT BUỘC escape thành &lt;b&gt;, &lt;p&gt;, &lt;table&gt;... hoặc bọc <code>&lt;...&gt;</code>, KHÔNG xuất thẻ HTML thô.\n"
         "3. ĐÁP ÁN: Nếu đề có dấu hiệu đáp án của giáo viên (khoanh tròn, gạch chân, tô màu, dấu tick, dấu *, nhãn [ĐÚNG]/(Đúng)/(Sai), dòng 'Đáp án:', hoặc bảng đáp án): "
         "hãy gán đúng đáp án đó và đặt is_ai_suggested: false, ai_suggestion_note: \"\".\n"
         "Nếu câu hỏi KHÔNG có bất kỳ dấu hiệu đáp án nào trong ảnh: AI HÃY TỰ GIẢI ĐỂ TẠO ĐÁP ÁN ĐÚNG KÈM LỜI GIẢI ('explain'), "
@@ -2621,6 +2986,7 @@ async def process_image_with_ocr(
         "Bạn là chuyên gia OCR tài liệu sư phạm đề thi trắc nghiệm Việt Nam. "
         "Nhận diện chính xác chữ, ký hiệu, công thức LaTeX \\( ... \\), chỉ số dưới HTML <sub>, <sup>. "
         "Chuẩn hóa 3 dạng câu hỏi GDPT 2018 (mcq, true_false, short_answer). "
+        "Riêng đề Tin học có thẻ HTML (<b>, <p>, <table>, <a>, <br>...): BẮT BUỘC escape thành &lt;b&gt;, &lt;p&gt;... hoặc bọc <code>&lt;...&gt;</code>. "
         "Gợi ý đáp án kèm lời giải nếu đề chưa có đáp án và đánh dấu is_ai_suggested: true."
     )
     response = await call_gemini_with_fallback(

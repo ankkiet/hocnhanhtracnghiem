@@ -3789,4 +3789,492 @@ button.preview-jump-chip.is-abnormal:hover,
     flex-shrink: 0;
 }
 
+#codeEditor code,
+#preview-content code,
+#testModeContainer code,
+#cardEditorContainer code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.9em;
+    background: #f1f5f9;
+    color: #0f172a;
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    padding: 1px 5px;
+}
+
+#codeEditor pre,
+#preview-content pre,
+#testModeContainer pre,
+#cardEditorContainer pre {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.88rem;
+    line-height: 1.5;
+    background: #f8fafc;
+    color: #0f172a;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin: 8px 0;
+    white-space: pre-wrap;
+    overflow-x: auto;
+}
+
+#codeEditor pre code,
+#preview-content pre code,
+#testModeContainer pre code,
+#cardEditorContainer pre code {
+    background: transparent;
+    border: none;
+    padding: 0;
+    font-size: inherit;
+}
+
+/* ==========================================================================
+   AZOTA-STYLE VISUAL CARD EDITOR (SOẠN TỪNG CÂU)
+   ========================================================================== */
+.studio-editor-mode-toggle {
+    display: inline-flex;
+    align-items: center;
+    background: #e2e8f0;
+    padding: 2px;
+    border-radius: 8px;
+    gap: 2px;
+}
+
+.editor-mode-tab {
+    border: none;
+    background: transparent;
+    color: #475569;
+    font-size: 0.78rem;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+    white-space: nowrap;
+}
+
+.editor-mode-tab:hover {
+    color: #0f172a;
+}
+
+.editor-mode-tab.active {
+    background: #ffffff;
+    color: #1d4ed8;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+
+.azota-card-editor-container {
+    flex: 1;
+    overflow-y: auto;
+    padding: 14px;
+    background: #f8fafc;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-height: 0;
+}
+
+.azota-card-empty {
+    text-align: center;
+    padding: 40px 20px;
+    color: #64748b;
+    background: #ffffff;
+    border: 1.5px dashed #cbd5e1;
+    border-radius: 12px;
+}
+
+.azota-card-empty i {
+    font-size: 2rem;
+    color: #94a3b8;
+    display: block;
+    margin-bottom: 8px;
+}
+
+.azota-q-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.azota-q-card:focus-within {
+    border-color: #93c5fd;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.08);
+}
+
+.azota-q-card.is-missing-answer {
+    border-color: #fca5a5;
+}
+
+.azota-q-card.azota-q-card-highlight {
+    animation: azotaCardPulse 1.2s ease;
+}
+
+@keyframes azotaCardPulse {
+    0% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.35); border-color: #2563eb; }
+    50% { box-shadow: 0 0 0 8px rgba(37, 99, 235, 0); border-color: #2563eb; }
+    100% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0); }
+}
+
+.azota-q-card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding-bottom: 8px;
+    border-bottom: 1px solid #f1f5f9;
+}
+
+.azota-q-card-title-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.azota-q-num-badge {
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: #1d4ed8;
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    border-radius: 6px;
+    padding: 2px 8px;
+}
+
+.azota-q-warn-pill {
+    font-size: 0.74rem;
+    font-weight: 600;
+    color: #b91c1c;
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    border-radius: 6px;
+    padding: 2px 7px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.azota-card-type-select {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: #334155;
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    padding: 3px 8px;
+    cursor: pointer;
+}
+
+.azota-q-card-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.azota-card-icon-btn {
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border-radius: 6px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: #64748b;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.95rem;
+}
+
+.azota-card-icon-btn:hover:not(:disabled) {
+    background: #f1f5f9;
+    color: #0f172a;
+}
+
+.azota-card-icon-btn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+}
+
+.azota-card-icon-btn.is-danger:hover {
+    background: #fef2f2;
+    color: #dc2626;
+}
+
+.azota-card-group-input,
+.azota-card-sa-input {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    font-size: 0.88rem;
+    color: #0f172a;
+    background: #ffffff;
+    box-sizing: border-box;
+    font-family: inherit;
+}
+
+.azota-card-group-input {
+    background: #fefce8;
+    border-color: #fde68a;
+    font-weight: 600;
+    color: #854d0e;
+}
+
+.azota-card-group-input:focus,
+.azota-card-sa-input:focus {
+    outline: none;
+    border-color: #2563eb;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+}
+
+.azota-card-field-block {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.azota-card-field-label {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: #64748b;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.azota-card-rich-input {
+    width: 100%;
+    min-height: 38px;
+    padding: 8px 10px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #0f172a;
+    font-size: 0.92rem;
+    line-height: 1.55;
+    box-sizing: border-box;
+    outline: none;
+    word-break: break-word;
+    flex: 1;
+}
+
+.azota-card-rich-input:focus {
+    border-color: #2563eb;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+}
+
+.azota-card-rich-input:empty::before {
+    content: attr(data-placeholder);
+    color: #94a3b8;
+    pointer-events: none;
+}
+
+.azota-card-options-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.azota-card-opt-row,
+.azota-card-tf-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+}
+
+.azota-card-opt-letter {
+    width: 32px;
+    height: 36px;
+    flex-shrink: 0;
+    border-radius: 8px;
+    border: 1.5px solid #cbd5e1;
+    background: #f8fafc;
+    color: #334155;
+    font-weight: 700;
+    font-size: 0.88rem;
+    cursor: pointer;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.15s ease;
+}
+
+.azota-card-opt-letter:hover {
+    border-color: #16a34a;
+    color: #15803d;
+    background: #f0fdf4;
+}
+
+.azota-card-opt-letter.is-correct {
+    border-color: #16a34a;
+    background: #16a34a;
+    color: #ffffff;
+}
+
+.azota-card-opt-remove {
+    width: 28px;
+    height: 36px;
+    flex-shrink: 0;
+    border: none;
+    background: transparent;
+    color: #94a3b8;
+    cursor: pointer;
+    padding: 0;
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.azota-card-opt-remove:hover {
+    background: #fef2f2;
+    color: #dc2626;
+}
+
+.azota-card-tf-letter {
+    min-width: 24px;
+    padding-top: 8px;
+    font-weight: 700;
+    color: #0284c7;
+    font-size: 0.9rem;
+}
+
+.azota-card-tf-toggle {
+    display: inline-flex;
+    gap: 4px;
+    flex-shrink: 0;
+    padding-top: 3px;
+}
+
+.azota-tf-btn {
+    padding: 4px 10px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    border-radius: 6px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #64748b;
+    cursor: pointer;
+}
+
+.azota-tf-btn.is-true {
+    background: #dcfce7;
+    border-color: #86efac;
+    color: #15803d;
+}
+
+.azota-tf-btn.is-false {
+    background: #fee2e2;
+    border-color: #fca5a5;
+    color: #b91c1c;
+}
+
+.azota-card-explain-wrap {
+    margin-top: 2px;
+    padding-top: 8px;
+    border-top: 1px dashed #e2e8f0;
+}
+
+.azota-card-explain-input {
+    min-height: 34px;
+    background: #f8fafc;
+    font-size: 0.88rem;
+}
+
+.azota-q-card-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.azota-card-inline-add-btn {
+    align-self: flex-start;
+    border: 1px dashed #cbd5e1;
+    background: #f8fafc;
+    color: #475569;
+    font-size: 0.78rem;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.azota-card-inline-add-btn:hover {
+    background: #eff6ff;
+    border-color: #93c5fd;
+    color: #1d4ed8;
+}
+
+.azota-card-hint-tag {
+    font-size: 0.72rem;
+    color: #94a3b8;
+    margin-left: auto;
+}
+
+.azota-card-add-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: center;
+    padding: 12px;
+    background: #ffffff;
+    border: 1.5px dashed #cbd5e1;
+    border-radius: 12px;
+    margin-bottom: 12px;
+}
+
+.azota-add-q-btn {
+    border: 1px solid #e2e8f0;
+    background: #f8fafc;
+    color: #1e293b;
+    font-size: 0.82rem;
+    font-weight: 600;
+    padding: 7px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: all 0.15s ease;
+}
+
+.azota-add-q-btn:hover {
+    background: #eff6ff;
+    border-color: #93c5fd;
+    color: #1d4ed8;
+}
+
+@media (max-width: 640px) {
+    .azota-card-editor-container {
+        padding: 10px;
+    }
+    .azota-card-tf-row {
+        flex-wrap: wrap;
+    }
+    .azota-card-tf-toggle {
+        margin-left: 32px;
+    }
+    .azota-card-hint-tag {
+        display: none;
+    }
+}
+
 

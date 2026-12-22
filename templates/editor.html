@@ -24,8 +24,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/style.css?v=20261217_frosted_loader_v1">
-    <link rel="stylesheet" href="/editor.css?v=20261218_unslop_grid_v2">
+    <link rel="stylesheet" href="/style.css?v=20261222_html_autodetect_v2">
+    <link rel="stylesheet" href="/editor.css?v=20261222_html_autodetect_v2">
     <!-- MathLive Virtual Keyboard & LaTeX Modal Layering -->
     <style id="mathlive-overlay-layering-fix">
         :root, body {
@@ -504,7 +504,15 @@
             <!-- Right Pane: HocnhanhTN Code Editor -->
             <div class="studio-pane" id="editorPane">
                 <div class="studio-pane-header">
-                    <div style="display: flex; align-items: center; gap: 10px;">
+                    <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                        <div class="studio-editor-mode-toggle" role="tablist" aria-label="Chế độ soạn thảo">
+                            <button type="button" id="btnEditorModeCards" class="editor-mode-tab active" role="tab" aria-selected="true" onclick="switchEditorViewMode('cards')" title="Soạn từng câu hỏi trực quan kiểu Azota">
+                                <i class="ri-layout-grid-line"></i> <span>Từng câu</span>
+                            </button>
+                            <button type="button" id="btnEditorModeRaw" class="editor-mode-tab" role="tab" aria-selected="false" onclick="switchEditorViewMode('raw')" title="Soạn nhanh toàn bộ đề trên một trang">
+                                <i class="ri-file-code-line"></i> <span>Soạn nhanh</span>
+                            </button>
+                        </div>
                         <span id="studioQCountBadge" class="studio-badge" title="Số câu hỏi hiện tại">0 câu hỏi</span>
                         <span id="autosaveIndicator" class="studio-autosave" title="Trạng thái tự động lưu"><i class="ri-check-line"></i> Đã lưu nháp</span>
                     </div>
@@ -553,6 +561,7 @@
                             <button type="button" class="toolbar-btn" id="btnFormatStrike" onmousedown="saveCurrentEditorSelection(); event.preventDefault();" onclick="formatDoc('strikeThrough')" title="Gạch ngang"><i class="ri-strikethrough"></i></button>
                             <button type="button" class="toolbar-btn" id="btnFormatSub" onmousedown="saveCurrentEditorSelection(); event.preventDefault();" onclick="formatDoc('subscript')" title="Chỉ số dưới (ví dụ: H₂O, x₁)"><i class="ri-subscript"></i></button>
                             <button type="button" class="toolbar-btn" id="btnFormatSup" onmousedown="saveCurrentEditorSelection(); event.preventDefault();" onclick="formatDoc('superscript')" title="Chỉ số trên (ví dụ: x², m³)"><i class="ri-superscript"></i></button>
+                            <button type="button" class="toolbar-btn" id="btnFormatCode" onmousedown="saveCurrentEditorSelection(); event.preventDefault();" onclick="toggleInlineCode()" title="Định dạng mã nguồn (Ctrl+E)"><i class="ri-code-s-slash-line"></i></button>
                         </div>
                         <span class="toolbar-divider"></span>
 
@@ -696,7 +705,9 @@
                         </button>
                     </div>
 
-                    <div id="codeEditor" class="studio-code-font" contenteditable="true" spellcheck="false" placeholder="Nhập hoặc dán nội dung đề thi"></div>
+                    <div id="cardEditorContainer" class="azota-card-editor-container" aria-label="Trình soạn thảo từng câu hỏi"></div>
+
+                    <div id="codeEditor" class="studio-code-font" contenteditable="true" spellcheck="false" placeholder="Nhập hoặc dán nội dung đề thi" style="display: none;"></div>
 
                     <!-- Menu lệnh nhanh / (Floating Slash Command Palette) -->
                     <div id="editorSlashMenu" class="editor-slash-menu" style="display: none;" onmousedown="event.preventDefault();">
@@ -708,7 +719,7 @@
                     </div>
 
                     <!-- Thanh trạng thái bộ soạn thảo thông minh -->
-                    <div id="editorStatusBar" class="editor-status-bar" style="height: 36px; min-height: 36px; display: flex; align-items: center; justify-content: space-between; overflow: hidden; background: #f8fafc; border-top: 1px solid #e2e8f0; box-sizing: border-box; flex-wrap: nowrap;">
+                    <div id="editorStatusBar" class="editor-status-bar" style="height: 36px; min-height: 36px; display: none; align-items: center; justify-content: space-between; overflow: hidden; background: #f8fafc; border-top: 1px solid #e2e8f0; box-sizing: border-box; flex-wrap: nowrap;">
                         <div class="status-bar-left" style="display: flex; align-items: center; gap: 10px; min-width: 0; white-space: nowrap; overflow: hidden;">
                             <span class="status-pill status-pill-q" id="statusCurrentQuestion" title="Nhấn để cuộn đến câu này trong bản xem trước" style="white-space: nowrap;"><i class="ri-map-pin-2-line"></i> Đang soạn: Chưa có câu hỏi</span>
                             <span class="status-divider"></span>
@@ -1590,7 +1601,7 @@
     </div>
 
     <script src="/hc-select.js?v=20261113_ui_v2"></script>
-    <script src="/editor.js?v=20261218_unslop_grid_v2"></script>
+    <script src="/editor.js?v=20261222_html_autodetect_v2"></script>
     <script>
         // Safety Fallback Watchdog: Đảm bảo preloader luôn biến mất kể cả khi mạng chậm
         (function() {

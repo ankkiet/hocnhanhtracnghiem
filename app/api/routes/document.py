@@ -58,6 +58,8 @@ from services.ai_service import (
 
     diagnose_gemini_error,
 
+    detect_html_code_document,
+
     fix_json_latex_escapes,
 
     GeminiAPIException,
@@ -713,7 +715,9 @@ def process_document_background(task_id: str, temp_file_path: str, ext: str, use
 
                 extracted_data = reconcile_quiz_with_answer_key(extracted_data, file_ak)
 
-            extracted_data = [normalize_question_data(q_item, use_ai=use_ai) for q_item in extracted_data if isinstance(q_item, dict)]
+            source_marked_for_detect = locals().get("marked_text", "") or ""
+            is_html_doc = detect_html_code_document(extracted_data) or detect_html_code_document(source_marked_for_detect)
+            extracted_data = [normalize_question_data(q_item, use_ai=use_ai, is_html_doc=is_html_doc) for q_item in extracted_data if isinstance(q_item, dict)]
 
             if not use_ai:
 

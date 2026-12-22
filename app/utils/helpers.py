@@ -116,8 +116,11 @@ def evaluate_mcq_answer(user_ans: Any, correct_ans: Any, options: Optional[List[
 
     def clean_text(text: str) -> str:
         t = preserve_image_tags(text)
-        t = html.unescape(t)
+        raw_t = t
         t = normalize_formula_text(t)
+        if not t.strip() and raw_t.strip():
+            t = raw_t
+        t = html.unescape(t)
         return t.strip().lower()
 
     re_only_letter = r'^\*?\s*([A-Fa-f])[\.\:\)]?\s*$'
@@ -131,31 +134,45 @@ def evaluate_mcq_answer(user_ans: Any, correct_ans: Any, options: Optional[List[
                 s = str(opts[idx]).strip()
 
         s_str = preserve_image_tags(str(s).strip())
-        s_str = html.unescape(s_str)
+        raw_s_str = s_str
         s_no_tag = normalize_formula_text(s_str).strip()
+        if not s_no_tag and raw_s_str.strip():
+            s_no_tag = raw_s_str.strip()
+        s_no_tag = html.unescape(s_no_tag).strip()
 
         # TH1: Chỉ có ký tự đại diện A-F (VD: "A", "A.", "*A", "A)")
+        # Chỉ áp dụng nếu chuỗi gốc KHÔNG có nội dung thẻ HTML phía sau (tránh trường hợp đề cũ "A. <p>" bị cắt mất "<p>" còn "A.")
+        raw_m_p = re.match(re_prefix, raw_s_str)
+        raw_after_p = raw_s_str[raw_m_p.end():].strip() if raw_m_p else ''
         m_only = re.match(re_only_letter, s_no_tag)
-        if m_only:
+        if m_only and not raw_after_p:
             char = m_only.group(1).upper()
             content = ''
             if opts and isinstance(opts, list):
                 idx = ord(char) - ord('A')
                 if 0 <= idx < len(opts):
-                    opt_str = normalize_formula_text(html.unescape(preserve_image_tags(str(opts[idx]).strip()))).strip()
-                    m_p = re.match(re_prefix, opt_str)
-                    content = clean_text(opt_str[m_p.end():] if m_p else opt_str)
+                    raw_opt = preserve_image_tags(str(opts[idx]).strip())
+                    opt_m_p = re.match(re_prefix, raw_opt)
+                    opt_raw_after = raw_opt[opt_m_p.end():].strip() if opt_m_p else raw_opt
+                    opt_clean = normalize_formula_text(opt_raw_after).strip()
+                    if not opt_clean and opt_raw_after:
+                        opt_clean = opt_raw_after
+                    content = html.unescape(opt_clean).strip().lower()
             return char, content
+
+        # TH1b: Đề cũ có thẻ HTML không escape ngay sau tiền tố (vd: "A. <p>", "B. <div>")
+        if m_only and raw_after_p:
+            return m_only.group(1).upper(), html.unescape(raw_after_p).strip().lower()
 
         # TH2: Có tiền tố chữ cái theo sau bởi nội dung (VD: "A. Hà Nội", "B) Paris")
         m_p = re.match(re_prefix, s_no_tag)
         if m_p:
             char = m_p.group(1).upper()
-            content = clean_text(s_no_tag[m_p.end():])
+            content = s_no_tag[m_p.end():].strip().lower()
             return char, content
 
         # TH3: Không có tiền tố chữ cái, chỉ có nội dung thuần túy
-        return None, clean_text(s_no_tag)
+        return None, s_no_tag.strip().lower()
 
     u_char, u_content = parse_item(u_raw, options)
     c_char, c_content = parse_item(c_raw, options)
@@ -278,6 +295,21 @@ def evaluate_short_answer(user_ans: Any, correct_ans: Any) -> bool:
         return None
 
     def compare_single(u_val: Any, c_val: Any) -> bool:
+        u_raw = str(u_val or '').strip()
+        c_raw_single = str(c_val or '').strip()
+        c_unwrapped = re.sub(r'^<code\b[^>]*>([\s\S]*?)</code>$', r'\1', c_raw_single, flags=re.IGNORECASE).strip()
+
+        # So khớp nguyên văn cho đáp án chứa thẻ HTML / mã nguồn (ví dụ: <br>, <b>Hello</b>, <code>&lt;table&gt;</code>)
+        is_html_or_code = bool(
+            re.search(r'<[a-zA-Z/!][^>]*>', u_raw)
+            or re.search(r'&lt;/?[a-zA-Z!]', c_unwrapped, re.IGNORECASE)
+            or re.match(r'^<code\b', c_raw_single, re.IGNORECASE)
+        )
+        if is_html_or_code:
+            u_lit = re.sub(r'[\u00a0\u200b\s]+', ' ', html.unescape(u_raw)).strip().lower()
+            c_lit = re.sub(r'[\u00a0\u200b\s]+', ' ', html.unescape(c_unwrapped)).strip().lower()
+            return bool(u_lit and c_lit and u_lit == c_lit)
+
         u = clean_sa(u_val)
         c = clean_sa(c_val)
         if not u or not c:
@@ -310,9 +342,11 @@ def evaluate_short_answer(user_ans: Any, correct_ans: Any) -> bool:
         return False
 
     c_raw = str(correct_ans).strip()
+    # Bảo vệ các HTML entity (&lt;, &gt;, &amp;, &quot;, &#...;) trước khi kiểm tra tách dấu ';'
+    c_for_split = re.sub(r'&(?:lt|gt|amp|quot|nbsp|#\d+|#x[0-9a-fA-F]+);', lambda m: m.group(0)[:-1] + '\ufff2', c_raw, flags=re.IGNORECASE)
     # Hỗ trợ nhiều đáp án tương đương nếu được phân tách bằng '|' hoặc ';'
-    if '|' in c_raw or (';' in c_raw and not re.search(r'\d+;\d+', c_raw)):
-        candidates = [p.strip() for p in re.split(r'\s*[|;]\s*', c_raw) if p.strip()]
+    if '|' in c_for_split or (';' in c_for_split and not re.search(r'\d+;\d+', c_for_split)):
+        candidates = [p.replace('\ufff2', ';').strip() for p in re.split(r'\s*[|;]\s*', c_for_split) if p.strip()]
         return any(compare_single(user_ans, cand) for cand in candidates)
 
     return compare_single(user_ans, correct_ans)

@@ -312,13 +312,13 @@ def extract_questions_from_text_bulletproof(raw_text: str, image_mapping: dict =
         })
 
     mcq_opt_pattern = re.compile(
-        r'(?:^|\n|\t|\s{2,}|(?<=[;\.\:\?!])\s*|(?<=[\)\}\]\'\"\>])\s*|(?<=\s)(?=[B-F](?:<[^>]+>\s*)*[\.\:\)\/\-]))'
+        r'(?:^|\n|\t|\s{2,}|(?<!&lt)(?<!&amp)(?<=[;\.\:\?!])\s*|(?<=[\)\}\]\'\"\>])\s*|(?<=\s)(?=[B-F](?:<[^>]+>\s*)*[\.\:\)\/\-]))'
         r'((?:(?:<MARK>|<mark>|<u>|<U>|<b>|<B>\s*)*\[\s*\d*\s*\,?\s*(?:NB|TH|VD|VDC|nb|th|vd|vdc)\s*\]\s*(?:</MARK>|</mark>|</u>|</U>|</b>|</B>\s*)*)?'
         r'(?:<MARK>|<mark>|<u>|<U>|<b>|<B>\s*)*\(?\[?(?<![°oO\d\w])(\*?[A-D])(?:<[^>]+>\s*)*(?:[\.\:\/\)\]\-]|\s*\]|\s*\)|(?=</(?:b|B|u|U|mark|MARK|strong|STRONG)>)))\s*'
     )
 
     sub_opt_pattern = re.compile(
-        r'(?:^|\n|\t|\s{2,}|(?<=[;\.\:\?!])\s*|(?<=[\)\}\}\'\"\>])\s*|(?<=\s)(?=[b-d](?:<[^>]+>\s*)*[\.\:\)\/\-]))'
+        r'(?:^|\n|\t|\s{2,}|(?<!&lt)(?<!&amp)(?<=[;\.\:\?!])\s*|(?<=[\)\}\}\'\"\>])\s*|(?<=\s)(?=[b-d](?:<[^>]+>\s*)*[\.\:\)\/\-]))'
         r'((?:(?:<MARK>|<mark>|<u>|<U>|<b>|<B>\s*)*\[\s*\d*\s*\,?\s*(?:NB|TH|VD|VDC|nb|th|vd|vdc)\s*\]\s*(?:</MARK>|</mark>|</u>|</U>|</b>|</B>\s*)*)?'
         r'(?:<MARK>|<mark>|<u>|<U>|<b>|<B>\s*)*\(?\[?(?<![°oO\d\w])(\*?[a-d])(?:<[^>]+>\s*)*(?:[\.\:\/\)\]\-]|\s*\]|\s*\)|(?=</(?:b|B|u|U|mark|MARK|strong|STRONG)>)))\s*'
     )
@@ -357,15 +357,20 @@ def extract_questions_from_text_bulletproof(raw_text: str, image_mapping: dict =
 
             block, explain = extract_explain_from_block(raw_block)
 
-            table_ranges = [
+            protected_ranges = [
                 (tbl_m.start(), tbl_m.end())
                 for tbl_m in re.finditer(r'<table\b[^>]*>.*?</table>', block, flags=re.DOTALL | re.IGNORECASE)
             ]
-            def is_inside_table(pos: int) -> bool:
-                return any(t_start <= pos < t_end for t_start, t_end in table_ranges)
+            for code_m in re.finditer(r'<(code|pre)\b[^>]*>.*?</\1>', block, flags=re.DOTALL | re.IGNORECASE):
+                protected_ranges.append((code_m.start(), code_m.end()))
+            for ent_m in re.finditer(r'&lt;/?(?:!--|!DOCTYPE|[a-zA-Z][a-zA-Z0-9:-]*)(?:\s(?:(?!&lt;|&gt;)[^\r\n])*?)?/?&gt;', block):
+                protected_ranges.append((ent_m.start(), ent_m.end()))
 
-            sub_matches = [m for m in sub_opt_pattern.finditer(block) if not is_inside_table(m.start())]
-            mcq_matches = [m for m in mcq_opt_pattern.finditer(block) if not is_inside_table(m.start())]
+            def is_inside_protected(pos: int) -> bool:
+                return any(t_start <= pos < t_end for t_start, t_end in protected_ranges)
+
+            sub_matches = [m for m in sub_opt_pattern.finditer(block) if not is_inside_protected(m.start()) and not is_inside_protected(m.start(2))]
+            mcq_matches = [m for m in mcq_opt_pattern.finditer(block) if not is_inside_protected(m.start()) and not is_inside_protected(m.start(2))]
             sub_matches = filter_valid_option_sequence(sub_matches, is_upper=False)
             mcq_matches = filter_valid_option_sequence(mcq_matches, is_upper=True)
 
@@ -612,7 +617,10 @@ def extract_questions_from_text_bulletproof(raw_text: str, image_mapping: dict =
 
                     clean_text, is_corr, is_fls, ext_char = clean_option_text(full_opt_text)
                     clean_opt = clean_text if clean_text else re.sub(r'</?(?:MARK|u)>', '', opt_content_raw, flags=re.IGNORECASE).strip()
-                    clean_opt = re.sub(r'\s+', ' ', clean_opt).strip()
+                    if '<pre' not in clean_opt.lower():
+                        clean_opt = re.sub(r'\s+', ' ', clean_opt).strip()
+                    else:
+                        clean_opt = clean_opt.strip()
                     full_opt = f"{char}. {clean_opt}"
                     options.append(full_opt)
 

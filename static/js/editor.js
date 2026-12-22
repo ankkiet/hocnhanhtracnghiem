@@ -1056,6 +1056,48 @@ function isSyntaxHighlightColor(styleStr) {
            s.includes('#c026d3') || s.includes('192, 38, 211');
 }
 
+const HNTN_SAFE_EDITOR_TAGS_SET = new Set([
+    'b', 'strong', 'i', 'em', 'u', 's', 'strike', 'del',
+    'sub', 'sup', 'mark', 'code', 'pre', 'span', 'font',
+    'br', 'img', 'table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td',
+    'col', 'colgroup', 'caption'
+]);
+
+function escapeEditorTextNode(str) {
+    if (str === null || str === undefined) return '';
+    return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+}
+
+function unescapeHtmlEntities(str) {
+    if (str === null || str === undefined) return '';
+    return String(str)
+        .replace(/&lt;/gi, '<')
+        .replace(/&gt;/gi, '>')
+        .replace(/&quot;/gi, '"')
+        .replace(/&#0?39;/gi, "'")
+        .replace(/&nbsp;/gi, ' ')
+        .replace(/&amp;/gi, '&');
+}
+
+function escapeUnknownHtmlTags(html) {
+    if (!html || typeof html !== 'string' || !html.includes('<')) return html || '';
+    return html.replace(/<(\/?)(!--[\s\S]*?--!?>|!DOCTYPE(?:\s[^<>]*)?|[a-zA-Z][a-zA-Z0-9:-]*((?:\s[^<>]*)?\/?)?)>/gi, (match, slash, body) => {
+        if (!body) return match;
+        if (body.startsWith('!--') || /^!DOCTYPE\b/i.test(body)) {
+            return match.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        }
+        const tagMatch = body.match(/^([a-zA-Z][a-zA-Z0-9:-]*)/);
+        const tagName = tagMatch ? tagMatch[1].toLowerCase() : '';
+        if (HNTN_SAFE_EDITOR_TAGS_SET.has(tagName)) {
+            return match;
+        }
+        return match.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }).replace(/<!--[\s\S]*?-->/g, (comment) => comment.replace(/</g, '&lt;').replace(/>/g, '&gt;'));
+}
+
 function cleanEditorClosingTags(text) {
     if (!text) return '';
     let s = String(text)
@@ -1064,7 +1106,7 @@ function cleanEditorClosingTags(text) {
         .trim();
     if (!s || !s.includes('<')) return s;
 
-    const inlineTagRe = /<(\/?)(b|strong|i|em|u|s|sub|sup|mark|span|font)\b([^>]*)>/gi;
+    const inlineTagRe = /<(\/?)(b|strong|i|em|u|s|sub|sup|mark|span|font|code)\b([^>]*)>/gi;
     const stack = [];
     let out = '';
     let lastPos = 0;
@@ -1103,7 +1145,7 @@ function cleanEditorClosingTags(text) {
     }
 
     for (let pass = 0; pass < 2; pass++) {
-        out = out.replace(/<(b|strong|i|em|u|s|mark|span|font)\b[^>]*>\s*<\/\1>/gi, '');
+        out = out.replace(/<(b|strong|i|em|u|s|mark|span|font|code)\b[^>]*>\s*<\/\1>/gi, '');
     }
     return out.trim();
 }
@@ -1116,15 +1158,15 @@ function getRichEditorText(node) {
     let result = '';
     for (let child of node.childNodes) {
         if (child.nodeType === Node.TEXT_NODE) {
-            result += child.nodeValue;
+            result += escapeEditorTextNode(child.nodeValue || '');
         } else if (child.nodeType === Node.ELEMENT_NODE) {
             const tag = child.tagName;
             // 1. Giữ nguyên khối ảnh (IMG) và bảng (TABLE) kèm toàn bộ style kích thước, căn lề
             if (tag === 'IMG' || tag === 'TABLE' || (child.classList && (child.classList.contains('quiz-table') || child.classList.contains('quiz-table-wrapper')))) {
                 result += child.outerHTML;
             } 
-            // 2. Bảo toàn các thẻ định dạng chữ chuẩn Word (In đậm, In nghiêng, Gạch chân, Gạch ngang, Chỉ số, Dạ quang)
-            else if (tag === 'B' || tag === 'STRONG' || tag === 'I' || tag === 'EM' || tag === 'U' || tag === 'S' || tag === 'STRIKE' || tag === 'DEL' || tag === 'SUB' || tag === 'SUP' || tag === 'MARK') {
+            // 2. Bảo toàn các thẻ định dạng chữ chuẩn Word (In đậm, In nghiêng, Gạch chân, Gạch ngang, Chỉ số, Dạ quang, Mã nguồn)
+            else if (tag === 'B' || tag === 'STRONG' || tag === 'I' || tag === 'EM' || tag === 'U' || tag === 'S' || tag === 'STRIKE' || tag === 'DEL' || tag === 'SUB' || tag === 'SUP' || tag === 'MARK' || tag === 'CODE' || tag === 'PRE') {
                 let inner = getRichEditorText(child);
                 let openTag = tag.toLowerCase();
                 if (openTag === 'strong') openTag = 'b';
@@ -1270,6 +1312,15 @@ const SLASH_COMMANDS = [
         color: '#0284c7',
         badge: 'anh',
         keywords: ['image', 'anh', 'ảnh', 'hinh anh', 'hình ảnh', 'photo', 'picture']
+    },
+    {
+        id: 'code',
+        title: 'Định dạng mã nguồn',
+        desc: 'Chèn khối mã HTML, XML, C++, Python...',
+        icon: 'ri-code-s-slash-line',
+        color: '#0f172a',
+        badge: 'code',
+        keywords: ['code', 'html', 'ma', 'mã', 'ma nguon', 'mã nguồn', 'tin hoc', 'tin học']
     }
 ];
 
@@ -1891,6 +1942,11 @@ function executeSelectedSlashItem(customIndex = null) {
                 triggerImageUpload();
             }
             break;
+        case 'code':
+            if (typeof toggleInlineCode === 'function') {
+                toggleInlineCode();
+            }
+            break;
     }
 
     if (codeEditor) {
@@ -1948,6 +2004,15 @@ function handleEditorSmartKeydown(e) {
 
     // 2. Không can thiệp khi đang gõ tiếng Việt qua bộ gõ IME (Unikey, EVKey), trừ các phím điều khiển rõ ràng
     if ((e.isComposing || e.keyCode === 229) && e.key !== 'Enter' && e.key !== 'Tab' && e.key !== 'Escape') {
+        return;
+    }
+
+    // Phím tắt Ctrl+E: bật/tắt định dạng mã nguồn inline (<code>)
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && String(e.key || '').toLowerCase() === 'e') {
+        e.preventDefault();
+        if (typeof toggleInlineCode === 'function') {
+            toggleInlineCode();
+        }
         return;
     }
 
@@ -2252,6 +2317,26 @@ function handleEditorSmartKeydown(e) {
 }
 
 function flushPendingEditorChanges() {
+    if (studioEditorViewMode === 'cards') {
+        if (cardEditorInputDebounceTimer || window.hasPendingCardEditorSync) {
+            clearTimeout(cardEditorInputDebounceTimer);
+            cardEditorInputDebounceTimer = null;
+            window.hasPendingCardEditorSync = false;
+            const container = document.getElementById('cardEditorContainer');
+            if (container) {
+                container.querySelectorAll('.azota-card-rich-input').forEach(el => applyCardFieldUpdateToData(el));
+                container.querySelectorAll('input[data-card-plain-field]').forEach(el => applyCardPlainFieldUpdate(el));
+            }
+            const codeEditor = document.getElementById('codeEditor');
+            if (codeEditor) {
+                codeEditor.innerHTML = dataToEditorText(currentData);
+            }
+            renderPreviewAll();
+            updateQCountBadge();
+            saveDraftToSession(true);
+        }
+        return;
+    }
     if (editorInputDebounceTimer || window.hasPendingCodeEditorParse) {
         clearTimeout(editorInputDebounceTimer);
         editorInputDebounceTimer = null;
@@ -2327,13 +2412,22 @@ function setupEditorEvents() {
     document.addEventListener('selectionchange', function() {
         const sel = window.getSelection();
         if (sel && sel.rangeCount > 0) {
-            const ed = document.getElementById('codeEditor');
-            if (ed && ed.contains(sel.anchorNode)) {
+            const target = getActiveEditableTarget();
+            const cardContainer = document.getElementById('cardEditorContainer');
+            const codeEd = document.getElementById('codeEditor');
+            if ((cardContainer && cardContainer.contains(sel.anchorNode)) || (codeEd && codeEd.contains(sel.anchorNode))) {
                 savedEditorSelection = sel.getRangeAt(0).cloneRange();
-                updateEditorStatusBar();
+                if (studioEditorViewMode === 'cards' && sel.anchorNode) {
+                    const el = sel.anchorNode.nodeType === Node.ELEMENT_NODE ? sel.anchorNode : sel.anchorNode.parentElement;
+                    const richEl = el && el.closest ? el.closest('.azota-card-rich-input') : null;
+                    if (richEl) activeCardFieldEl = richEl;
+                }
+                if (target === codeEd) updateEditorStatusBar();
             }
         }
     });
+
+    setupCardEditorEvents();
 
     // Đóng slash menu khi click ra ngoài
     document.addEventListener('click', function(e) {
@@ -2465,11 +2559,535 @@ function syncDataToEditor() {
     clearTimeout(editorInputDebounceTimer);
     editorInputDebounceTimer = null;
     window.hasPendingCodeEditorParse = false;
+    clearTimeout(cardEditorInputDebounceTimer);
+    cardEditorInputDebounceTimer = null;
+    window.hasPendingCardEditorSync = false;
     const codeEditor = document.getElementById('codeEditor');
     if (codeEditor) {
         codeEditor.innerHTML = dataToEditorText(currentData);
     }
+    if (studioEditorViewMode === 'cards') {
+        renderCardEditorAll();
+    }
 }
+
+// ==========================================================================
+// TRÌNH SOẠN THẢO TRỰC QUAN TỪNG CÂU KIỂU AZOTA (JSON-BACKED CARD EDITOR)
+// ==========================================================================
+let studioEditorViewMode = 'cards';
+let activeCardFieldEl = null;
+let cardEditorInputDebounceTimer = null;
+window.hasPendingCardEditorSync = false;
+let _cardEditorEventsBound = false;
+
+function getActiveEditableTarget() {
+    if (studioEditorViewMode === 'cards') {
+        const container = document.getElementById('cardEditorContainer');
+        if (activeCardFieldEl && container && container.contains(activeCardFieldEl)) {
+            return activeCardFieldEl;
+        }
+        if (container) {
+            const firstField = container.querySelector('.azota-card-rich-input');
+            if (firstField) return firstField;
+        }
+    }
+    return document.getElementById('codeEditor');
+}
+
+function serializeCardFieldHtml(el) {
+    if (!el) return '';
+    let raw = getRichEditorText(el);
+    // Chuẩn hóa xuống dòng từ div/br bên trong contenteditable thành <br>
+    raw = raw.replace(/\r\n|\r/g, '\n');
+    raw = raw.replace(/^\n+/, '').replace(/\n+$/, '');
+    raw = raw.replace(/\n/g, '<br>');
+    return cleanEditorClosingTags(raw);
+}
+
+function applyCardFieldUpdateToData(el) {
+    if (!el || !el.dataset) return;
+    const qIdx = parseInt(el.dataset.qIndex, 10);
+    if (Number.isNaN(qIdx) || !currentData || !currentData[qIdx]) return;
+    const q = currentData[qIdx];
+    const field = el.dataset.field;
+    const serialized = serializeCardFieldHtml(el);
+
+    if (field === 'question') {
+        q.question = serialized;
+    } else if (field === 'option') {
+        const oIdx = parseInt(el.dataset.optIndex, 10);
+        if (!Number.isNaN(oIdx) && Array.isArray(q.options) && oIdx < q.options.length) {
+            const oldOpt = String(q.options[oIdx] || '');
+            const letter = String.fromCharCode(65 + oIdx);
+            const wasCorrect = (q.correct_answer === oldOpt) || (
+                typeof q.correct_answer === 'string' &&
+                q.correct_answer.trim().toUpperCase().startsWith(letter + '.')
+            );
+            const updatedOpt = `${letter}. ${serialized}`;
+            q.options[oIdx] = updatedOpt;
+            if (wasCorrect) {
+                q.correct_answer = updatedOpt;
+            }
+        }
+    } else if (field === 'tf_option') {
+        const oIdx = parseInt(el.dataset.optIndex, 10);
+        if (!Number.isNaN(oIdx) && Array.isArray(q.options) && oIdx < q.options.length) {
+            const char = String.fromCharCode(97 + oIdx);
+            q.options[oIdx] = `${char}) ${serialized}`;
+        }
+    } else if (field === 'explain') {
+        q.explain = serialized;
+    } else if (field === 'essay_guide') {
+        q.correct_answer = serialized;
+    }
+}
+
+function applyCardPlainFieldUpdate(el) {
+    if (!el || !el.dataset) return;
+    const qIdx = parseInt(el.dataset.qIndex, 10);
+    if (Number.isNaN(qIdx) || !currentData || !currentData[qIdx]) return;
+    const q = currentData[qIdx];
+    const field = el.dataset.cardPlainField;
+    if (field === 'short_answer') {
+        q.correct_answer = String(el.value || '').trim();
+        q.is_ai_suggested = false;
+        delete q.ai_suggestion_note;
+    } else if (field === 'group_title') {
+        q.group_title = escapeEditorTextNode(String(el.value || '').trim());
+    }
+}
+
+function _stripOptionPrefixForCard(optStr, qType) {
+    const s = String(optStr || '').trim();
+    if (qType === 'true_false') {
+        return s.replace(/^\*?[a-d][\)\.\:\-\s]\s*/i, '');
+    }
+    return s.replace(/^\*?[A-F][\.\:\)]\s*/i, '');
+}
+
+function _isMcqOptionCorrectForCard(q, opt, oIndex) {
+    if (!q || typeof q.correct_answer !== 'string' || !q.correct_answer.trim()) return false;
+    if (q.correct_answer === opt) return true;
+    const caTrim = q.correct_answer.trim();
+    const caLetter = (caTrim.match(/^(?:\*\s*)?([A-F])(?:[\.\:\)\s]|$)/i) || [])[1];
+    const optLetter = (String(opt || '').trim().match(/^(?:\*\s*)?([A-F])/i) || [])[1] || String.fromCharCode(65 + oIndex);
+    if (caLetter && optLetter && caLetter.toUpperCase() === optLetter.toUpperCase()) return true;
+    return false;
+}
+
+function renderCardEditorAll() {
+    const container = document.getElementById('cardEditorContainer');
+    if (!container) return;
+
+    const list = Array.isArray(currentData) ? currentData : [];
+    const total = list.length;
+    let html = '';
+
+    if (total === 0) {
+        html += `
+            <div class="azota-card-empty">
+                <i class="ri-file-list-3-line"></i>
+                <p>Chưa có câu hỏi nào. Hãy bấm nút bên dưới để thêm câu hỏi đầu tiên.</p>
+            </div>
+        `;
+    }
+
+    list.forEach((q, qIndex) => {
+        const qType = getRealQuestionType(q);
+        const audit = typeof analyzeQuestionAudit === 'function' ? analyzeQuestionAudit(q, qIndex) : { hasMissingAnswer: false };
+        const qClean = escapeUnknownHtmlTags(
+            String(q.question || '').replace(/^(?:(?:\[|\()?\s*(?:Câu|Bài|Question|Q)\s*\d+[\.\:\-\/\)]?\s*(?:\]|\))?|\d+[\.\:\)\/])\s*/i, '')
+        );
+        const groupTitlePlain = unescapeHtmlEntities(String(q.group_title || '')).trim();
+        const explainSafe = escapeUnknownHtmlTags(String(q.explain || ''));
+
+        html += `<div class="azota-q-card ${audit.hasMissingAnswer ? 'is-missing-answer' : ''}" id="card_q_${qIndex}" data-q-index="${qIndex}">`;
+        html += `
+            <div class="azota-q-card-header">
+                <div class="azota-q-card-title-row">
+                    <span class="azota-q-num-badge">Câu ${qIndex + 1}</span>
+                    ${audit.hasMissingAnswer ? '<span class="azota-q-warn-pill" title="Câu này chưa chọn hoặc nhập đáp án đúng"><i class="ri-error-warning-line"></i> Chưa có đáp án</span>' : ''}
+                    <select class="azota-card-type-select" onchange="changeQuestionType(${qIndex}, this.value)" title="Đổi dạng câu hỏi">
+                        <option value="mcq" ${qType === 'mcq' ? 'selected' : ''}>Trắc nghiệm</option>
+                        <option value="true_false" ${qType === 'true_false' ? 'selected' : ''}>Đúng / sai</option>
+                        <option value="short_answer" ${qType === 'short_answer' ? 'selected' : ''}>Trả lời ngắn</option>
+                        <option value="essay" ${qType === 'essay' ? 'selected' : ''}>Tự luận</option>
+                    </select>
+                </div>
+                <div class="azota-q-card-actions">
+                    <button type="button" class="azota-card-icon-btn" onclick="toggleCardGroupTitle(${qIndex})" title="Thêm hoặc ẩn tiêu đề phần"><i class="ri-heading"></i></button>
+                    <button type="button" class="azota-card-icon-btn" onclick="moveCardQuestion(${qIndex}, -1)" ${qIndex === 0 ? 'disabled' : ''} title="Di chuyển lên"><i class="ri-arrow-up-s-line"></i></button>
+                    <button type="button" class="azota-card-icon-btn" onclick="moveCardQuestion(${qIndex}, 1)" ${qIndex === total - 1 ? 'disabled' : ''} title="Di chuyển xuống"><i class="ri-arrow-down-s-line"></i></button>
+                    <button type="button" class="azota-card-icon-btn" onclick="duplicateCardQuestion(${qIndex})" title="Nhân bản câu hỏi"><i class="ri-file-copy-line"></i></button>
+                    <button type="button" class="azota-card-icon-btn is-danger" onclick="deleteCardQuestion(${qIndex})" title="Xóa câu hỏi"><i class="ri-delete-bin-line"></i></button>
+                </div>
+            </div>
+        `;
+
+        // Tiêu đề phần / nhóm câu hỏi (tùy chọn)
+        html += `
+            <div class="azota-card-group-row" id="card_group_row_${qIndex}" style="display: ${groupTitlePlain ? 'block' : 'none'};">
+                <input type="text" class="azota-card-group-input" data-card-plain-field="group_title" data-q-index="${qIndex}" value="${escapeHtml(groupTitlePlain)}" placeholder="Tiêu đề phần (ví dụ: Phần I. Câu trắc nghiệm nhiều phương án lựa chọn)">
+            </div>
+        `;
+
+        // Nội dung câu hỏi
+        html += `
+            <div class="azota-card-field-block">
+                <div class="azota-card-field-label">Nội dung câu hỏi</div>
+                <div class="azota-card-rich-input" contenteditable="true" spellcheck="false" data-field="question" data-q-index="${qIndex}" data-placeholder="Nhập nội dung câu hỏi (có thể gõ trực tiếp thẻ HTML như <b>, <p>, <table>)...">${qClean}</div>
+            </div>
+        `;
+
+        // Khu vực phương án / đáp án theo từng dạng câu
+        if (qType === 'true_false') {
+            const tfMap = (typeof q.correct_answer === 'object' && q.correct_answer !== null) ? q.correct_answer : {};
+            const opts = Array.isArray(q.options) ? q.options : [];
+            html += `<div class="azota-card-options-list">`;
+            opts.forEach((opt, oIndex) => {
+                const char = String.fromCharCode(97 + oIndex);
+                const isTrue = tfMap[char] === true;
+                const isFalse = tfMap[char] === false;
+                const body = escapeUnknownHtmlTags(_stripOptionPrefixForCard(opt, 'true_false'));
+                html += `
+                    <div class="azota-card-tf-row">
+                        <span class="azota-card-tf-letter">${char})</span>
+                        <div class="azota-card-rich-input" contenteditable="true" spellcheck="false" data-field="tf_option" data-q-index="${qIndex}" data-opt-index="${oIndex}" data-placeholder="Nhập mệnh đề ${char}...">${body}</div>
+                        <div class="azota-card-tf-toggle">
+                            <button type="button" class="azota-tf-btn ${isTrue ? 'is-true' : ''}" onclick="changeTfAnswer(${qIndex}, '${char}', true)" title="Đánh dấu đúng">Đúng</button>
+                            <button type="button" class="azota-tf-btn ${isFalse ? 'is-false' : ''}" onclick="changeTfAnswer(${qIndex}, '${char}', false)" title="Đánh dấu sai">Sai</button>
+                        </div>
+                    </div>
+                `;
+            });
+            html += `</div>`;
+        } else if (qType === 'short_answer') {
+            const rawCa = (q.correct_answer !== undefined && q.correct_answer !== null) ? String(q.correct_answer).trim() : '';
+            html += `
+                <div class="azota-card-field-block">
+                    <div class="azota-card-field-label">Đáp án ngắn</div>
+                    <input type="text" class="azota-card-sa-input" data-card-plain-field="short_answer" data-q-index="${qIndex}" value="${escapeHtml(rawCa)}" placeholder="Nhập đáp án đúng (ví dụ: <br>, 2.5, 1/2)...">
+                </div>
+            `;
+        } else if (qType === 'essay') {
+            const rawCa = escapeUnknownHtmlTags(String(q.correct_answer || ''));
+            html += `
+                <div class="azota-card-field-block">
+                    <div class="azota-card-field-label">Hướng dẫn chấm / thang điểm</div>
+                    <div class="azota-card-rich-input" contenteditable="true" spellcheck="false" data-field="essay_guide" data-q-index="${qIndex}" data-placeholder="Nhập hướng dẫn chấm hoặc biểu điểm chi tiết...">${rawCa}</div>
+                </div>
+            `;
+        } else {
+            const opts = Array.isArray(q.options) ? q.options : [];
+            html += `<div class="azota-card-options-list">`;
+            opts.forEach((opt, oIndex) => {
+                const letter = String.fromCharCode(65 + oIndex);
+                const isCorrect = _isMcqOptionCorrectForCard(q, opt, oIndex);
+                const body = escapeUnknownHtmlTags(_stripOptionPrefixForCard(opt, 'mcq'));
+                html += `
+                    <div class="azota-card-opt-row">
+                        <button type="button" class="azota-card-opt-letter ${isCorrect ? 'is-correct' : ''}" onclick="selectCardMcqCorrect(${qIndex}, ${oIndex})" title="Chọn ${letter} làm đáp án đúng">${letter}</button>
+                        <div class="azota-card-rich-input" contenteditable="true" spellcheck="false" data-field="option" data-q-index="${qIndex}" data-opt-index="${oIndex}" data-placeholder="Nhập phương án ${letter}...">${body}</div>
+                        ${opts.length > 2 ? `<button type="button" class="azota-card-opt-remove" onclick="removeCardOption(${qIndex}, ${oIndex})" title="Xóa phương án ${letter}"><i class="ri-close-line"></i></button>` : ''}
+                    </div>
+                `;
+            });
+            html += `</div>`;
+            if (opts.length < 6) {
+                html += `<button type="button" class="azota-card-inline-add-btn" onclick="addCardOption(${qIndex})"><i class="ri-add-line"></i> Thêm phương án</button>`;
+            }
+        }
+
+        // Lời giải chi tiết
+        const hasExplain = Boolean(String(q.explain || '').trim());
+        html += `
+            <div class="azota-card-explain-wrap" id="card_explain_wrap_${qIndex}" style="display: ${hasExplain ? 'block' : 'none'};">
+                <div class="azota-card-field-label"><i class="ri-lightbulb-line"></i> Lời giải chi tiết</div>
+                <div class="azota-card-rich-input azota-card-explain-input" contenteditable="true" spellcheck="false" data-field="explain" data-q-index="${qIndex}" data-placeholder="Nhập lời giải hoặc hướng dẫn chi tiết...">${explainSafe}</div>
+            </div>
+            <div class="azota-q-card-footer">
+                ${!hasExplain ? `<button type="button" class="azota-card-inline-add-btn" id="card_btn_add_explain_${qIndex}" onclick="toggleCardExplain(${qIndex})"><i class="ri-lightbulb-line"></i> Thêm lời giải</button>` : ''}
+                <span class="azota-card-hint-tag">Mẹo: bôi đen mã HTML rồi nhấn <code>Ctrl+E</code></span>
+            </div>
+        `;
+
+        html += `</div>`;
+    });
+
+    html += `
+        <div class="azota-card-add-bar">
+            <button type="button" class="azota-add-q-btn" onclick="addCardQuestion('mcq')"><i class="ri-radio-button-line"></i> Thêm trắc nghiệm</button>
+            <button type="button" class="azota-add-q-btn" onclick="addCardQuestion('true_false')"><i class="ri-checkbox-circle-line"></i> Thêm đúng / sai</button>
+            <button type="button" class="azota-add-q-btn" onclick="addCardQuestion('short_answer')"><i class="ri-edit-line"></i> Thêm trả lời ngắn</button>
+            <button type="button" class="azota-add-q-btn" onclick="addCardQuestion('essay')"><i class="ri-file-text-line"></i> Thêm tự luận</button>
+        </div>
+    `;
+
+    container.innerHTML = html;
+}
+
+function setupCardEditorEvents() {
+    if (_cardEditorEventsBound) return;
+    const container = document.getElementById('cardEditorContainer');
+    if (!container) return;
+    _cardEditorEventsBound = true;
+
+    container.addEventListener('focusin', function(e) {
+        const richEl = e.target && e.target.closest ? e.target.closest('.azota-card-rich-input') : null;
+        if (richEl) {
+            activeCardFieldEl = richEl;
+            saveCurrentEditorSelection();
+        }
+    });
+
+    container.addEventListener('input', function(e) {
+        const target = e.target;
+        if (!target) return;
+        const plainEl = target.closest ? target.closest('input[data-card-plain-field]') : null;
+        const richEl = target.closest ? target.closest('.azota-card-rich-input') : null;
+        if (!plainEl && !richEl) return;
+
+        window.hasUnsavedStudioChanges = true;
+        window.hasPendingCardEditorSync = true;
+        const indicator = document.getElementById('autosaveIndicator');
+        if (indicator) indicator.innerText = 'Đang lưu...';
+
+        clearTimeout(cardEditorInputDebounceTimer);
+        cardEditorInputDebounceTimer = setTimeout(() => {
+            cardEditorInputDebounceTimer = null;
+            window.hasPendingCardEditorSync = false;
+            if (plainEl) {
+                applyCardPlainFieldUpdate(plainEl);
+            } else if (richEl) {
+                applyCardFieldUpdateToData(richEl);
+            }
+            renderPreviewAll();
+            updateQCountBadge();
+            saveDraftToSession();
+            if (indicator) indicator.innerText = 'Đã lưu nháp';
+        }, 180);
+    });
+
+    container.addEventListener('paste', function(e) {
+        const richEl = e.target && e.target.closest ? e.target.closest('.azota-card-rich-input') : null;
+        if (!richEl) return;
+        activeCardFieldEl = richEl;
+
+        if (e.clipboardData && e.clipboardData.items) {
+            for (let i = 0; i < e.clipboardData.items.length; i++) {
+                if (e.clipboardData.items[i].type.indexOf('image') !== -1) {
+                    const file = e.clipboardData.items[i].getAsFile();
+                    if (file) {
+                        e.preventDefault();
+                        const reader = new FileReader();
+                        reader.onload = function(evt) {
+                            insertImageToEditor(evt.target.result);
+                        };
+                        reader.readAsDataURL(file);
+                        return;
+                    }
+                }
+            }
+        }
+
+        if (e.clipboardData) {
+            const plain = e.clipboardData.getData('text/plain');
+            if (plain !== undefined && plain !== null && plain.length > 0) {
+                e.preventDefault();
+                const safeHtml = escapeHtml(plain).replace(/\r\n|\r|\n/g, '<br>');
+                document.execCommand('insertHTML', false, safeHtml);
+                richEl.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+        }
+    });
+
+    container.addEventListener('keydown', function(e) {
+        const richEl = e.target && e.target.closest ? e.target.closest('.azota-card-rich-input') : null;
+        if (!richEl) return;
+        if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && String(e.key || '').toLowerCase() === 'e') {
+            e.preventDefault();
+            activeCardFieldEl = richEl;
+            if (typeof toggleInlineCode === 'function') toggleInlineCode();
+        }
+    });
+
+    container.addEventListener('dblclick', function(e) {
+        const formulaSpan = e.target && e.target.closest ? e.target.closest('.editor-formula') : null;
+        if (formulaSpan && container.contains(formulaSpan)) {
+            e.preventDefault();
+            e.stopPropagation();
+            selectEditorFormula(formulaSpan);
+            editSelectedEditorFormula();
+        }
+    });
+}
+
+window.switchEditorViewMode = function(mode) {
+    const nextMode = mode === 'raw' ? 'raw' : 'cards';
+    if (studioEditorViewMode === nextMode) return;
+
+    flushPendingEditorChanges();
+    const cardContainer = document.getElementById('cardEditorContainer');
+    const codeEditor = document.getElementById('codeEditor');
+    const statusBar = document.getElementById('editorStatusBar');
+    const btnCards = document.getElementById('btnEditorModeCards');
+    const btnRaw = document.getElementById('btnEditorModeRaw');
+
+    studioEditorViewMode = nextMode;
+
+    if (nextMode === 'cards') {
+        if (cardContainer) cardContainer.style.display = 'flex';
+        if (codeEditor) codeEditor.style.display = 'none';
+        if (statusBar) statusBar.style.display = 'none';
+        if (btnCards) { btnCards.classList.add('active'); btnCards.setAttribute('aria-selected', 'true'); }
+        if (btnRaw) { btnRaw.classList.remove('active'); btnRaw.setAttribute('aria-selected', 'false'); }
+        renderCardEditorAll();
+    } else {
+        if (cardContainer) cardContainer.style.display = 'none';
+        if (codeEditor) {
+            codeEditor.innerHTML = dataToEditorText(currentData);
+            codeEditor.style.display = 'block';
+        }
+        if (statusBar) statusBar.style.display = 'flex';
+        if (btnCards) { btnCards.classList.remove('active'); btnCards.setAttribute('aria-selected', 'false'); }
+        if (btnRaw) { btnRaw.classList.add('active'); btnRaw.setAttribute('aria-selected', 'true'); }
+    }
+};
+
+window.selectCardMcqCorrect = function(qIndex, oIndex) {
+    flushPendingEditorChanges();
+    if (typeof window.changeCorrectAnswer === 'function') {
+        window.changeCorrectAnswer(qIndex, oIndex);
+    }
+};
+
+window.addCardOption = function(qIndex) {
+    flushPendingEditorChanges();
+    const q = currentData[qIndex];
+    if (!q) return;
+    if (!Array.isArray(q.options)) q.options = [];
+    if (q.options.length >= 6) return;
+    const letter = String.fromCharCode(65 + q.options.length);
+    q.options.push(`${letter}. Phương án ${q.options.length + 1}`);
+    syncDataToEditor();
+    renderPreviewAll();
+    saveDraftToSession();
+};
+
+window.removeCardOption = function(qIndex, oIndex) {
+    flushPendingEditorChanges();
+    const q = currentData[qIndex];
+    if (!q || !Array.isArray(q.options) || q.options.length <= 2) return;
+    const removed = q.options.splice(oIndex, 1)[0];
+    q.options = q.options.map((opt, idx) => {
+        const letter = String.fromCharCode(65 + idx);
+        const body = _stripOptionPrefixForCard(opt, 'mcq');
+        const nextOpt = `${letter}. ${body}`;
+        if (q.correct_answer === opt) q.correct_answer = nextOpt;
+        return nextOpt;
+    });
+    if (q.correct_answer === removed) q.correct_answer = '';
+    syncDataToEditor();
+    renderPreviewAll();
+    saveDraftToSession();
+};
+
+window.addCardQuestion = function(type = 'mcq') {
+    flushPendingEditorChanges();
+    if (!Array.isArray(currentData)) currentData = [];
+    const newQ = {
+        type: type,
+        group_title: '',
+        question: '',
+        options: [],
+        correct_answer: '',
+        explain: ''
+    };
+    if (type === 'true_false') {
+        newQ.options = ['a) Mệnh đề 1', 'b) Mệnh đề 2', 'c) Mệnh đề 3', 'd) Mệnh đề 4'];
+        newQ.correct_answer = {};
+    } else if (type === 'short_answer' || type === 'essay') {
+        newQ.options = [];
+        newQ.correct_answer = '';
+    } else {
+        newQ.type = 'mcq';
+        newQ.options = ['A. Phương án 1', 'B. Phương án 2', 'C. Phương án 3', 'D. Phương án 4'];
+        newQ.correct_answer = '';
+    }
+    currentData.push(newQ);
+    const newIdx = currentData.length - 1;
+    syncDataToEditor();
+    renderPreviewAll();
+    updateQCountBadge();
+    saveDraftToSession();
+    setTimeout(() => {
+        const card = document.getElementById(`card_q_${newIdx}`);
+        if (card) {
+            card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            const qInput = card.querySelector('.azota-card-rich-input[data-field="question"]');
+            if (qInput) qInput.focus();
+        }
+    }, 60);
+    if (typeof showToast === 'function') showToast(`Đã thêm câu ${newIdx + 1}!`);
+};
+
+window.deleteCardQuestion = function(qIndex) {
+    flushPendingEditorChanges();
+    if (!Array.isArray(currentData) || !currentData[qIndex]) return;
+    if (typeof confirm === 'function' && !confirm(`Bạn có chắc muốn xóa Câu ${qIndex + 1}?`)) return;
+    currentData.splice(qIndex, 1);
+    syncDataToEditor();
+    renderPreviewAll();
+    updateQCountBadge();
+    saveDraftToSession();
+    if (typeof showToast === 'function') showToast(`Đã xóa câu ${qIndex + 1}!`);
+};
+
+window.duplicateCardQuestion = function(qIndex) {
+    flushPendingEditorChanges();
+    if (!Array.isArray(currentData) || !currentData[qIndex]) return;
+    const copy = JSON.parse(JSON.stringify(currentData[qIndex]));
+    currentData.splice(qIndex + 1, 0, copy);
+    syncDataToEditor();
+    renderPreviewAll();
+    updateQCountBadge();
+    saveDraftToSession();
+    if (typeof showToast === 'function') showToast(`Đã nhân bản câu ${qIndex + 1}!`);
+};
+
+window.moveCardQuestion = function(qIndex, dir) {
+    flushPendingEditorChanges();
+    const targetIdx = qIndex + dir;
+    if (!Array.isArray(currentData) || targetIdx < 0 || targetIdx >= currentData.length) return;
+    const temp = currentData[qIndex];
+    currentData[qIndex] = currentData[targetIdx];
+    currentData[targetIdx] = temp;
+    syncDataToEditor();
+    renderPreviewAll();
+    saveDraftToSession();
+};
+
+window.toggleCardExplain = function(qIndex) {
+    const wrap = document.getElementById(`card_explain_wrap_${qIndex}`);
+    const btn = document.getElementById(`card_btn_add_explain_${qIndex}`);
+    if (wrap) {
+        wrap.style.display = 'block';
+        const input = wrap.querySelector('.azota-card-rich-input');
+        if (input) input.focus();
+    }
+    if (btn) btn.style.display = 'none';
+};
+
+window.toggleCardGroupTitle = function(qIndex) {
+    const row = document.getElementById(`card_group_row_${qIndex}`);
+    if (!row) return;
+    const isHidden = row.style.display === 'none';
+    row.style.display = isHidden ? 'block' : 'none';
+    if (isHidden) {
+        const input = row.querySelector('input');
+        if (input) input.focus();
+    }
+};
 
 // ----------------------------------------------------
 // HÀM NHẬN DIỆN LOẠI CÂU HỎI CHUẨN XÁC 100% (CHUẨN GDPT 2018)
@@ -2707,13 +3325,19 @@ function highlightFormulasInHtml(html) {
     // Gỡ bỏ thẻ wrapper .editor-formula cũ nếu có để tránh lồng nhau
     let clean = html.replace(/<span\b[^>]*class=["'][^"']*editor-formula[^"']*["'][^>]*>([\s\S]*?)<\/span>/gi, '$1');
 
-    // Tách các thẻ HTML (như <img>, <table>, <span>, <div>, <br>) để không match nhầm bên trong thuộc tính HTML
+    // Tách các thẻ HTML (như <img>, <table>, <span>, <div>, <br>, <code>) để không match nhầm bên trong thuộc tính HTML
     const parts = clean.split(/(<[^>]+>)/g);
     const formulaRegex = /(\$\$[\s\S]*?\$\$|\$(?!\$)(?:[^\$\n\r\\]|\\.)+?\$|\\\[[\s\S]*?\\\]|\\\([\s\S]*?\\\)|\\begin\{(?:array|matrix|pmatrix|bmatrix|cases|aligned|align\*?)\}[\s\S]*?\\end\{(?:array|matrix|pmatrix|bmatrix|cases|aligned|align\*?)\})/g;
+    let codeDepth = 0;
 
     for (let i = 0; i < parts.length; i++) {
-        // Chỉ xử lý các đoạn văn bản bên ngoài thẻ HTML (i chẵn)
-        if (i % 2 === 0 && parts[i]) {
+        if (i % 2 === 1 && parts[i]) {
+            if (/^<(?:code|pre)\b/i.test(parts[i]) && !/\/\s*>$/.test(parts[i])) {
+                codeDepth++;
+            } else if (/^<\/(?:code|pre)\b/i.test(parts[i])) {
+                codeDepth = Math.max(0, codeDepth - 1);
+            }
+        } else if (i % 2 === 0 && parts[i] && codeDepth === 0) {
             parts[i] = parts[i].replace(formulaRegex, function(m) {
                 return `<span class="editor-formula" contenteditable="false" draggable="true" style="color: #c026d3; font-weight: 600;" title="Nhấn đúp để chỉnh sửa công thức, kéo thả để di chuyển">${m}</span>`;
             });
@@ -2727,16 +3351,16 @@ function dataToEditorText(data) {
     let html = "";
     data.forEach((q, i) => {
         if (q.group_title && (i === 0 || q.group_title !== data[i-1].group_title)) {
-            html += `<div style="margin-bottom: 5px;"><span class="editor-group-prefix" style="color: #b45309; font-weight: bold;">${q.group_title.replace(/<br>/gi, '<br>')}</span></div>`;
+            html += `<div style="margin-bottom: 5px;"><span class="editor-group-prefix" style="color: #b45309; font-weight: bold;">${escapeUnknownHtmlTags(String(q.group_title)).replace(/<br>/gi, '<br>')}</span></div>`;
         }
-        let qClean = (q.question || '').replace(/^(?:(?:\[|\()?\s*(?:Câu|Bài|Question|Q)\s*\d+[\.\:\-\/\)]?\s*(?:\]|\))?|\d+[\.\:\)\/])\s*/i, '').replace(/<br>/gi, '<br>');
+        let qClean = escapeUnknownHtmlTags((q.question || '').replace(/^(?:(?:\[|\()?\s*(?:Câu|Bài|Question|Q)\s*\d+[\.\:\-\/\)]?\s*(?:\]|\))?|\d+[\.\:\)\/])\s*/i, '')).replace(/<br>/gi, '<br>');
         html += `<div style="margin-top: 10px;"><span class="editor-prefix" style="color: #2563eb; font-weight: bold;">Câu ${i + 1}: </span>${qClean}</div>`;
         
         let qType = getRealQuestionType(q);
         if (qType === 'true_false') {
             let tfMap = (typeof q.correct_answer === 'object' && q.correct_answer !== null) ? q.correct_answer : {};
             (q.options || []).forEach((opt, oIdx) => {
-                let optText = opt.replace(/<br>/gi, '<br>');
+                let optText = escapeUnknownHtmlTags(String(opt || '')).replace(/<br>/gi, '<br>');
                 let charMatch = optText.match(/^[a-d]/);
                 let char = charMatch ? charMatch[0].toLowerCase() : String.fromCharCode(97 + oIdx);
                 let isTrue = (char && tfMap[char] === true) || /^\*[a-d]/.test(optText) || /\[ĐÚNG\]|\(Đúng\)/i.test(optText);
@@ -2750,11 +3374,11 @@ function dataToEditorText(data) {
         } else if (qType === 'essay') {
             let ca = (q.correct_answer !== undefined && q.correct_answer !== null) ? String(q.correct_answer).trim() : '';
             if (ca) {
-                html += `<div><span class="editor-prefix" style="color: #059669; font-weight: bold;">Hướng dẫn chấm: </span>${ca}</div>`;
+                html += `<div><span class="editor-prefix" style="color: #059669; font-weight: bold;">Hướng dẫn chấm: </span>${escapeUnknownHtmlTags(ca)}</div>`;
             }
         } else if (qType === 'short_answer') {
             let ca = (q.correct_answer !== undefined && q.correct_answer !== null) ? String(q.correct_answer).trim() : '';
-            html += `<div><span class="editor-prefix" style="color: #059669; font-weight: bold;">Đáp án: </span>${ca}</div>`;
+            html += `<div><span class="editor-prefix" style="color: #059669; font-weight: bold;">Đáp án: </span>${escapeHtml(ca)}</div>`;
         } else {
             // MCQ (4 lựa chọn)
             (q.options || []).forEach((opt) => {
@@ -2766,7 +3390,7 @@ function dataToEditorText(data) {
                         isCorrect = true;
                     }
                 }
-                let optText = opt.replace(/<br>/gi, '<br>');
+                let optText = escapeUnknownHtmlTags(String(opt || '')).replace(/<br>/gi, '<br>');
                 if (isCorrect) {
                     optText = optText.replace(/^([A-F])([\.\:\)])/, '<span class="editor-prefix" style="color: #059669; font-weight: bold;">*$1$2</span>');
                 } else {
@@ -2776,7 +3400,7 @@ function dataToEditorText(data) {
             });
         }
         if (q.explain && q.explain.trim()) {
-            html += `<div><span class="editor-prefix" style="color: #16a34a; font-style: italic;">Lời giải: </span>${q.explain.replace(/<br>/gi, '<br>')}</div>`;
+            html += `<div><span class="editor-prefix" style="color: #16a34a; font-style: italic;">Lời giải: </span>${escapeUnknownHtmlTags(String(q.explain)).replace(/<br>/gi, '<br>')}</div>`;
         }
         html += `<br>`;
     });
@@ -3251,7 +3875,17 @@ function parseEditorText(text, existingData = null) {
                 } else {
                     currentQ.type = 'short_answer';
                     currentQ.options = [];
-                    currentQ.correct_answer = ansContent;
+                    const strippedAns = ansContent.replace(/<[^>]+>/g, '');
+                    currentQ.correct_answer = (typeof unescapeHtmlEntities === 'function'
+                        ? unescapeHtmlEntities(strippedAns)
+                        : strippedAns
+                            .replace(/&lt;/gi, '<')
+                            .replace(/&gt;/gi, '>')
+                            .replace(/&quot;/gi, '"')
+                            .replace(/&#0?39;/gi, "'")
+                            .replace(/&nbsp;/gi, ' ')
+                            .replace(/&amp;/gi, '&')
+                    ).trim();
                 }
             }
         } else if (!inExplain && essayAnsRegex.test(line)) {
@@ -3585,7 +4219,18 @@ const HNTN_CHEM_REPLACE_REGEX = new RegExp('(?:(' + HNTN_CHEM_ELEMENTS + ')|(\\)
 function formatSubscriptsAndFormulas(text, convertNewlines = false) {
     if (!text || typeof text !== 'string') return text;
     const placeholders = [];
-    let safe = text.replace(/(\{\{HNTN_IMG_\d+\}\}|\[IMG_\d+\]|\[HÌNH_ẢNH_\d+\])/g, (m) => {
+    let safe = escapeUnknownHtmlTags(text);
+    // Bảo vệ khối mã nguồn <code>...</code> và <pre>...</pre> trước khi xử lý LaTeX / bảng / hóa học / chỉ số
+    safe = safe.replace(/<(code|pre)\b[^>]*>[\s\S]*?<\/\1>/gi, (m) => {
+        placeholders.push(m);
+        return `XYZPH${placeholders.length - 1}XYZ`;
+    });
+    // Bảo vệ thẻ HTML dạng entity (vd: &lt;H1&gt;, &lt;div id="x1"&gt;, &lt;img src="a_1.png"&gt;) để không bị chuyển thành chỉ số dưới
+    safe = safe.replace(/&lt;\/?(?:!--|!DOCTYPE|[a-zA-Z][a-zA-Z0-9:-]*)(?:\s(?:(?!&lt;|&gt;)[^\r\n])*?)?\/?&gt;/g, (m) => {
+        placeholders.push(m);
+        return `XYZPH${placeholders.length - 1}XYZ`;
+    });
+    safe = safe.replace(/(\{\{HNTN_IMG_\d+\}\}|\[IMG_\d+\]|\[HÌNH_ẢNH_\d+\])/g, (m) => {
         placeholders.push(m);
         return `XYZPH${placeholders.length - 1}XYZ`;
     });
@@ -4276,6 +4921,17 @@ function scrollToQuestionInEditor(qIndex) {
     if (window.innerWidth <= 860) {
         switchStudioMobileTab('code');
     }
+    if (studioEditorViewMode === 'cards') {
+        const card = document.getElementById(`card_q_${qIndex}`);
+        if (card) {
+            card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            card.classList.remove('azota-q-card-highlight');
+            void card.offsetWidth;
+            card.classList.add('azota-q-card-highlight');
+            setTimeout(() => card.classList.remove('azota-q-card-highlight'), 1400);
+        }
+        return;
+    }
     const editor = document.getElementById('codeEditor');
     if (!editor) return;
     
@@ -4382,6 +5038,10 @@ window.changeShortAnswer = function(qIndex, val) {
 };
 
 function insertQuestionTemplate(type = 'mcq') {
+    if (studioEditorViewMode === 'cards') {
+        window.addCardQuestion(type);
+        return;
+    }
     const editor = document.getElementById('codeEditor');
     if (!editor) return;
     
@@ -4505,6 +5165,7 @@ window.changeQuestionType = function(qIndex, newType) {
 };
 
 function formatEditorCode() {
+    flushPendingEditorChanges();
     syncDataToEditor();
     renderPreviewAll();
     showToast("Đã chuẩn hóa định dạng đề thi!");
@@ -5103,9 +5764,21 @@ function handleTestSAPracticeCheck(qIndex) {
     const q = currentData[qIndex];
     const inputEl = document.getElementById(`test_sa_${qIndex}`);
     const feedbackEl = document.getElementById(`test_sa_feedback_${qIndex}`);
-    const uStr = inputEl ? inputEl.value.trim().toLowerCase().replace(',', '.').replace(/\s+/g, '') : '';
-    const cStr = String(q.correct_answer || '').trim().toLowerCase().replace(',', '.').replace(/\s+/g, '');
-    const isCorrect = Boolean(uStr && uStr === cStr);
+    const rawUser = inputEl ? inputEl.value.trim() : '';
+    const rawCorrect = String(q.correct_answer || '').trim();
+    let isCorrect = false;
+    if (typeof window.evaluateShortAnswerJS === 'function') {
+        isCorrect = window.evaluateShortAnswerJS(rawUser, rawCorrect);
+    } else {
+        const cleanLite = (s) => unescapeHtmlEntities(String(s || '').replace(/^<code\b[^>]*>([\s\S]*?)<\/code>$/i, '$1'))
+            .trim()
+            .toLowerCase()
+            .replace(',', '.')
+            .replace(/\s+/g, '');
+        const uStr = cleanLite(rawUser);
+        const cStr = cleanLite(rawCorrect);
+        isCorrect = Boolean(uStr && uStr === cStr);
+    }
     
     if (feedbackEl) {
         feedbackEl.innerHTML = isCorrect ? 
@@ -7242,9 +7915,9 @@ window.openDedicatedExportPage = function() {
 
 // Hàm chèn Bảng chuẩn / Bảng biến thiên trực tiếp vào Code Editor như Word
 function insertTableToEditor(type) {
-    const codeEditor = document.getElementById('codeEditor');
-    if (!codeEditor) return;
-    codeEditor.focus();
+    const target = getActiveEditableTarget();
+    if (!target) return;
+    target.focus();
     
     let tableHtml = '';
     if (type === 'bbt') {
@@ -7309,7 +7982,7 @@ function insertTableToEditor(type) {
     }
     
     document.execCommand('insertHTML', false, tableHtml);
-    codeEditor.dispatchEvent(new Event('input', { bubbles: true }));
+    target.dispatchEvent(new Event('input', { bubbles: true }));
     if (typeof showToast === 'function') {
         showToast(type === 'bbt' ? 'Đã chèn khung bảng biến thiên chuẩn!' : 'Đã chèn bảng dữ liệu!');
     }
@@ -7326,18 +7999,24 @@ let savedEditorSelection = null;
 function saveCurrentEditorSelection() {
     const sel = window.getSelection();
     if (sel && sel.rangeCount > 0) {
-        const editor = document.getElementById('codeEditor');
-        if (editor && editor.contains(sel.anchorNode)) {
+        const cardContainer = document.getElementById('cardEditorContainer');
+        const codeEd = document.getElementById('codeEditor');
+        if ((cardContainer && cardContainer.contains(sel.anchorNode)) || (codeEd && codeEd.contains(sel.anchorNode))) {
             savedEditorSelection = sel.getRangeAt(0).cloneRange();
+            if (studioEditorViewMode === 'cards') {
+                const el = sel.anchorNode.nodeType === Node.ELEMENT_NODE ? sel.anchorNode : sel.anchorNode.parentElement;
+                const richEl = el && el.closest ? el.closest('.azota-card-rich-input') : null;
+                if (richEl) activeCardFieldEl = richEl;
+            }
         }
     }
 }
 
 function restoreEditorSelection() {
-    const editor = document.getElementById('codeEditor');
-    if (!editor) return;
-    editor.focus();
-    if (savedEditorSelection) {
+    const target = getActiveEditableTarget();
+    if (!target) return;
+    target.focus();
+    if (savedEditorSelection && target.contains(savedEditorSelection.commonAncestorContainer)) {
         const sel = window.getSelection();
         sel.removeAllRanges();
         sel.addRange(savedEditorSelection);
@@ -7349,7 +8028,7 @@ function restoreEditorSelection() {
 // 1. WORD FORMATTING TOOLS (In đậm, In nghiêng, Gạch chân, Căn lề, Hoàn tác)
 // --------------------------------------------------------------------------
 function formatDoc(cmd, value = null) {
-    const editor = document.getElementById('codeEditor');
+    const editor = getActiveEditableTarget();
     if (!editor) return;
     restoreEditorSelection();
     try {
@@ -7362,6 +8041,68 @@ function formatDoc(cmd, value = null) {
     saveCurrentEditorSelection();
     editor.dispatchEvent(new Event('input', { bubbles: true }));
 }
+
+window.toggleInlineCode = function() {
+    const editor = getActiveEditableTarget();
+    if (!editor) return;
+    restoreEditorSelection();
+
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0 || !editor.contains(sel.anchorNode)) {
+        editor.focus();
+    }
+    const activeSel = window.getSelection();
+    if (!activeSel || activeSel.rangeCount === 0) return;
+
+    const range = activeSel.getRangeAt(0);
+    if (!editor.contains(range.commonAncestorContainer)) return;
+
+    // Tìm xem vùng chọn có đang nằm trong thẻ <code> của editor hay không
+    let node = range.commonAncestorContainer;
+    if (node.nodeType === Node.TEXT_NODE) node = node.parentNode;
+    let existingCode = null;
+    while (node && node !== editor) {
+        if (node.tagName === 'CODE') {
+            existingCode = node;
+            break;
+        }
+        node = node.parentNode;
+    }
+
+    if (existingCode) {
+        const plainTextNode = document.createTextNode(existingCode.textContent || '');
+        existingCode.parentNode.replaceChild(plainTextNode, existingCode);
+        const newRange = document.createRange();
+        newRange.selectNodeContents(plainTextNode);
+        activeSel.removeAllRanges();
+        activeSel.addRange(newRange);
+    } else if (!range.collapsed) {
+        const selectedText = range.toString();
+        const codeEl = document.createElement('code');
+        codeEl.appendChild(document.createTextNode(selectedText));
+        range.deleteContents();
+        range.insertNode(codeEl);
+        const newRange = document.createRange();
+        newRange.selectNodeContents(codeEl);
+        activeSel.removeAllRanges();
+        activeSel.addRange(newRange);
+    } else {
+        const codeEl = document.createElement('code');
+        const placeholderNode = document.createTextNode('mã nguồn');
+        codeEl.appendChild(placeholderNode);
+        range.insertNode(codeEl);
+        const newRange = document.createRange();
+        newRange.selectNodeContents(placeholderNode);
+        activeSel.removeAllRanges();
+        activeSel.addRange(newRange);
+    }
+
+    saveCurrentEditorSelection();
+    editor.dispatchEvent(new Event('input', { bubbles: true }));
+    if (typeof saveDraftToSession === 'function') {
+        saveDraftToSession();
+    }
+};
 
 function toggleColorPalette(type, event) {
     if (event) {
@@ -7405,7 +8146,7 @@ function applyBgColor(color) {
 }
 
 function applyColorToEditorSelection(styleProp, color) {
-    const editor = document.getElementById('codeEditor');
+    const editor = getActiveEditableTarget();
     if (!editor) return;
     restoreEditorSelection();
 
@@ -7456,7 +8197,7 @@ function applyColorToEditorSelection(styleProp, color) {
 }
 
 function clearEditorFormatting() {
-    const editor = document.getElementById('codeEditor');
+    const editor = getActiveEditableTarget();
     if (!editor) return;
     restoreEditorSelection();
 
@@ -8250,7 +8991,7 @@ function confirmInsertLatexFormula() {
 
     let clean = raw.replace(/^\[|^\(|^\$\$|^\$/, '').replace(/\]$|\)$|\$\$$|\$$/, '').trim();
 
-    const editor = document.getElementById('codeEditor');
+    const editor = getActiveEditableTarget();
     if (!editor) {
         closeLatexMathModal();
         return;
@@ -8667,7 +9408,7 @@ function normalizeEditorImageElement(img, options = {}) {
 }
 
 function insertImageToEditor(srcUrl) {
-    const editor = document.getElementById('codeEditor');
+    const editor = getActiveEditableTarget();
     if (!editor) return;
     restoreEditorSelection();
     editor.focus();

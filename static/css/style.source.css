@@ -8758,3 +8758,41 @@ body.exam-mode img {
 #quiz-container .review-question-card .review-explain-box {
     background: var(--exam-content-bg);
 }
+
+#quiz-container code,
+.question-box code,
+.review-question-card code,
+.opt-text code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.9em;
+    background: #f1f5f9;
+    color: #0f172a;
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    padding: 1px 5px;
+}
+
+#quiz-container pre,
+.question-box pre,
+.review-question-card pre {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.88rem;
+    line-height: 1.5;
+    background: #f8fafc;
+    color: #0f172a;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin: 8px 0;
+    white-space: pre-wrap;
+    overflow-x: auto;
+}
+
+#quiz-container pre code,
+.question-box pre code,
+.review-question-card pre code {
+    background: transparent;
+    border: none;
+    padding: 0;
+    font-size: inherit;
+}

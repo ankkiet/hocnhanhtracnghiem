@@ -16,6 +16,14 @@ from core.text_parser import extract_questions_from_text_bulletproof
 from services.r2_service import upload_image_to_r2
 
 
+def _escape_pdf_text(text: str) -> str:
+    """Escape thẻ HTML và entity-like '&' trong văn bản thô trích xuất từ PDF."""
+    if not text:
+        return text
+    escaped = re.sub(r'&(?=(?:#\d+|#x[0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]+);)', '&amp;', text)
+    return escaped.replace('<', '&lt;').replace('>', '&gt;')
+
+
 def extract_questions_from_pdf_locally(pdf_path: str) -> List[Dict[str, Any]]:
     """Bóc tách câu hỏi và hình ảnh từ tệp PDF hoàn toàn cục bộ (không cần AI)."""
     if not fitz:
@@ -106,12 +114,12 @@ def extract_questions_from_pdf_locally(pdf_path: str) -> List[Dict[str, Any]]:
                     print(f"[CẢNH BÁO] Lỗi trích xuất ảnh PDF: {img_err}")
 
             if page_img_items:
-                page_items = [(b_y0, b_x0, b_raw) for b_y0, b_x0, _, _, _, b_raw in text_boxes]
+                page_items = [(b_y0, b_x0, _escape_pdf_text(b_raw)) for b_y0, b_x0, _, _, _, b_raw in text_boxes]
                 page_items.extend(page_img_items)
                 page_items.sort(key=lambda item: (item[0], item[1]))
                 text = "\n".join(item[2] for item in page_items)
             else:
-                text = page.get_text("text")
+                text = _escape_pdf_text(page.get_text("text"))
 
             if fallback_placeholders:
                 text = text.rstrip() + "\n" + "\n".join(fallback_placeholders)
