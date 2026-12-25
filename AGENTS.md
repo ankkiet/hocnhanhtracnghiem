@@ -53,8 +53,29 @@
 
 ---
 
-## 2. Tiêu chuẩn đồng bộ mã nguồn & Kiểm thử (Code Sync & Verification Standards)
+## 2. Tiêu chuẩn đồng bộ mã nguồn & kiểm thử (Code Sync & Verification Standards)
 
 - Mọi thay đổi trong `static/js/script.source.js` bắt buộc phải được minify bằng `npx terser` sang `static/js/script.js` và đồng bộ sang `templates/script.source.js` + `templates/script.js`.
 - Mọi thay đổi trong `static/js/editor.js` bắt buộc phải đồng bộ sang `templates/editor.js`.
+- Mọi thay đổi trong `static/js/export.js` bắt buộc phải đồng bộ sang `templates/export.js` và `templates/js/export.js`.
 - Chạy kiểm thử tự động với `python -m pytest` để đảm bảo 100% test pass trước khi hoàn tất phản hồi.
+
+---
+
+## 3. Hạ tầng triển khai & cấu hình sản xuất đã hoàn tất (Production Infrastructure & Completed Fixes)
+
+> **Lưu ý cho AI ở các phiên sau:** toàn bộ cấu hình hạ tầng và bản vá bên dưới đã được hoàn tất và triển khai lên production (commit `dce1f6c`, ngày 25/12/2026). Không đề xuất lặp lại các việc đã xong này.
+
+- **Kiến trúc máy chủ thực tế:**
+  - **Frontend & Edge Proxy:** Cloudflare Pages (`hocnhanhtn`, thư mục xuất bản `templates`, sử dụng `templates/_worker.js`).
+  - **Tên miền:** `hocnhanhtn.online` và `www.hocnhanhtn.online` đều đã gắn vào Cloudflare Pages (bản ghi CNAME `www` đã trỏ về `hocnhanhtn.pages.dev`, Proxied bật).
+  - **Máy chủ backend chính (Primary):** Render — service `hocnhanhtn-backup` (`https://hocnhanhtn-backup.onrender.com`, workspace `green-school-backend`, Singapore, Docker). Biến Cloudflare Pages `PRIMARY_BACKEND_HOST` và `DEFAULT_PRIMARY_BACKEND_HOST` / `PROD_BACKEND_URL` trong mã nguồn đều đã trỏ về đây. *(Service `hocnhanhtracnghiem.onrender.com` ở workspace khác không sử dụng.)*
+  - **Máy chủ backend dự phòng (Backup):** Koyeb — service `hocnhanhtracnghiem` (`https://inland-marylin-hocnhanhtn-c3471a95.koyeb.app`, Frankfurt), cấu hình qua `BACKUP_BACKEND_HOST` trên Cloudflare Pages.
+- **Biến môi trường & vận hành đã hoàn tất:**
+  - `JWT_SECRET_KEY` (khóa ngẫu nhiên 64 ký tự) đã được thiết lập **giống hệt nhau** trên cả Render (`hocnhanhtn-backup`) và Koyeb (`hocnhanhtracnghiem`) để đảm bảo failover không bị lỗi `401`.
+  - `ENVIRONMENT=production` đã được thiết lập đồng bộ trên cả Render (`hocnhanhtn-backup`) và Koyeb.
+  - Ping định kỳ `/api/health` chống ngủ đông đã được người dùng thiết lập sẵn — không cần hướng dẫn hay cài đặt lại.
+- **Các lỗi đăng nhập khi đang làm bài đã được khắc phục (commit `dce1f6c`):**
+  - Đã nâng ngưỡng `RateLimiter` cho lớp học dùng chung mạng Wi-Fi (`login`: 60/phút, `register`: 40/phút, `refresh`: 120/phút, `submit_exam`: 120/phút) và ưu tiên đọc `cf-connecting-ip`.
+  - Đã thêm dung sai lệch giờ `leeway=60` cho JWT, `clock_skew_seconds=60` cho Firebase/Google ID token, trả `503` thay vì `401` khi mất kết nối DB ở `/api/auth/me`, và chặn lưu tiến độ bằng chuỗi JWT hỏng làm document ID.
+  - Frontend đã xác thực token với server trước khi vào/tiếp tục đề `require_login`, mở modal đăng nhập & miễn trừ chống gian lận trước khi thoát fullscreen khi gặp `401` lúc nộp bài, tự làm mới token trước khi đá đăng xuất, và thay `localStorage.clear()` trong `logout()` bằng `clearAuthStorageKeys()` để bảo toàn bài làm dở.
