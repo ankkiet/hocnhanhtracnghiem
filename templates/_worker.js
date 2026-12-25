@@ -1,4 +1,4 @@
-const DEFAULT_PRIMARY_BACKEND_HOST = 'inland-marylin-hocnhanhtn-c3471a95.koyeb.app';
+const DEFAULT_PRIMARY_BACKEND_HOST = 'hocnhanhtn-backup.onrender.com';
 const BACKEND_HOST = DEFAULT_PRIMARY_BACKEND_HOST;
 const EDGE_CACHE_VERSION = 'v1';
 const BOT_UA_REGEX = /facebookexternalhit|facebot|zalo|zalobot|telegrambot|twitterbot|discordbot|linkedinbot|slackbot|whatsapp|skypeuripreview|googlebot|bingbot|duckduckbot|yandex|baiduspider|applebot|pinterest|embedly|quora|outbrain|vkshare|w3c_validator|crawler|spider|preview/i;

@@ -475,6 +475,8 @@ def extract_questions_from_text_bulletproof(raw_text: str, image_mapping: dict =
                         explicit_ans = parsed_ans
                     sub_matches = [m for m in sub_matches if m.start() < ans_m.start()]
 
+                inline_tf_explains = []
+
                 for j, opt_m in enumerate(sub_matches[:4]):
                     char = opt_m.group(2).replace('*', '').lower()
                     opt_start = opt_m.start()
@@ -489,33 +491,51 @@ def extract_questions_from_text_bulletproof(raw_text: str, image_mapping: dict =
                     if j == len(sub_matches[:4]) - 1:
                         opt_content_raw = _strip_trailing_subheadings(opt_content_raw)
 
-                    opt_plain_tail = re.sub(r'</?(?:MARK|b|strong|i|u|span|font)\b[^>]*>', '', opt_content_raw, flags=re.IGNORECASE).strip()
-                    m_end_tf = re.search(
-                        r'(?:[\s\t\xa0]+|(?<=[;\.\:\?!]))(\[(?:ĐÚNG|DUNG|SAI|Đ|S|TRUE|FALSE|T|F)\]|\((?:Đúng|Dung|Sai|Đ|S|True|False|T|F)\)|Đúng|Sai|True|False)\s*$',
-                        opt_plain_tail,
-                        re.IGNORECASE
-                    )
                     trailing_tf = None
-                    if m_end_tf:
-                        tf_str = re.sub(r'[\[\]\(\)]', '', m_end_tf.group(1)).upper()
-                        trailing_tf = True if ('Đ' in tf_str or 'D' in tf_str or 'TRUE' in tf_str or tf_str == 'T') else False
-                        marker_re = re.escape(m_end_tf.group(1))
-                        opt_content_raw = re.sub(
-                            rf'(?:[\s\t\xa0]+|(?<=[;\.\:\?!]))?(?:<(?:MARK|b|strong|i|u|span|font)\b[^>]*>\s*)*{marker_re}(?:\s*</(?:MARK|b|strong|i|u|span|font)>)*\s*$',
-                            '',
-                            opt_content_raw,
-                            flags=re.IGNORECASE
-                        ).strip()
-                    else:
-                        m_sep_tf = re.search(r'(?:[\t\xa0]+|[\:\-–—]\s*|(?<=[;\.\:\?!])\s*)([ĐS])\s*$', opt_plain_tail)
-                        if m_sep_tf:
-                            trailing_tf = (m_sep_tf.group(1) == 'Đ')
-                            marker_re = re.escape(m_sep_tf.group(1))
+                    # Bóc tách dòng đáp án + giải thích nằm ngay dưới mệnh đề (VD: "\n<MARK><b>Đúng.</b></MARK> <table> bao quanh..." hoặc "\n<MARK><b>Sai.</b></MARK> ...")
+                    m_inline_tf_exp = re.search(
+                        r'\n\s*(?:<(?:MARK|b|strong|i|em|u|span|font)\b[^>]*>\s*)*(Đúng|ĐÚNG|Sai|SAI)(?:\s*</(?:MARK|b|strong|i|em|u|span|font)>)*\s*(?:([\.\:\-–—])(?:\s*</(?:MARK|b|strong|i|em|u|span|font)>)*\s*([\s\S]*)|(?:\s*</(?:MARK|b|strong|i|em|u|span|font)>)*\s*$)',
+                        opt_content_raw,
+                        flags=re.IGNORECASE,
+                    )
+                    if m_inline_tf_exp:
+                        verdict_word = m_inline_tf_exp.group(1).strip().lower()
+                        trailing_tf = (verdict_word == 'đúng')
+                        exp_body = (m_inline_tf_exp.group(3) or '').strip()
+                        exp_body = re.sub(r'</?MARK>', '', exp_body, flags=re.IGNORECASE).strip()
+                        exp_body = re.sub(r'^\s*</(?:b|strong|i|em|u|span|font)>\s*', '', exp_body, flags=re.IGNORECASE).strip()
+                        if exp_body:
+                            verdict_label = 'Đúng' if trailing_tf else 'Sai'
+                            inline_tf_explains.append(f"{char}) {verdict_label}. {exp_body}")
+                        opt_content_raw = opt_content_raw[:m_inline_tf_exp.start()].strip()
+
+                    opt_plain_tail = re.sub(r'</?(?:MARK|b|strong|i|u|span|font)\b[^>]*>', '', opt_content_raw, flags=re.IGNORECASE).strip()
+                    if trailing_tf is None:
+                        m_end_tf = re.search(
+                            r'(?:[\s\t\xa0]+|(?<=[;\.\:\?!]))(\[(?:ĐÚNG|DUNG|SAI|Đ|S|TRUE|FALSE|T|F)\]|\((?:Đúng|Dung|Sai|Đ|S|True|False|T|F)\)|Đúng|Sai|True|False)\s*$',
+                            opt_plain_tail,
+                            re.IGNORECASE
+                        )
+                        if m_end_tf:
+                            tf_str = re.sub(r'[\[\]\(\)]', '', m_end_tf.group(1)).upper()
+                            trailing_tf = True if ('Đ' in tf_str or 'D' in tf_str or 'TRUE' in tf_str or tf_str == 'T') else False
+                            marker_re = re.escape(m_end_tf.group(1))
                             opt_content_raw = re.sub(
-                                rf'(?:[\t\xa0]+|[\:\-–—]\s*|(?<=[;\.\:\?!])\s*)(?:<(?:MARK|b|strong|i|u|span|font)\b[^>]*>\s*)*{marker_re}(?:\s*</(?:MARK|b|strong|i|u|span|font)>)*\s*$',
+                                rf'(?:[\s\t\xa0]+|(?<=[;\.\:\?!]))?(?:<(?:MARK|b|strong|i|u|span|font)\b[^>]*>\s*)*{marker_re}(?:\s*</(?:MARK|b|strong|i|u|span|font)>)*\s*$',
                                 '',
-                                opt_content_raw
+                                opt_content_raw,
+                                flags=re.IGNORECASE
                             ).strip()
+                        else:
+                            m_sep_tf = re.search(r'(?:[\t\xa0]+|[\:\-–—]\s*|(?<=[;\.\:\?!])\s*)([ĐS])\s*$', opt_plain_tail)
+                            if m_sep_tf:
+                                trailing_tf = (m_sep_tf.group(1) == 'Đ')
+                                marker_re = re.escape(m_sep_tf.group(1))
+                                opt_content_raw = re.sub(
+                                    rf'(?:[\t\xa0]+|[\:\-–—]\s*|(?<=[;\.\:\?!])\s*)(?:<(?:MARK|b|strong|i|u|span|font)\b[^>]*>\s*)*{marker_re}(?:\s*</(?:MARK|b|strong|i|u|span|font)>)*\s*$',
+                                    '',
+                                    opt_content_raw
+                                ).strip()
 
                     clean_text, is_corr, is_fls, ext_char = clean_option_text(opt_content_raw)
                     options.append(f"{char}) {clean_text}")
@@ -527,6 +547,10 @@ def extract_questions_from_text_bulletproof(raw_text: str, image_mapping: dict =
                         opt_tf_marks[char] = True
                     elif is_fls:
                         opt_tf_marks[char] = False
+
+                if inline_tf_explains:
+                    joined_inline_exp = "\n".join(inline_tf_explains)
+                    explain = f"{joined_inline_exp}\n{explain}".strip() if explain else joined_inline_exp
 
                 if explicit_ans:
                     tf_dict = explicit_ans

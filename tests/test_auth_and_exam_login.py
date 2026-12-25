@@ -203,11 +203,11 @@ class TestAuthAndExamLoginFixes(unittest.TestCase):
         self.assertGreaterEqual(settings.REFRESH_TOKEN_EXPIRE_DAYS, ACCESS_TOKEN_EXPIRE_DAYS)
 
     def test_get_user_from_token_skips_firestore_for_invalid_jwt(self):
-        """JWT hết hạn hoặc sai chữ ký phải trả về None ngay mà không tốn lượt đọc Firestore."""
+        """JWT hết hạn (quá dung sai leeway) hoặc sai chữ ký phải trả về None ngay mà không tốn lượt đọc Firestore."""
         mock_db = MagicMock()
         expired_jwt = create_access_token(
             {"sub": "stu_exp_1", "role": "student"},
-            expires_delta=timedelta(seconds=-10),
+            expires_delta=timedelta(seconds=-120),
         )
         self.assertIsNone(get_user_from_token(expired_jwt, mock_db))
         self.assertIsNone(get_user_from_token("invalid.jwt.signature", mock_db))
@@ -284,7 +284,7 @@ class TestAuthAndExamLoginFixes(unittest.TestCase):
     def test_frontend_auth_modal_css_and_js_fixes_synced(self):
         """Kiểm tra CSS modal tab, cache-buster và các hàm xử lý đăng nhập trong script đã đồng bộ."""
         index_html = Path("templates/index.html").read_text(encoding="utf-8")
-        self.assertIn("/script.js?v=20261218_unslop_missing_ui_v1", index_html)
+        self.assertIn("/script.js?v=20261225_exam_login_fix_v1", index_html)
 
         # .auth-mobile-tab phải nằm ngoài @media (max-width: 991px) để desktop modal hiển thị đúng
         media_991_pos = index_html.index("@media (max-width: 991px)")
@@ -300,6 +300,7 @@ class TestAuthAndExamLoginFixes(unittest.TestCase):
 
         for required_symbol in (
             "function persistAuthSession(",
+            "function clearAuthStorageKeys(",
             "function syncAuthVarsFromStorage(",
             "function getLatestAuthToken(",
             "function isJwtTokenExpired(",
@@ -308,14 +309,32 @@ class TestAuthAndExamLoginFixes(unittest.TestCase):
             "async function syncExamUserProfileFromServer(",
             "async function refreshExamStateAfterLogin(",
             "isExamAuthModalOpen",
+            "isTargetInsideAuthModal",
             "keepExamAuthModal",
             "_examAuthPopupInProgress",
             "_pendingExamSubmitAfterLogin",
+            "_examTimerPausedForAuthLogin",
+            "const resumedOk = await startStudentQuiz(true);",
         ):
             self.assertIn(required_symbol, src)
 
+        # Đảm bảo submitExam() mở modal đăng nhập TRƯỚC khi thoát fullscreen khi gặp 401
+        submit_401_idx = src.index("if (serverBusinessError.status === 401)")
+        submit_401_block = src[submit_401_idx:submit_401_idx + 900]
+        self.assertLess(
+            submit_401_block.index("openExamLoginModal()"),
+            submit_401_block.index("document.exitFullscreen()"),
+        )
+
+        # Đảm bảo logout() chỉ xóa khóa auth_*, không gọi localStorage.clear() làm mất bài đang làm
+        logout_idx = src.index("function logout() {")
+        logout_block = src[logout_idx:logout_idx + 500]
+        self.assertIn("clearAuthStorageKeys()", logout_block)
+        self.assertNotIn("localStorage.clear()", logout_block)
+
         for min_symbol in (
             "persistAuthSession",
+            "clearAuthStorageKeys",
             "syncAuthVarsFromStorage",
             "getLatestAuthToken",
             "isJwtTokenExpired",
@@ -325,5 +344,67 @@ class TestAuthAndExamLoginFixes(unittest.TestCase):
             "refreshExamStateAfterLogin",
             "_examAuthPopupInProgress",
             "_pendingExamSubmitAfterLogin",
+            "_examTimerPausedForAuthLogin",
         ):
             self.assertIn(min_symbol, js_min)
+
+    def test_get_user_from_token_recovers_valid_jwt_when_db_none_and_handles_clock_skew(self):
+        """JWT hợp lệ vẫn giải mã được khi db=None hoặc đồng hồ lệch nhẹ (<= 60s)."""
+        valid_jwt = create_access_token({"sub": "stu_stateless_1", "role": "student", "full_name": "Lê Văn D"})
+        user = get_user_from_token(valid_jwt, None)
+        self.assertIsNotNone(user)
+        self.assertEqual(user["id"], "stu_stateless_1")
+        self.assertEqual(user["role"], "student")
+
+        # Token mới hết hạn 20 giây vẫn hợp lệ trong dung sai leeway 60s
+        skew_jwt = create_access_token(
+            {"sub": "stu_skew_1", "role": "student"},
+            expires_delta=timedelta(seconds=-20),
+        )
+        skew_user = get_user_from_token(skew_jwt, None)
+        self.assertIsNotNone(skew_user)
+        self.assertEqual(skew_user["id"], "stu_skew_1")
+
+        # Token hết hạn quá 120 giây (vượt quá leeway 60s) phải bị từ chối
+        truly_expired_jwt = create_access_token(
+            {"sub": "stu_old_1", "role": "student"},
+            expires_delta=timedelta(seconds=-120),
+        )
+        self.assertIsNone(get_user_from_token(truly_expired_jwt, None))
+
+    @patch("app.services.auth_service._get_db", return_value=None)
+    def test_auth_me_returns_503_not_401_when_db_unavailable(self, _mock_db):
+        """Khi DB tạm mất kết nối, /api/auth/me trả về 503 thay vì 401 để không đá văng phiên học sinh."""
+        res = self.client.get("/api/auth/me?token=any_token")
+        self.assertEqual(res.status_code, 503)
+
+    def test_save_and_get_progress_ignore_invalid_jwt_as_doc_id(self):
+        """save_progress/get_progress không được dùng chuỗi JWT hỏng làm Firestore document ID."""
+        mock_db = MagicMock()
+        bad_jwt = "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ0ZXN0In0.invalid_sig"
+        with patch("app.services.student_service._get_db", return_value=mock_db), \
+             patch("app.services.student_service._get_user_from_token", return_value=None):
+            r_save = self.client.post("/api/student/save_progress", json={
+                "student_token": bad_jwt,
+                "quiz_id": "QUIZ_PROG_1",
+                "progress_data": {"answers": {"0": "A"}},
+            })
+            self.assertEqual(r_save.status_code, 200)
+            self.assertEqual(r_save.json().get("status"), "error")
+
+            r_get = self.client.get(f"/api/student/get_progress/QUIZ_PROG_1?student_token={bad_jwt}")
+            self.assertEqual(r_get.status_code, 200)
+            self.assertIsNone(r_get.json().get("data"))
+            mock_db.collection.assert_not_called()
+
+    def test_rate_limiter_ip_extraction_prefers_cf_connecting_ip(self):
+        """get_client_ip ưu tiên header CF-Connecting-IP trước X-Forwarded-For."""
+        from core.rate_limiter import get_client_ip
+
+        req = MagicMock()
+        req.headers = {
+            "cf-connecting-ip": "203.0.113.42",
+            "x-forwarded-for": "198.51.100.1, 10.0.0.1",
+        }
+        req.client = MagicMock(host="127.0.0.1")
+        self.assertEqual(get_client_ip(req), "203.0.113.42")

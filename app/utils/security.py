@@ -14,7 +14,11 @@ from core.state import USER_CACHE
 
 logger = logging.getLogger(__name__)
 
-SECRET_KEY = os.environ.get("JWT_SECRET_KEY", "hocnhanhtn-secret-jwt-key-2026-secure-token-999")
+SECRET_KEY = (
+    os.environ.get("JWT_SECRET_KEY")
+    or os.environ.get("SECRET_KEY")
+    or "hocnhanhtn-secret-jwt-key-2026-secure-token-999"
+)
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_DAYS = int(os.environ.get("JWT_ACCESS_EXPIRE_DAYS", 30))
 REFRESH_TOKEN_EXPIRE_DAYS = int(os.environ.get("JWT_REFRESH_EXPIRE_DAYS", 90))
@@ -85,9 +89,9 @@ def create_refresh_token(data: Dict[str, Any], expires_delta: Optional[timedelta
 
 
 def decode_access_token(token: str) -> Optional[Dict[str, Any]]:
-    """Giải mã JWT Access Token an toàn (chặn dùng nhầm refresh token)."""
+    """Giải mã JWT Access Token an toàn (chặn dùng nhầm refresh token, dung sai lệch giờ 60s)."""
     try:
-        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM], leeway=60)
         if payload.get("type") == "refresh":
             return None
         return payload
@@ -96,9 +100,9 @@ def decode_access_token(token: str) -> Optional[Dict[str, Any]]:
 
 
 def decode_refresh_token(token: str) -> Optional[Dict[str, Any]]:
-    """Giải mã và xác thực tính hợp lệ của JWT Refresh Token."""
+    """Giải mã và xác thực tính hợp lệ của JWT Refresh Token (dung sai lệch giờ 60s)."""
     try:
-        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM], leeway=60)
         if payload.get("type") != "refresh":
             return None
         return payload
@@ -141,12 +145,14 @@ def get_user_from_token(token: str, db) -> Optional[Dict[str, Any]]:
     2. Ưu tiên giải mã JWT.
     3. Nếu không phải JWT (token cũ là Firestore Doc ID), tra cứu trực tiếp trong Firestore để tương thích ngược.
     """
-    if not token or db is None:
+    if not token:
         return None
-        
+
     token = str(token).strip()
+    if not token:
+        return None
     now = time.time()
-    
+
     # 1. Kiểm tra cache theo token (TTL 1800s = 30 phút để tiết kiệm tối đa lượt đọc Firestore)
     if token in USER_CACHE and (now - USER_CACHE[token]['time'] < 1800):
         return USER_CACHE[token]['user'].copy()
@@ -154,25 +160,26 @@ def get_user_from_token(token: str, db) -> Optional[Dict[str, Any]]:
     payload = decode_access_token(token)
     if payload and "sub" in payload:
         user_id = str(payload["sub"]).strip()
-        
+
         # Kiểm tra cache theo user_id
         if user_id in USER_CACHE and (now - USER_CACHE[user_id]['time'] < 1800):
             cached_user = USER_CACHE[user_id]['user'].copy()
             USER_CACHE[token] = {'time': now, 'user': cached_user}
             return cached_user
-            
-        try:
-            doc = db.collection('users').document(user_id).get()
-            if doc.exists:
-                user_data = doc.to_dict()
-                if isinstance(user_data, dict):
-                    user_data['id'] = getattr(doc, 'id', user_id)
-                    final_user = check_and_assign_admin(user_data)
-                    USER_CACHE[user_id] = {'time': now, 'user': final_user}
-                    USER_CACHE[token] = {'time': now, 'user': final_user}
-                    return final_user.copy()
-        except Exception as e:
-            logger.warning(f"Không thể đọc users/{user_id} từ Firestore ({e}). Tự động phục hồi thông tin từ JWT token.")
+
+        if db is not None:
+            try:
+                doc = db.collection('users').document(user_id).get()
+                if doc.exists:
+                    user_data = doc.to_dict()
+                    if isinstance(user_data, dict):
+                        user_data['id'] = getattr(doc, 'id', user_id)
+                        final_user = check_and_assign_admin(user_data)
+                        USER_CACHE[user_id] = {'time': now, 'user': final_user}
+                        USER_CACHE[token] = {'time': now, 'user': final_user}
+                        return final_user.copy()
+            except Exception as e:
+                logger.warning(f"Không thể đọc users/{user_id} từ Firestore ({e}). Tự động phục hồi thông tin từ JWT token.")
 
         # PHỤC HỒI AN TOÀN TỪ JWT TOKEN ĐÃ ĐƯỢC KÝ ĐIỆN TỬ BỞI SECRET_KEY:
         payload_role = payload.get("role") or ("teacher" if "teacher" in str(token).lower() else "student")
@@ -180,7 +187,7 @@ def get_user_from_token(token: str, db) -> Optional[Dict[str, Any]]:
             "id": user_id,
             "username": payload.get("username", user_id),
             "role": payload_role,
-            "full_name": payload.get("full_name", payload.get("username", user_id)),
+            "full_name": payload.get("full_name") or payload.get("username") or user_id,
             "status": "approved",
             "is_approved": True
         }
@@ -188,6 +195,9 @@ def get_user_from_token(token: str, db) -> Optional[Dict[str, Any]]:
         USER_CACHE[user_id] = {'time': now, 'user': final_user}
         USER_CACHE[token] = {'time': now, 'user': final_user}
         return final_user.copy()
+
+    if db is None:
+        return None
             
     # Không tra cứu Firestore nếu chuỗi có dạng JWT (3 phần) hoặc chứa '/' để tránh tốn quota đọc vô ích
     if token.count(".") == 2 or "/" in token:

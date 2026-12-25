@@ -409,7 +409,7 @@ window.showAIDiagnosticModal = function(errData) {
 // ========================================================
 
 // Tự động nhận diện môi trường (Localhost vs Production)
-const PROD_BACKEND_URL = "https://inland-marylin-hocnhanhtn-c3471a95.koyeb.app";
+const PROD_BACKEND_URL = "https://hocnhanhtn-backup.onrender.com";
 let API_BASE_URL = PROD_BACKEND_URL;
 
 const currentHost = window.location.hostname || '';
@@ -424,7 +424,7 @@ const isLocal =
 if (isLocal) {
     // Chạy cục bộ / offline / máy dev
     API_BASE_URL = (window.location.port === '8000') ? window.location.origin : "http://127.0.0.1:8000";
-} else if (currentHost.includes('koyeb.app') || currentHost.includes('ngrok')) {
+} else if (currentHost.includes('onrender.com') || currentHost.includes('koyeb.app') || currentHost.includes('ngrok')) {
     // Phục vụ trực tiếp từ server backend hoặc tunnel ngrok
     API_BASE_URL = window.location.origin;
 } else if (currentHost.includes('hocnhanhtn.online') || currentHost.includes('pages.dev')) {
@@ -1063,6 +1063,10 @@ const HNTN_SAFE_EDITOR_TAGS_SET = new Set([
     'col', 'colgroup', 'caption'
 ]);
 
+const HNTN_TABLE_FAMILY_TAGS_SET = new Set([
+    'table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td', 'col', 'colgroup', 'caption'
+]);
+
 function escapeEditorTextNode(str) {
     if (str === null || str === undefined) return '';
     return String(str)
@@ -1084,18 +1088,76 @@ function unescapeHtmlEntities(str) {
 
 function escapeUnknownHtmlTags(html) {
     if (!html || typeof html !== 'string' || !html.includes('<')) return html || '';
-    return html.replace(/<(\/?)(!--[\s\S]*?--!?>|!DOCTYPE(?:\s[^<>]*)?|[a-zA-Z][a-zA-Z0-9:-]*((?:\s[^<>]*)?\/?)?)>/gi, (match, slash, body) => {
+    const stashed = [];
+    const stash = (val) => {
+        stashed.push(val);
+        return `\uFFF0HNTNESC${stashed.length - 1}\uFFF1`;
+    };
+    const isTableFamily = (t) => (
+        t === 'table' || t === 'thead' || t === 'tbody' || t === 'tfoot' ||
+        t === 'tr' || t === 'th' || t === 'td' || t === 'col' || t === 'colgroup' || t === 'caption'
+    );
+
+    // 1. Bảo vệ <pre><code>, <code>, <pre> (escape thẻ thô bên trong nếu còn)
+    let out = html.replace(/<pre\b[^>]*>\s*<code\b[^>]*>([\s\S]*?)<\/code>\s*<\/pre>/gi, (m, inner) => {
+        const safeInner = inner.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        return stash(`<pre><code>${safeInner}</code></pre>`);
+    });
+    out = out.replace(/<(code|pre)\b[^>]*>([\s\S]*?)<\/\1>/gi, (m, tagName, inner) => {
+        const lower = tagName.toLowerCase();
+        const safeInner = inner.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        return stash(`<${lower}>${safeInner}</${lower}>`);
+    });
+
+    // 2. Chỉ bảo vệ khối <table>...</table> hoàn chỉnh có đóng thẻ và có cấu trúc <tr> + <td>/<th> thật
+    // Mọi thẻ <table>, <tr>, <th>, <td> đứng mồ côi/chưa đóng bên ngoài PHẢI bị escape để không bao giờ nuốt DOM câu hỏi kế tiếp
+    out = out.replace(/<table\b[^>]*>[\s\S]*?<\/table>/gi, (m) => {
+        if (/<tr\b/i.test(m) && /<(?:td|th)\b/i.test(m)) {
+            return stash(m);
+        }
+        return m;
+    });
+
+    // 3. Escape mọi thẻ ngoài allowlist, mọi thẻ bảng mồ côi ngoài khối <table> hoàn chỉnh, và <img> không có src thật
+    out = out.replace(/<(\/?)(!--[\s\S]*?--!?>|!DOCTYPE(?:\s[^<>]*)?|[a-zA-Z][a-zA-Z0-9:-]*((?:\s[^<>]*)?\/?)?)>/gi, (match, slash, body) => {
         if (!body) return match;
         if (body.startsWith('!--') || /^!DOCTYPE\b/i.test(body)) {
             return match.replace(/</g, '&lt;').replace(/>/g, '&gt;');
         }
         const tagMatch = body.match(/^([a-zA-Z][a-zA-Z0-9:-]*)/);
         const tagName = tagMatch ? tagMatch[1].toLowerCase() : '';
-        if (HNTN_SAFE_EDITOR_TAGS_SET.has(tagName)) {
-            return match;
+        if (!HNTN_SAFE_EDITOR_TAGS_SET.has(tagName) || isTableFamily(tagName)) {
+            return match.replace(/</g, '&lt;').replace(/>/g, '&gt;');
         }
-        return match.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        if (tagName === 'img') {
+            const srcM = match.match(/src\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
+            const srcVal = srcM ? (srcM[1] || srcM[2] || srcM[3] || '').trim().toLowerCase() : '';
+            if (!srcVal || !/^(?:data:|\/api\/images\/|https?:\/\/|blob:)/i.test(srcVal)) {
+                return match.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            }
+        }
+        return match;
     }).replace(/<!--[\s\S]*?-->/g, (comment) => comment.replace(/</g, '&lt;').replace(/>/g, '&gt;'));
+
+    for (let i = stashed.length - 1; i >= 0; i--) {
+        out = out.split(`\uFFF0HNTNESC${i}\uFFF1`).join(stashed[i]);
+    }
+    return out;
+}
+
+function formatCardFieldHtml(html) {
+    let safe = escapeUnknownHtmlTags(String(html || ''));
+    if (!safe || !safe.includes('\n')) return safe;
+    const kept = [];
+    safe = safe.replace(/<(pre|table)\b[^>]*>[\s\S]*?<\/\1>/gi, (m) => {
+        kept.push(m);
+        return `\uFFF0CARDNL${kept.length - 1}\uFFF1`;
+    });
+    safe = safe.replace(/\r\n|\r|\n/g, '<br>');
+    for (let i = kept.length - 1; i >= 0; i--) {
+        safe = safe.split(`\uFFF0CARDNL${i}\uFFF1`).join(kept[i]);
+    }
+    return safe;
 }
 
 function cleanEditorClosingTags(text) {
@@ -2695,11 +2757,11 @@ function renderCardEditorAll() {
     list.forEach((q, qIndex) => {
         const qType = getRealQuestionType(q);
         const audit = typeof analyzeQuestionAudit === 'function' ? analyzeQuestionAudit(q, qIndex) : { hasMissingAnswer: false };
-        const qClean = escapeUnknownHtmlTags(
+        const qClean = formatCardFieldHtml(
             String(q.question || '').replace(/^(?:(?:\[|\()?\s*(?:Câu|Bài|Question|Q)\s*\d+[\.\:\-\/\)]?\s*(?:\]|\))?|\d+[\.\:\)\/])\s*/i, '')
         );
         const groupTitlePlain = unescapeHtmlEntities(String(q.group_title || '')).trim();
-        const explainSafe = escapeUnknownHtmlTags(String(q.explain || ''));
+        const explainSafe = formatCardFieldHtml(String(q.explain || ''));
 
         html += `<div class="azota-q-card ${audit.hasMissingAnswer ? 'is-missing-answer' : ''}" id="card_q_${qIndex}" data-q-index="${qIndex}">`;
         html += `
@@ -2748,7 +2810,7 @@ function renderCardEditorAll() {
                 const char = String.fromCharCode(97 + oIndex);
                 const isTrue = tfMap[char] === true;
                 const isFalse = tfMap[char] === false;
-                const body = escapeUnknownHtmlTags(_stripOptionPrefixForCard(opt, 'true_false'));
+                const body = formatCardFieldHtml(_stripOptionPrefixForCard(opt, 'true_false'));
                 html += `
                     <div class="azota-card-tf-row">
                         <span class="azota-card-tf-letter">${char})</span>
@@ -2770,7 +2832,7 @@ function renderCardEditorAll() {
                 </div>
             `;
         } else if (qType === 'essay') {
-            const rawCa = escapeUnknownHtmlTags(String(q.correct_answer || ''));
+            const rawCa = formatCardFieldHtml(String(q.correct_answer || ''));
             html += `
                 <div class="azota-card-field-block">
                     <div class="azota-card-field-label">Hướng dẫn chấm / thang điểm</div>
@@ -2783,7 +2845,7 @@ function renderCardEditorAll() {
             opts.forEach((opt, oIndex) => {
                 const letter = String.fromCharCode(65 + oIndex);
                 const isCorrect = _isMcqOptionCorrectForCard(q, opt, oIndex);
-                const body = escapeUnknownHtmlTags(_stripOptionPrefixForCard(opt, 'mcq'));
+                const body = formatCardFieldHtml(_stripOptionPrefixForCard(opt, 'mcq'));
                 html += `
                     <div class="azota-card-opt-row">
                         <button type="button" class="azota-card-opt-letter ${isCorrect ? 'is-correct' : ''}" onclick="selectCardMcqCorrect(${qIndex}, ${oIndex})" title="Chọn ${letter} làm đáp án đúng">${letter}</button>

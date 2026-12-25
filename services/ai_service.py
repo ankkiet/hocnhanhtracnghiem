@@ -661,7 +661,12 @@ def auto_wrap_html_code_snippets(text: str) -> str:
     return s
 
 
-def escape_literal_html_tags_in_text(text: str, is_option_body: bool = False, force_escape_all_html: bool = False) -> str:
+def escape_literal_html_tags_in_text(
+    text: str,
+    is_option_body: bool = False,
+    force_escape_all_html: bool = False,
+    is_html_context: bool = False,
+) -> str:
     """Escape các thẻ HTML minh họa (đề Tin học) bị AI/parser trả về dạng thô, giữ nguyên định dạng thật."""
     if not text or not isinstance(text, str) or '<' not in text:
         return text
@@ -706,10 +711,17 @@ def escape_literal_html_tags_in_text(text: str, is_option_body: bool = False, fo
     def _stash_real_table(m: re.Match) -> str:
         full = m.group(0)
         is_quiz_tbl = bool(re.match(r'^<table\b[^>]*class=["\'][^"\']*quiz-table', full, flags=re.IGNORECASE))
-        if (is_quiz_tbl or not force_escape_all_html) and re.search(r'<(?:tr|td|th)\b', full, flags=re.IGNORECASE):
-            if not (force_escape_all_html and not is_quiz_tbl):
-                protected.append(full)
-                return f"\x00HNTNLT{len(protected) - 1}\x00"
+        if is_quiz_tbl:
+            protected.append(full)
+            return f"\x00HNTNLT{len(protected) - 1}\x00"
+        if (
+            not force_escape_all_html
+            and not is_html_context
+            and re.search(r'<tr\b', full, flags=re.IGNORECASE)
+            and re.search(r'<(?:td|th)\b', full, flags=re.IGNORECASE)
+        ):
+            protected.append(full)
+            return f"\x00HNTNLT{len(protected) - 1}\x00"
         return full
 
     s = re.sub(r'<table\b[\s\S]*?<\/table>', _stash_real_table, s, flags=re.IGNORECASE)
@@ -717,14 +729,14 @@ def escape_literal_html_tags_in_text(text: str, is_option_body: bool = False, fo
     def _esc_tag(tag_str: str) -> str:
         return tag_str.replace('<', '&lt;').replace('>', '&gt;')
 
+    def _esc_non_mark(m: re.Match) -> str:
+        full = m.group(0)
+        if re.match(r'^</?MARK>$', full, flags=re.IGNORECASE):
+            return full
+        return _esc_tag(full)
+
     # 0. Chế độ ép escape toàn bộ thẻ HTML thô cho câu hỏi mã HTML (giữ nguyên <MARK> đánh dấu đáp án nếu có)
     if force_escape_all_html:
-        def _esc_non_mark(m: re.Match) -> str:
-            full = m.group(0)
-            if re.match(r'^</?MARK>$', full, flags=re.IGNORECASE):
-                return full
-            return _esc_tag(full)
-
         s = _ANY_RAW_HTML_TAG_RE.sub(_esc_non_mark, s)
         for idx in range(len(protected) - 1, -1, -1):
             s = s.replace(f"\x00HNTNLT{idx}\x00", protected[idx])
@@ -741,7 +753,79 @@ def escape_literal_html_tags_in_text(text: str, is_option_body: bool = False, fo
                 s = s.replace(f"\x00HNTNLT{idx}\x00", protected[idx])
             return s
 
-    has_real_table_structure = bool(re.search(r'<(?:tr|td|th)\b', s, flags=re.IGNORECASE))
+    # 1.5. Trong ngữ cảnh câu hỏi mã HTML (Tin học):
+    # - Escape toàn bộ thẻ trên các dòng mã HTML (vd: "<p>Em yêu thích <b>Tin học</b>.</p>")
+    # - Escape các thẻ định dạng đứng lẻ/chưa đóng (vd: "a) Đúng. <b> thường hiển thị đậm.", "d) Đúng. <sub> tạo chỉ số dưới...")
+    # - Escape thẻ <br> xuất hiện trong câu giải thích mã HTML (vd: "Sai. <br> ngắt dòng...")
+    if is_html_context:
+        _code_line_start_re = re.compile(
+            r'^\s*(?:</?(?:!DOCTYPE|!--|html|head|body|title|meta|link|style|script|h[1-6]|p|div|a|ul|ol|li|dl|dt|dd|form|input|button|select|option|textarea|label|fieldset|legend|iframe|video|audio|source|canvas|nav|header|footer|section|article|aside|main|hr|table|thead|tbody|tfoot|tr|th|td)\b|&lt;/?(?:!DOCTYPE|!--|[a-zA-Z]))',
+            re.IGNORECASE,
+        )
+        escaped_lines = []
+        for ln in s.split('\n'):
+            if _code_line_start_re.match(ln):
+                escaped_lines.append(_ANY_RAW_HTML_TAG_RE.sub(_esc_non_mark, ln))
+            else:
+                escaped_lines.append(ln)
+        s = '\n'.join(escaped_lines)
+
+        # Escape thẻ <br> mang nghĩa thẻ HTML minh họa trong ngữ cảnh Tin học
+        s = re.sub(
+            r'(?i)((?:\b(?:thẻ|cặp\s*thẻ|tag|phần\s*tử|element|lệnh|mỗi|còn|và|hoặc|hay|dùng)|(?:đúng|sai)\s*[\.\:\-])\s+)(<br\b[^<>]*\/?>)',
+            lambda m: m.group(1) + _esc_tag(m.group(2)),
+            s,
+        )
+        s = re.sub(
+            r'(?i)(<br\b[^<>]*\/?>)(\s+(?:ngắt|tạo|dùng|xuống|là|thường|không|giúp|để|hiển\s*thị|chỉ|có|biểu\s*thị|bao\s*quanh|chứa|định\s*dạng|xác\s*định)\b)',
+            lambda m: _esc_tag(m.group(1)) + m.group(2),
+            s,
+        )
+
+        # Tìm và escape mọi thẻ inline đơn lẻ/không có cặp đóng-mở tương ứng bằng stack LIFO
+        # (giữ nguyên cặp đóng-mở hợp lệ như <b>quan trọng</b> hoặc H<sub>2</sub>O)
+        _inline_pair_re = re.compile(
+            r'<(/?)(b|strong|i|em|u|s|strike|del|sub|sup|mark|span|font)\b([^<>]*)>',
+            re.IGNORECASE,
+        )
+        tokens = list(_inline_pair_re.finditer(s))
+        if tokens:
+            open_stack: List[tuple] = []
+            unmatched_indices = set()
+            for t_idx, tok in enumerate(tokens):
+                is_close = bool(tok.group(1))
+                t_name = tok.group(2).lower()
+                attrs = tok.group(3) or ''
+                if not is_close:
+                    if attrs.strip().endswith('/'):
+                        unmatched_indices.add(t_idx)
+                    else:
+                        open_stack.append((t_name, t_idx))
+                else:
+                    match_pos = -1
+                    for s_i in range(len(open_stack) - 1, -1, -1):
+                        if open_stack[s_i][0] == t_name:
+                            match_pos = s_i
+                            break
+                    if match_pos != -1:
+                        open_stack.pop(match_pos)
+                    else:
+                        unmatched_indices.add(t_idx)
+            for _, leftover_idx in open_stack:
+                unmatched_indices.add(leftover_idx)
+
+            if unmatched_indices:
+                rebuilt = []
+                last_p = 0
+                for t_idx, tok in enumerate(tokens):
+                    rebuilt.append(s[last_p:tok.start()])
+                    if t_idx in unmatched_indices:
+                        rebuilt.append(_esc_tag(tok.group(0)))
+                    else:
+                        rebuilt.append(tok.group(0))
+                    last_p = tok.end()
+                rebuilt.append(s[last_p:])
+                s = ''.join(rebuilt)
 
     # 2. Escape thẻ HTML đứng sau ngữ cảnh Tin học ("thẻ <b>", "cặp thẻ <p> và </p>", "tag <br>")
     def _esc_it_prose(m: re.Match) -> str:
@@ -759,7 +843,9 @@ def escape_literal_html_tags_in_text(text: str, is_option_body: bool = False, fo
 
     s = _IT_PROSE_TAG_RE.sub(_esc_it_prose, s)
 
-    # 3. Escape mọi thẻ lạ ngoài allowlist, <img> giả/demo, và <table> đứng đơn lẻ không có <tr>/<td>/<th>
+    # 3. Escape mọi thẻ lạ ngoài allowlist, <img> giả/demo, và mọi thẻ bảng mồ côi nằm ngoài khối <table>...</table> hoàn chỉnh đã bảo vệ
+    _TABLE_FAMILY_TAGS = {'table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td', 'col', 'colgroup', 'caption'}
+
     def _check_tag(m: re.Match) -> str:
         full = m.group(0)
         body = m.group(2) or ''
@@ -774,7 +860,7 @@ def escape_literal_html_tags_in_text(text: str, is_option_body: bool = False, fo
             src_val = (src_m.group(1) or src_m.group(2) or src_m.group(3) or '').strip().lower() if src_m else ''
             if not src_val.startswith(('data:', '/api/images/', 'http://', 'https://')):
                 return _esc_tag(full)
-        if tag_name in ('table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td', 'col', 'colgroup', 'caption') and not has_real_table_structure:
+        if tag_name in _TABLE_FAMILY_TAGS:
             return _esc_tag(full)
         return full
 
@@ -1286,7 +1372,7 @@ def normalize_question_data(item: Dict[str, Any], use_ai: bool = True, is_html_d
     q_clean = clean_question_prefix(raw_q)
     # Loại bỏ thẻ MARK khỏi nội dung câu hỏi để tránh tự động highlight màu nền
     q_cleaned = re.sub(r'</?MARK>', '', (q_clean or raw_q), flags=re.IGNORECASE)
-    q_cleaned = escape_literal_html_tags_in_text(q_cleaned, is_option_body=False)
+    q_cleaned = escape_literal_html_tags_in_text(q_cleaned, is_option_body=False, is_html_context=is_html_q)
     q_final = strip_outer_whole_bold(balance_inline_html_tags(clean_subscripts_and_formulas(q_cleaned)))
     if is_html_q:
         q_final = auto_wrap_html_code_snippets(q_final)
@@ -1294,9 +1380,9 @@ def normalize_question_data(item: Dict[str, Any], use_ai: bool = True, is_html_d
 
     # 3. Chuẩn hóa group_title & explain
     if "group_title" in item:
-        gt = escape_literal_html_tags_in_text(str(item.get("group_title", "")).strip(), is_option_body=False)
+        gt = escape_literal_html_tags_in_text(str(item.get("group_title", "")).strip(), is_option_body=False, is_html_context=is_html_q)
         item["group_title"] = clean_subscripts_and_formulas(gt)
-    explain_escaped = escape_literal_html_tags_in_text(str(item.get("explain", "")), is_option_body=False)
+    explain_escaped = escape_literal_html_tags_in_text(str(item.get("explain", "")), is_option_body=False, is_html_context=is_html_q)
     explain_final = balance_inline_html_tags(clean_subscripts_and_formulas(explain_escaped)).strip()
     if is_html_q:
         explain_final = auto_wrap_html_code_snippets(explain_final)
@@ -1584,7 +1670,14 @@ def normalize_question_data(item: Dict[str, Any], use_ai: bool = True, is_html_d
 
         raw_ca = re.sub(r'^(?:Hướng dẫn chấm|Thang điểm|Biểu điểm|Đáp án và thang điểm|Gợi ý làm bài|Đáp án)\s*[\:\-\=]?\s*', '', raw_ca, flags=re.IGNORECASE).strip()
 
-        item["correct_answer"] = clean_subscripts_and_formulas(raw_ca) if raw_ca else ""
+        if raw_ca:
+            ca_esc = escape_literal_html_tags_in_text(raw_ca, is_option_body=False, is_html_context=is_html_q)
+            ca_fin = balance_inline_html_tags(clean_subscripts_and_formulas(ca_esc)).strip()
+            if is_html_q:
+                ca_fin = auto_wrap_html_code_snippets(ca_fin)
+            item["correct_answer"] = ca_fin
+        else:
+            item["correct_answer"] = ""
 
         if "is_ai_suggested" not in item:
 

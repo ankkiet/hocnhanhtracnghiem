@@ -19,7 +19,10 @@ RATE_LIMIT_ENABLED = os.environ.get("RATE_LIMIT_ENABLED", "true").lower() in ("t
 
 
 def get_client_ip(request: Request) -> str:
-    """Trích xuất địa chỉ IP thực tế của client, hỗ trợ reverse proxy (Nginx, Cloudflare)."""
+    """Trích xuất địa chỉ IP thực tế của client, ưu tiên header Cloudflare rồi đến reverse proxy."""
+    cf_ip = request.headers.get("cf-connecting-ip")
+    if cf_ip and cf_ip.strip():
+        return cf_ip.strip()
     forwarded = request.headers.get("x-forwarded-for")
     if forwarded:
         return forwarded.split(",")[0].strip()

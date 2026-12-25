@@ -123,7 +123,10 @@ class AuthService:
         if credential:
             try:
                 import firebase_admin.auth as fb_auth
-                decoded = fb_auth.verify_id_token(credential)
+                try:
+                    decoded = fb_auth.verify_id_token(credential, clock_skew_seconds=60)
+                except TypeError:
+                    decoded = fb_auth.verify_id_token(credential)
                 if decoded and "email" in decoded:
                     logger.debug("AuthService: Xác thực Google qua Firebase Admin SDK thành công.")
                     return {
@@ -139,7 +142,12 @@ class AuthService:
             try:
                 req = google_requests.Request()
                 audience = expected_client_id if expected_client_id else None
-                id_info = google_id_token.verify_oauth2_token(credential, req, audience=audience)
+                try:
+                    id_info = google_id_token.verify_oauth2_token(
+                        credential, req, audience=audience, clock_skew_in_seconds=60
+                    )
+                except TypeError:
+                    id_info = google_id_token.verify_oauth2_token(credential, req, audience=audience)
                 if id_info and "email" in id_info:
                     logger.debug("AuthService: Xác thực Google qua google-auth offline thành công.")
                     return id_info
@@ -454,9 +462,12 @@ class AuthService:
 
     def get_user_profile(self, token: Optional[str]) -> Dict[str, Any]:
         """Xác thực token người dùng và trả về hồ sơ tài khoản."""
-        db = _get_db()
-        if not token or db is None:
+        if not token or not str(token).strip():
             raise HTTPException(status_code=401, detail="Chưa đăng nhập hoặc phiên làm việc hết hạn")
+
+        db = _get_db()
+        if db is None:
+            raise HTTPException(status_code=503, detail="Hệ thống đang tạm gián đoạn kết nối cơ sở dữ liệu, vui lòng thử lại.")
 
         user = get_user_from_token(token, db)
         if not user:
@@ -515,9 +526,12 @@ class AuthService:
         school: Optional[str] = None
     ) -> Dict[str, Any]:
         """Cập nhật thông tin hồ sơ người dùng (học sinh / giáo viên)."""
-        db = _get_db()
-        if not token or db is None:
+        if not token or not str(token).strip():
             raise HTTPException(status_code=401, detail="Chưa đăng nhập hoặc phiên làm việc hết hạn")
+
+        db = _get_db()
+        if db is None:
+            raise HTTPException(status_code=503, detail="Hệ thống đang tạm gián đoạn kết nối cơ sở dữ liệu, vui lòng thử lại.")
 
         user = get_user_from_token(token, db)
         if not user:
@@ -694,11 +708,12 @@ class AuthService:
         db.collection('users').document(user_id).update({'last_login': now_iso})
         invalidate_user_cache(user_id)
 
+        resolved_full_name = (user_data.get('full_name') or '').strip() or clean_username.split('@')[0] or clean_username
         token_payload = {
             "sub": user_id,
             "username": clean_username,
             "role": role,
-            "full_name": user_data.get('full_name', '')
+            "full_name": resolved_full_name
         }
         jwt_token = create_access_token(token_payload)
         refresh_token = create_refresh_token(token_payload)
@@ -716,7 +731,7 @@ class AuthService:
             "access_token": jwt_token,
             "refresh_token": refresh_token,
             "role": role,
-            "full_name": user_data.get('full_name', ''),
+            "full_name": resolved_full_name,
             "avatar": user_data.get('avatar', ''),
             "class_name": user_data.get('class_name', ''),
             "school": user_data.get('school', '') or user_data.get('school_name', ''),

@@ -114,7 +114,7 @@ async def update_profile(req: UpdateProfileRequest):
 @router.post(
     "/register",
     summary="Đăng ký tài khoản mới",
-    dependencies=[Depends(RateLimiter(times=10, seconds=60, key_prefix="auth_reg"))],
+    dependencies=[Depends(RateLimiter(times=40, seconds=60, key_prefix="auth_reg"))],
 )
 async def register(req: RegisterRequest):
     """Đăng ký tài khoản hệ thống mới bằng mật khẩu với cơ chế chống Spam đăng ký."""
@@ -133,7 +133,7 @@ async def register(req: RegisterRequest):
 @router.post(
     "/login",
     summary="Đăng nhập và nhận JWT Token",
-    dependencies=[Depends(RateLimiter(times=10, seconds=60, key_prefix="auth_login"))],
+    dependencies=[Depends(RateLimiter(times=60, seconds=60, key_prefix="auth_login"))],
 )
 async def login(req: LoginRequest):
     """Đăng nhập và nhận JWT Access Token + Refresh Token với giới hạn tốc độ chống Brute Force."""
@@ -147,7 +147,7 @@ async def login(req: LoginRequest):
 @router.post(
     "/refresh",
     summary="Làm mới JWT Access Token bằng Refresh Token",
-    dependencies=[Depends(RateLimiter(times=20, seconds=60, key_prefix="auth_refresh"))],
+    dependencies=[Depends(RateLimiter(times=120, seconds=60, key_prefix="auth_refresh"))],
 )
 async def refresh_token(req: RefreshTokenRequest):
     """Cấp phát Access Token mới khi Access Token cũ hết hạn bằng Refresh Token hợp lệ."""

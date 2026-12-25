@@ -55,7 +55,7 @@ async def start_exam(req: StartExamRequest):
 @router.post(
     "/student/submit_exam",
     summary="Chấm điểm bài thi an toàn phía Backend",
-    dependencies=[Depends(RateLimiter(times=20, seconds=60, key_prefix="exam_submit"))],
+    dependencies=[Depends(RateLimiter(times=120, seconds=60, key_prefix="exam_submit"))],
 )
 async def submit_exam(req: SubmitExamRequest):
     return await student_service.submit_exam(req)

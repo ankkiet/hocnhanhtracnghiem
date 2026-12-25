@@ -853,10 +853,14 @@ class StudentService:
         if db is None:
             return {"status": "error"}
 
-        user = self.get_user(req.student_token, db) if req.student_token else None
-        user_id = user['id'] if user else (str(req.student_token).strip() if req.student_token else None)
-        if not user_id:
-            return {"status": "error", "message": "Thiếu mã định danh học sinh"}
+        raw_tok = str(req.student_token or '').strip()
+        user = self.get_user(raw_tok, db) if raw_tok else None
+        if user:
+            user_id = user['id']
+        elif raw_tok and raw_tok.count(".") != 2 and "/" not in raw_tok:
+            user_id = raw_tok
+        else:
+            return {"status": "error", "message": "Phiên đăng nhập không hợp lệ hoặc đã hết hạn"}
 
         db.collection('users').document(user_id).collection('progress').document(req.quiz_id).set({
             'progress_data': req.progress_data,
@@ -872,12 +876,16 @@ class StudentService:
         if db is None:
             return {"status": "error"}
 
-        if not student_token or not student_token.strip():
+        raw_tok = str(student_token or '').strip()
+        if not raw_tok:
             return {"status": "success", "data": None}
 
-        user = self.get_user(student_token, db)
-        user_id = user['id'] if user else student_token.strip()
-        if not user_id:
+        user = self.get_user(raw_tok, db)
+        if user:
+            user_id = user['id']
+        elif raw_tok.count(".") != 2 and "/" not in raw_tok:
+            user_id = raw_tok
+        else:
             return {"status": "success", "data": None}
 
         prog_doc = db.collection('users').document(user_id).collection('progress').document(quiz_id).get()

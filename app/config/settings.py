@@ -79,8 +79,12 @@ class Settings:
     # SEO & Tên miền chính thức
     CANONICAL_DOMAIN: str = "https://hocnhanhtn.online"
 
-    # Bảo mật JWT
-    SECRET_KEY: str = os.getenv("SECRET_KEY", "hocnhanhtracnghiem-super-secret-key-2026-production")
+    # Bảo mật JWT (thống nhất ưu tiên JWT_SECRET_KEY giống app.utils.security)
+    SECRET_KEY: str = (
+        os.getenv("JWT_SECRET_KEY")
+        or os.getenv("SECRET_KEY")
+        or "hocnhanhtn-secret-jwt-key-2026-secure-token-999"
+    )
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "43200"))  # 30 days
     REFRESH_TOKEN_EXPIRE_DAYS: int = int(os.getenv("REFRESH_TOKEN_EXPIRE_DAYS", "90"))
@@ -208,6 +212,8 @@ class Settings:
                 "https://hocnhanhtn.online",
                 "https://www.hocnhanhtn.online",
                 "https://hocnhanhtn.pages.dev",
+                "https://hocnhanhtn-backup.onrender.com",
+                "https://hocnhanhtracnghiem.onrender.com",
                 "https://inland-marylin-hocnhanhtn-c3471a95.koyeb.app",
             ]
 
@@ -217,6 +223,8 @@ class Settings:
                 "https://hocnhanhtn.pages.dev",
                 "https://hocnhanhtn.online",
                 "https://www.hocnhanhtn.online",
+                "https://hocnhanhtn-backup.onrender.com",
+                "https://hocnhanhtracnghiem.onrender.com",
                 "https://inland-marylin-hocnhanhtn-c3471a95.koyeb.app",
             ]
 

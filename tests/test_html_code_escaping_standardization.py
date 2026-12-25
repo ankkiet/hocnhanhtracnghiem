@@ -549,9 +549,9 @@ def test_card_editor_ui_and_cache_busting():
     assert 'id="cardEditorContainer"' in editor_html
     assert 'id="btnEditorModeCards"' in editor_html
     assert 'id="btnEditorModeRaw"' in editor_html
-    assert '20261222_html_autodetect_v2' in editor_html
-    assert '20261222_html_autodetect_v2' in index_html
-    assert '20261222_html_autodetect_v2' in export_html
+    assert '20261222_html_autodetect_v3' in editor_html
+    assert '20261222_html_autodetect_v3' in index_html
+    assert '20261222_html_autodetect_v3' in export_html
 
     ed_path = BASE_DIR / "static/js/editor.js"
     parts = [
@@ -696,5 +696,241 @@ def test_real_tin_hoc_12_html_autodetect_and_code_boxes():
         if run.font and run.font.name == "Consolas" and "<!DOCTYPE html>" in run.text
     ]
     assert pre_consolas, "Xuất Word <pre><code> phải giữ nguyên <!DOCTYPE html> với font Consolas!"
+
+
+def test_ai_tin_hoc_html_question_and_explain_raw_tags_escaped():
+    """Hồi quy lỗi thực tế: AI trả về <table>/<tr>/<th>/<td>/<b>/<i>/<u>/<br>/<sup>/<sub> thô trong question & explain đề Tin học."""
+    from core.docx_parser import recursive_unescape
+    from services.ai_service import detect_html_code_document, normalize_question_data
+
+    ai_raw = [
+        {
+            "question_number": 3,
+            "type": "true_false",
+            "question": (
+                "Cho đoạn mã HTML:\n"
+                "<p>Em yêu thích <b>Tin học</b>.</p>\n"
+                "<p>Môn học rất <i>thú vị</i>.</p>\n"
+                "<p>Học tập chăm chỉ là điều <strong>quan trọng</strong>.</p>"
+            ),
+            "options": [
+                "a) Thẻ <b> thường hiển thị chữ in đậm.",
+                "b) Thẻ <i> thường hiển thị chữ in nghiêng.",
+                "c) Thẻ <strong> biểu thị nội dung quan trọng.",
+                "d) Thẻ <p> có chức năng tạo chữ in đậm.",
+            ],
+            "correct_answer": {"a": True, "b": True, "c": True, "d": False},
+            "explain": (
+                "a) Đúng. <b> thường được trình duyệt hiển thị đậm.\n"
+                "b) Đúng. <i> thường được trình duyệt hiển thị nghiêng.\n"
+                "c) Đúng. <strong> biểu thị tầm quan trọng cao, mặc định thường đậm.\n"
+                "d) Sai. <p> tạo đoạn văn chữ không in đậm."
+            ),
+        },
+        {
+            "question_number": 4,
+            "type": "true_false",
+            "question": "Một học sinh sử dụng các thẻ HTML để định dạng văn bản:",
+            "options": [
+                "a) Thẻ <u> dùng để gạch chân văn bản.",
+                "b) Thẻ <br> dùng để tạo đường kẻ ngang.",
+                "c) Thẻ <sup> dùng để hiển thị chỉ số trên.",
+                "d) Thẻ <sub> dùng để hiển thị chỉ số dưới.",
+            ],
+            "correct_answer": {"a": True, "b": False, "c": True, "d": True},
+            "explain": (
+                "a) Đúng. <u> thường hiển thị gạch chân.\n"
+                "b) Sai. <br> ngắt dòng, còn <hr> thường tạo đường kẻ ngang.\n"
+                "c) Đúng. <sup> tạo chỉ số trên, ví dụ x².\n"
+                "d) Đúng. <sub> tạo chỉ số dưới, ví dụ H₂O."
+            ),
+        },
+        {
+            "question_number": 6,
+            "type": "true_false",
+            "question": (
+                'Cho đoạn mã HTML tạo bảng:\n'
+                '<table border="1">\n'
+                '<tr>\n'
+                '<th>Tên môn</th>\n'
+                '<th>Số tiết</th>\n'
+                '</tr>\n'
+                '<tr>\n'
+                '<td>Tin học</td>\n'
+                '<td>2</td>\n'
+                '</tr>\n'
+                '</table>'
+            ),
+            "options": [
+                "a) Thẻ <table> dùng để tạo bảng.",
+                "b) Thẻ <tr> dùng để tạo một hàng trong bảng.",
+                "c) Thẻ <th> dùng để tạo ô dữ liệu thông thường.",
+                "d) Thẻ <td> dùng để tạo ô dữ liệu trong bảng.",
+            ],
+            "correct_answer": {"a": True, "b": True, "c": False, "d": True},
+            "explain": (
+                "a) Đúng. <table> bao quanh nội dung bảng.\n"
+                "b) Đúng. Mỗi <tr> biểu diễn một hàng.\n"
+                "c) Sai. <th> tạo ô tiêu đề; <td> tạo ô dữ liệu thông thường.\n"
+                "d) Đúng. <td> chứa dữ liệu của một ô."
+            ),
+        },
+    ]
+
+    ai_unesc = recursive_unescape(ai_raw)
+    is_html_doc = detect_html_code_document(ai_unesc)
+    assert is_html_doc is True
+    norm = [normalize_question_data(q, use_ai=True, is_html_doc=is_html_doc) for q in ai_unesc]
+
+    # Câu 3: dòng mã HTML <p>...<b>Tin học</b>...</p> phải escape cả <b>, <i>, <strong>
+    q3 = norm[0]
+    assert "<pre><code>" in q3["question"]
+    assert "&lt;p&gt;Em yêu thích &lt;b&gt;Tin học&lt;/b&gt;.&lt;/p&gt;" in q3["question"]
+    assert "&lt;i&gt;thú vị&lt;/i&gt;" in q3["question"]
+    assert "&lt;strong&gt;quan trọng&lt;/strong&gt;" in q3["question"]
+    assert "<code>&lt;b&gt;</code>" in q3["explain"]
+    assert "<code>&lt;i&gt;</code>" in q3["explain"]
+    assert "<code>&lt;strong&gt;</code>" in q3["explain"]
+    assert "<code>&lt;p&gt;</code>" in q3["explain"]
+    assert "<b>" not in q3["explain"] and "<i>" not in q3["explain"] and "<strong>" not in q3["explain"]
+
+    # Câu 4: <u>, <br>, <hr>, <sup>, <sub> đơn lẻ trong lời giải phải được escape
+    q4 = norm[1]
+    assert "<code>&lt;u&gt;</code>" in q4["explain"]
+    assert "<code>&lt;br&gt;</code>" in q4["explain"]
+    assert "<code>&lt;hr&gt;</code>" in q4["explain"]
+    assert "<code>&lt;sup&gt;</code>" in q4["explain"]
+    assert "<code>&lt;sub&gt;</code>" in q4["explain"]
+    assert "<u>" not in q4["explain"] and "<br>" not in q4["explain"]
+
+    # Câu 6: đoạn mã <table border="1">...</table> trong đề HTML phải thành <pre><code>, KHÔNG render thành bảng thật
+    q6 = norm[2]
+    assert "<pre><code>" in q6["question"]
+    assert '&lt;table border="1"&gt;' in q6["question"]
+    assert "<table" not in q6["question"].lower()
+    # Lời giải Câu 6 tuyệt đối KHÔNG còn thẻ <table>, <tr>, <th>, <td> thô gây nuốt DOM Câu 7
+    assert "<table" not in q6["explain"].lower()
+    assert "<tr" not in q6["explain"].lower()
+    assert "<th" not in q6["explain"].lower()
+    assert "<td" not in q6["explain"].lower()
+    assert "<code>&lt;table&gt;</code>" in q6["explain"]
+    assert "<code>&lt;tr&gt;</code>" in q6["explain"]
+    assert "<code>&lt;th&gt;</code>" in q6["explain"]
+    assert "<code>&lt;td&gt;</code>" in q6["explain"]
+
+
+def test_docx_word_upload_without_ai_inline_red_tf_explanations():
+    """File Word Tin học có dòng 'Đúng. ...' / 'Sai. ...' tô đỏ bên dưới mỗi ý a) b) c) d) phải bóc đúng đáp án và tách lời giải."""
+    from docx.shared import RGBColor
+    from core.docx_parser import recursive_unescape
+    from core.text_parser import extract_questions_from_text_bulletproof
+    from services.ai_service import detect_html_code_document, normalize_question_data
+
+    RED = RGBColor(255, 0, 0)
+    doc = Document()
+
+    def _add(parts):
+        p = doc.add_paragraph()
+        for txt, color, bold in parts:
+            r = p.add_run(txt)
+            if color:
+                r.font.color.rgb = color
+            if bold:
+                r.bold = True
+
+    _add([("Câu 6. Cho đoạn mã HTML tạo bảng:", None, True)])
+    tbl = doc.add_table(rows=1, cols=1)
+    tbl.rows[0].cells[0].text = '<table border="1">\n<tr>\n<th>Tên môn</th>\n</tr>\n</table>'
+    _add([("a) Thẻ <table> dùng để tạo bảng.", None, False)])
+    _add([("Đúng.", RED, True), (" <table> bao quanh nội dung bảng.", None, False)])
+    _add([("b) Thẻ <tr> dùng để tạo một hàng trong bảng.", None, False)])
+    _add([("Đúng.", RED, True), (" Mỗi <tr> biểu diễn một hàng.", None, False)])
+    _add([("c) Thẻ <th> dùng để tạo ô dữ liệu thông thường.", None, False)])
+    _add([("Sai.", RED, True), (" <th> tạo ô tiêu đề; <td> tạo ô dữ liệu thông thường.", None, False)])
+    _add([("d) Thẻ <td> dùng để tạo ô dữ liệu trong bảng.", None, False)])
+    _add([("Đúng.", RED, True), (" <td> chứa dữ liệu của một ô.", None, False)])
+
+    buf = io.BytesIO()
+    doc.save(buf)
+    buf.seek(0)
+
+    marked, img_map = parse_docx_to_marked_text(buf)
+    extracted = extract_questions_from_text_bulletproof(marked, img_map)
+    extracted = recursive_unescape(extracted)
+    is_html_doc = detect_html_code_document(extracted) or detect_html_code_document(marked)
+    norm = [normalize_question_data(q, use_ai=False, is_html_doc=is_html_doc) for q in extracted]
+
+    assert len(norm) == 1
+    q6 = norm[0]
+    assert q6["type"] == "true_false"
+    assert q6["correct_answer"] == {"a": True, "b": True, "c": False, "d": True}
+    assert q6["options"][0] == "a) Thẻ <code>&lt;table&gt;</code> dùng để tạo bảng."
+    assert q6["options"][2] == "c) Thẻ <code>&lt;th&gt;</code> dùng để tạo ô dữ liệu thông thường."
+    assert "Đúng." not in q6["options"][0]
+    assert "Sai." not in q6["options"][2]
+    assert "<code>&lt;table&gt;</code> bao quanh nội dung bảng." in q6["explain"]
+    assert "<code>&lt;th&gt;</code> tạo ô tiêu đề" in q6["explain"]
+
+
+def test_frontend_orphaned_table_tags_escaped_in_editor_student_and_export():
+    """Phòng thủ đa tầng phía frontend: thẻ <table>/<tr>/<th>/<td> mồ côi không đóng PHẢI bị escape để không bao giờ nuốt DOM thẻ câu sau."""
+    ed_path = BASE_DIR / "static/js/editor.js"
+    sc_path = BASE_DIR / "static/js/script.source.js"
+    ex_path = BASE_DIR / "static/js/export.js"
+
+    ed_parts = [
+        _extract_const_line(ed_path, "HNTN_SAFE_EDITOR_TAGS_SET"),
+        _extract_js_function(ed_path, "escapeUnknownHtmlTags"),
+    ]
+    sc_parts = [
+        _extract_js_function(sc_path, "renderMarkdownTables"),
+        _extract_js_function(sc_path, "formatRichContent"),
+        "let globalEditorImageStorage = {};",
+    ]
+    ex_parts = [
+        _extract_js_function(ex_path, "escapeUnknownExportTags"),
+    ]
+
+    broken_explain = (
+        "a) Đúng. <table> bao quanh nội dung bảng.\n"
+        "b) Đúng. Mỗi <tr> biểu diễn một hàng.\n"
+        "c) Sai. <th> tạo ô tiêu đề; <td> tạo ô dữ liệu thông thường.\n"
+        "d) Đúng. <td> chứa dữ liệu của một ô."
+    )
+    real_table = '<table class="quiz-table"><tbody><tr><th>x</th><td>1</td></tr></tbody></table>'
+
+    res_ed = _run_node(
+        "\n".join(ed_parts)
+        + f"\nconsole.log(JSON.stringify({{broken: escapeUnknownHtmlTags({json.dumps(broken_explain)}), real: escapeUnknownHtmlTags({json.dumps(real_table)})}}));"
+    )
+    assert "&lt;table&gt;" in res_ed["broken"]
+    assert "&lt;tr&gt;" in res_ed["broken"]
+    assert "&lt;th&gt;" in res_ed["broken"]
+    assert "&lt;td&gt;" in res_ed["broken"]
+    assert "<table" not in res_ed["broken"].lower()
+    assert '<table class="quiz-table">' in res_ed["real"]
+
+    res_sc = _run_node(
+        "\n".join(sc_parts)
+        + f"\nconsole.log(JSON.stringify({{broken: formatRichContent({json.dumps(broken_explain)}), real: formatRichContent({json.dumps(real_table)})}}));"
+    )
+    assert "&lt;table&gt;" in res_sc["broken"]
+    assert "&lt;tr&gt;" in res_sc["broken"]
+    assert "&lt;th&gt;" in res_sc["broken"]
+    assert "&lt;td&gt;" in res_sc["broken"]
+    assert "<table" not in res_sc["broken"].lower()
+    assert '<table class="quiz-table">' in res_sc["real"]
+
+    res_ex = _run_node(
+        "\n".join(ex_parts)
+        + f"\nconsole.log(JSON.stringify({{broken: escapeUnknownExportTags({json.dumps(broken_explain)}), real: escapeUnknownExportTags({json.dumps(real_table)})}}));"
+    )
+    assert "&lt;table&gt;" in res_ex["broken"]
+    assert "&lt;tr&gt;" in res_ex["broken"]
+    assert "&lt;th&gt;" in res_ex["broken"]
+    assert "&lt;td&gt;" in res_ex["broken"]
+    assert "<table" not in res_ex["broken"].lower()
+    assert '<table class="quiz-table">' in res_ex["real"]
+
 
 
