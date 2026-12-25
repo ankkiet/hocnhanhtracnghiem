@@ -6666,117 +6666,189 @@ body.minimal-mode #publicLandingExtras {
 
 <!-- Lucian UX/UI Prompt #225 · MIT License (c) 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#225 -->
 <style>
-/* Cookie consent strip (non-blocking bottom band, accessible contrast & >= 13.5px type) */
+/* Lucian UX/UI Prompt theme tokens & Element #225: Cookie consent with a bite */
 :root {
-  --ux-page: #0f141d;
-  --ux-surface: #0f141d;
-  --ux-surface-2: #182131;
-  --ux-surface-3: #232c3d;
-  --ux-ink: #ffffff;
-  --ux-ink-2: #e2e8f0;
-  --ux-ink-3: #cbd5e1;
-  --ux-line: rgba(255, 255, 255, 0.14);
-  --ux-line-2: rgba(255, 255, 255, 0.24);
-  --ux-accent: #1d4ed8;
-  --ux-accent-2: #60a5fa;
-  --ux-accent-soft: rgba(29, 78, 216, 0.18);
+  --ux-page: #f8fafc;
+  --ux-surface: #ffffff;
+  --ux-surface-2: #f1f5f9;
+  --ux-surface-3: #e2e8f0;
+  --ux-ink: #0f172a;
+  --ux-ink-2: #475569;
+  --ux-ink-3: #64748b;
+  --ux-line: rgba(15, 23, 42, 0.08);
+  --ux-line-2: rgba(15, 23, 42, 0.16);
+  --ux-accent: #2563eb;
+  --ux-accent-2: #38bdf8;
+  --ux-accent-soft: rgba(37, 99, 235, 0.12);
   --ux-accent-ink: #ffffff;
-  --ux-mint: #60a5fa;
+  --ux-mint: #10b981;
   --ux-warn: #f59e0b;
   --ux-danger: #ef4444;
   --ux-shadow-strong: rgba(15, 23, 42, 0.22);
 }
 .ux, .ux *, .ux *::before, .ux *::after { box-sizing: border-box; }
-.ux { font-family: inherit; color: var(--ux-ink); -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; word-break: keep-all; overflow-wrap: break-word; }
+.ux { font-family: inherit; color: var(--ux-ink); -webkit-font-smoothing: antialiased; letter-spacing: -0.01em; -webkit-tap-highlight-color: transparent; word-break: keep-all; overflow-wrap: break-word; }
 :where(.ux) :is(button, input, textarea, select) { font: inherit; color: inherit; }
 :where(.ux) button { cursor: pointer; }
-.ux :focus-visible { outline: 2px solid #93c5fd; outline-offset: 2px; }
+.ux :focus-visible { outline: 2px solid var(--ux-accent); outline-offset: 3px; }
 .ux [hidden] { display: none !important; }
 
+/* Scoped styles for Element #225 */
 .u225 {
-  position: relative;
-  width: 100%;
-  background: var(--ux-surface);
+  position: fixed;
+  left: 20px;
+  bottom: 20px;
+  width: 350px;
+  max-width: calc(100vw - 36px);
+  z-index: 9999999 !important;
+  pointer-events: none;
   color: var(--ux-ink);
-  z-index: 2;
+}
+@media (max-width: 480px) {
+  .u225 {
+    left: 12px;
+    bottom: 12px;
+    width: calc(100vw - 24px);
+  }
+}
+.u225.is-on {
+  pointer-events: auto !important;
 }
 .u225.is-fab {
-  display: none !important;
+  width: 46px !important;
+  height: 46px !important;
+  pointer-events: auto !important;
+}
+.u225.is-fab .u225-bn {
+  pointer-events: none !important;
+  visibility: hidden !important;
 }
 .u225-bn {
-  width: 100%;
-  max-width: var(--hntn-max, 1320px);
-  margin: 0 auto;
-  padding: 18px var(--hntn-pad, 24px);
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
+  pointer-events: auto !important;
+  position: relative;
+  padding: 16px;
+  border-radius: 22px;
+  background: var(--ux-surface);
+  box-shadow: 0 0 0 1px var(--ux-line), 0 24px 48px -12px var(--ux-shadow-strong);
+  transform: translateY(140%);
+  transition: transform .5s cubic-bezier(.3, 1.25, .5, 1);
+  visibility: visible;
+}
+.u225.is-on .u225-bn {
+  transform: none;
+  visibility: visible !important;
+  pointer-events: auto !important;
+}
+.u225.is-done .u225-bn {
+  transform: translateY(140%);
+  transition: transform .45s cubic-bezier(.5, 0, .75, 0) .55s;
+  pointer-events: none !important;
 }
 .u225-tp {
   display: flex;
   gap: 12px;
   align-items: center;
-  flex: 1 1 320px;
 }
-.u225-ck,
-.u225-fab {
-  display: none !important;
+.u225-ck {
+  position: relative;
+  flex: none;
+  width: 44px;
+  height: 44px;
+}
+.u225-ck svg {
+  width: 44px;
+  height: 44px;
+  overflow: visible;
+  pointer-events: none;
+}
+.u225-bt circle.b {
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scale(0);
+  transition: transform .25s cubic-bezier(.3, 1.6, .5, 1);
+}
+.u225.is-bite .u225-bt circle.b {
+  transform: none;
+}
+.u225-cr {
+  position: absolute;
+  right: 2px;
+  top: 4px;
+  width: 4px;
+  height: 4px;
+  border-radius: 1px;
+  background: #B45309;
+  opacity: 0;
+}
+.u225.is-bite .u225-cr {
+  animation: u225-cr .7s ease-in forwards;
+}
+.u225-cr:nth-of-type(2) {
+  right: 8px;
+  width: 3px;
+  height: 3px;
+  animation-delay: .05s !important;
+}
+.u225-cr:nth-of-type(3) {
+  right: -2px;
+  top: 9px;
+  width: 3px;
+  height: 3px;
+  animation-delay: .1s !important;
+}
+@keyframes u225-cr {
+  0% { opacity: 1; transform: translate(0, 0) rotate(0); }
+  100% { opacity: 0; transform: translate(6px, 34px) rotate(160deg); }
 }
 .u225-tx b {
-  display: inline;
-  font-size: 14px;
-  font-weight: 700;
-  color: #ffffff;
-  margin-right: 6px;
+  display: block;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--ux-ink);
 }
 .u225-tx span {
-  display: inline;
-  font-size: 14px;
-  line-height: 1.5;
-  font-weight: 400;
-  color: var(--ux-ink-2);
+  display: block;
+  margin-top: 3px;
+  font-size: 11px;
+  line-height: 1.45;
+  font-weight: 500;
+  color: var(--ux-ink-3);
 }
 .u225-tx a {
-  color: #93c5fd !important;
+  color: var(--ux-accent);
   text-decoration: underline;
-  text-underline-offset: 0.2em;
   font-weight: 600;
 }
 .u225-ex {
-  width: 100%;
-  display: none;
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows .45s cubic-bezier(.3, 1, .4, 1);
+}
+.u225-ex > div {
+  min-height: 0;
+  overflow: hidden;
 }
 .u225.is-x .u225-ex {
-  display: block;
-}
-.u225-ls {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-  padding-top: 8px;
-}
-@media (max-width: 768px) {
-  .u225-ls {
-    grid-template-columns: 1fr;
-  }
+  grid-template-rows: 1fr;
 }
 .u225-rw {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 12px 14px;
-  background: var(--ux-surface-2);
-  border-radius: 8px;
+  gap: 10px;
+  padding: 9px 6px;
+  border-bottom: 1px solid var(--ux-line);
   user-select: none;
-  transition: background-color 0.15s ease;
+  border-radius: 8px;
+  transition: background 0.15s ease;
 }
 .u225-rw.is-clickable {
   cursor: pointer;
 }
 .u225-rw.is-clickable:hover {
-  background: var(--ux-surface-3);
+  background: var(--ux-surface-2);
+}
+.u225-rw:first-child {
+  margin-top: 10px;
 }
 .u225-rw div {
   flex: 1;
@@ -6784,89 +6856,94 @@ body.minimal-mode #publicLandingExtras {
 }
 .u225-rw b {
   display: block;
-  font-size: 14px;
-  font-weight: 600;
-  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ux-ink);
 }
 .u225-rw small {
   display: block;
-  font-size: 13.5px;
-  line-height: 1.45;
-  font-weight: 400;
+  font-size: 10px;
+  line-height: 1.35;
+  font-weight: 500;
   color: var(--ux-ink-3);
 }
 .u225-rw em {
   font-style: normal;
-  font-size: 13.5px;
-  font-weight: 600;
-  color: #93c5fd;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--ux-mint);
   margin-right: 4px;
   white-space: nowrap;
 }
 .u225-sw {
   position: relative;
   flex: none;
-  width: 40px;
-  height: 24px;
+  width: 36px;
+  height: 22px;
   border: 0;
-  border-radius: 12px;
-  background: #334155;
+  border-radius: 11px;
+  background: var(--ux-surface-3);
   cursor: pointer;
-  transition: background-color .2s;
+  transition: background .2s;
+  pointer-events: auto !important;
 }
 .u225-sw::after {
   content: "";
   position: absolute;
   left: 3px;
   top: 3px;
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
   border-radius: 50%;
-  background: #ffffff;
-  transition: transform .2s var(--ease-out, ease-out);
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .25);
+  transition: transform .25s cubic-bezier(.3, 1.5, .5, 1);
 }
 .u225-sw[aria-checked="true"] {
-  background: var(--ux-accent) !important;
+  background: #10B981 !important;
 }
 .u225-sw[aria-checked="true"]::after {
-  transform: translateX(16px);
+  transform: translateX(14px);
 }
 .u225-sw:disabled {
-  opacity: .75;
+  opacity: .65;
   cursor: not-allowed;
+  pointer-events: none;
 }
 .u225-bs {
   display: flex;
-  gap: 10px;
-  flex-shrink: 0;
+  gap: 6px;
+  margin-top: 12px;
 }
 .u225-bs button {
-  min-height: 42px;
-  padding: 0 18px;
+  flex: 1;
+  height: 38px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 11px;
   font: inherit;
-  font-size: 14px;
-  font-weight: 600;
+  font-size: 12px;
+  font-weight: 700;
   cursor: pointer;
-  transition: transform 0.14s ease-out, background-color 0.16s ease;
+  transition: all .15s ease;
+  pointer-events: auto !important;
 }
 .u225-bs button:active {
   transform: scale(0.97);
 }
 .u225-set, .u225-sv {
-  background: var(--ux-surface-3);
-  color: #ffffff;
+  background: var(--ux-surface-2);
+  color: var(--ux-ink);
+  box-shadow: inset 0 0 0 1px var(--ux-line);
 }
 .u225-set:hover, .u225-sv:hover {
-  background: #334155;
+  background: var(--ux-surface-3);
 }
 .u225-all {
   background: var(--ux-accent);
   color: #ffffff;
 }
 .u225-all:hover {
-  background: #1e40af;
+  background: #1d4ed8;
 }
 .u225-sv {
   display: none;
@@ -6875,29 +6952,69 @@ body.minimal-mode #publicLandingExtras {
   display: none;
 }
 .u225.is-x .u225-sv {
-  display: inline-flex;
-  align-items: center;
+  display: block;
+}
+.u225-fab {
+  pointer-events: auto !important;
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 46px;
+  height: 46px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--ux-surface);
+  box-shadow: 0 0 0 1px var(--ux-line), 0 10px 24px -6px var(--ux-shadow-strong);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transform: scale(0);
+  transition: transform .4s cubic-bezier(.3, 1.7, .5, 1);
+  z-index: 10;
+}
+.u225-fab:hover {
+  transform: scale(1.1);
+}
+.u225.is-fab .u225-fab {
+  transform: none;
+}
+.u225-fab svg {
+  width: 28px;
+  height: 28px;
+  pointer-events: none;
+}
+.u225 button:focus-visible {
+  outline: 2px solid var(--ux-accent);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .u225-bn, .u225.is-done .u225-bn, .u225-ex, .u225-fab, .u225-bt circle.b {
+    transition: none;
+  }
+  .u225.is-bite .u225-cr {
+    animation: none;
+  }
 }
 </style>
 <div class="ux u225" id="pdpdConsentBanner" data-ui style="display: none;">
-  <div class="u225-bn" role="region" aria-label="Tùy chọn cookie và quyền riêng tư">
+  <div class="u225-bn" role="dialog" aria-label="Tùy chọn cookie và quyền riêng tư">
     <div class="u225-tp">
       <span class="u225-ck" aria-hidden="true"></span>
       <div class="u225-tx">
         <b>Cho phép sử dụng cookie?</b>
-        <span>Lưu tiến độ thi, bảo mật phiên và tuân thủ <a href="/privacy" target="_blank" style="color:var(--ux-accent);text-decoration:underline;">NĐ 13/2023</a>.</span>
+        <span>Lưu tiến độ thi, bảo mật phiên và tuân thủ <a href="/privacy" target="_blank">NĐ 13/2023</a>.</span>
       </div>
     </div>
     <div class="u225-ex">
       <div class="u225-ls"></div>
     </div>
     <div class="u225-bs">
-      <button type="button" class="u225-set" id="u225BtnSettings" onclick="window.u225OpenSettings && window.u225OpenSettings(event)">Tùy chọn</button>
-      <button type="button" class="u225-sv" id="u225BtnSave" onclick="window.u225SaveChoices && window.u225SaveChoices(event)">Lưu lựa chọn</button>
-      <button type="button" class="u225-all" id="u225BtnAcceptAll" onclick="window.u225AcceptAll && window.u225AcceptAll(event)">Đồng ý tất cả</button>
+      <button type="button" class="u225-set" id="u225BtnSettings">Tùy chọn</button>
+      <button type="button" class="u225-sv" id="u225BtnSave">Lưu lựa chọn</button>
+      <button type="button" class="u225-all" id="u225BtnAcceptAll">Đồng ý tất cả</button>
     </div>
   </div>
-  <button type="button" class="u225-fab" id="u225Fab" aria-label="Cài đặt cookie & quyền riêng tư" tabindex="-1" title="Cài đặt cookie & quyền riêng tư" onclick="window.u225ToggleFab && window.u225ToggleFab(event)"></button>
+  <button type="button" class="u225-fab" id="u225Fab" aria-label="Cài đặt cookie & quyền riêng tư" tabindex="-1" title="Cài đặt cookie & quyền riêng tư"></button>
 </div>
 <script>
 (function () {
@@ -6912,6 +7029,7 @@ body.minimal-mode #publicLandingExtras {
   var fab = root.querySelector('.u225-fab');
   var rm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var uid = 'u225_' + Math.random().toString(36).slice(2, 7);
+  var hideTimer = null;
 
   function cookieSvg(id, bite) {
     return '<svg viewBox="0 0 44 44"><defs><mask id="' + id + '" class="u225-bt"><rect width="44" height="44" fill="#fff"/>' + (bite ? '<circle class="b" cx="38" cy="7" r="9" fill="#000"/><circle class="b" cx="42" cy="17" r="6" fill="#000"/><circle class="b" cx="30" cy="2" r="6" fill="#000"/>' : '') + '</mask></defs><g mask="url(#' + id + ')"><circle cx="22" cy="22" r="19" fill="#F2B866"/><circle cx="22" cy="22" r="19" fill="none" stroke="#D97706" stroke-width="2"/><circle cx="15" cy="16" r="3" fill="#78350F"/><circle cx="26" cy="27" r="3.2" fill="#78350F"/><circle cx="14" cy="29" r="2.2" fill="#78350F"/><circle cx="29" cy="15" r="2" fill="#78350F"/></g></svg>';
@@ -6984,6 +7102,10 @@ body.minimal-mode #publicLandingExtras {
   }
 
   function saveAndDone(level) {
+    if (hideTimer) {
+      clearTimeout(hideTimer);
+      hideTimer = null;
+    }
     try {
       localStorage.setItem('hntn_pdpd_consent', JSON.stringify({
         level: level,
@@ -6997,13 +7119,14 @@ body.minimal-mode #publicLandingExtras {
     void root.offsetWidth;
     root.classList.add('is-bite', 'is-done');
 
-    setTimeout(function () {
+    hideTimer = setTimeout(function () {
       root.classList.remove('is-on', 'is-done', 'is-x', 'is-bite', 'is-fab');
       root.style.display = 'none';
       if (fab) {
         fab.tabIndex = -1;
       }
-    }, rm ? 0 : 500);
+      hideTimer = null;
+    }, rm ? 0 : 1050);
   }
 
   window.u225OpenSettings = function (ev) {
@@ -7026,6 +7149,10 @@ body.minimal-mode #publicLandingExtras {
 
   window.u225ToggleFab = function (ev) {
     if (ev) ev.preventDefault();
+    if (hideTimer) {
+      clearTimeout(hideTimer);
+      hideTimer = null;
+    }
     root.classList.remove('is-fab', 'is-bite', 'is-done');
     if (fab) fab.tabIndex = -1;
     root.classList.add('is-on');
@@ -7053,12 +7180,16 @@ body.minimal-mode #publicLandingExtras {
 
   window.openCookieSettings = function () {
     if (!root) return;
-    root.style.display = 'block';
-    root.classList.remove('is-fab', 'is-bite', 'is-done');
+    if (hideTimer) {
+      clearTimeout(hideTimer);
+      hideTimer = null;
+    }
+    root.classList.remove('is-fab', 'is-bite', 'is-done', 'is-on');
     if (fab) fab.tabIndex = -1;
+    root.style.display = 'block';
+    void root.offsetWidth;
     root.classList.add('is-on');
     expand(true);
-    try { root.scrollIntoView({ behavior: 'smooth', block: 'end' }); } catch (e) {}
     setTimeout(function () {
       if (S[1]) S[1].focus({ preventScroll: true });
     }, 300);
@@ -7066,6 +7197,10 @@ body.minimal-mode #publicLandingExtras {
 
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && root && root.classList.contains('is-on')) {
+      if (hideTimer) {
+        clearTimeout(hideTimer);
+        hideTimer = null;
+      }
       root.classList.remove('is-on', 'is-done', 'is-x', 'is-bite', 'is-fab');
       root.style.display = 'none';
     }
