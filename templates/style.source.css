@@ -2223,17 +2223,18 @@ body.minimal-mode.quiz-completed #quiz-container {
 }
 
 .azota-brand-logo {
-  width: 32px;
-  height: 32px;
-  background: #ffffff;
-  border: 1px solid #e5e7eb;
-  border-radius: 8px;
+  width: 30px;
+  height: 30px;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  overflow: hidden;
-  padding: 2px;
+  overflow: visible;
+  padding: 0;
   box-sizing: border-box;
 }
 
@@ -7129,9 +7130,9 @@ body.quiz-completed .exam-sticky-timer {
   }
 
   .azota-brand-logo {
-    width: 32px;
-    height: 32px;
-    border-radius: 8px;
+    width: 28px;
+    height: 28px;
+    border-radius: 0;
   }
 
   .azota-brand-title {
@@ -10628,14 +10629,16 @@ body.exam-mode img {
 }
 
 :is(html.hntn-not-home-route, body:has(#mainAppContainer[style*="display: block"]), body:has(#azotaNavbar[style*="display: block"]), body:has(#adminContainer[style*="display: block"])) #globalAppFooter.app-footer .hntn-footer-brand img {
-    width: 32px;
-    height: 32px;
-    border: 1px solid #e5e7eb;
-    border-radius: 8px;
-    padding: 3px;
-    background: #ffffff;
-    box-sizing: border-box;
+    width: 28px;
+    height: 28px;
+    border: none;
+    border-radius: 0;
+    padding: 0;
+    background: transparent;
+    box-shadow: none;
     object-fit: contain;
+    display: block;
+    flex-shrink: 0;
 }
 
 :is(html.hntn-not-home-route, body:has(#mainAppContainer[style*="display: block"]), body:has(#azotaNavbar[style*="display: block"]), body:has(#adminContainer[style*="display: block"])) #globalAppFooter.app-footer .hntn-footer-brand strong {
