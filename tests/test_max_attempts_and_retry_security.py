@@ -474,8 +474,8 @@ def test_frontend_retry_session_security_and_sync():
 
     with open("templates/index.html", "r", encoding="utf-8") as f:
         index_html = f.read()
-    assert "/script.js?v=20261225_exam_login_fix_v1" in index_html
-    assert "/style.css?v=20261217_frosted_loader_v1" in index_html
+    assert "/script.js?v=20261226_teacher_bulk_v1" in index_html
+    assert "/style.css?v=20261226_teacher_bulk_v1" in index_html
     assert "script.js?v=20261117_submissions_v1" not in index_html
 
     # Kiểm tra fetchLatestDataAndRestart cấp phiên mới, bật lại bảo mật, kiểm tra hết lượt

@@ -290,9 +290,9 @@
     <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap">
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
     <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap"></noscript>
-    <link rel="preload" as="style" href="/style.css?v=20261222_html_autodetect_v3">
-    <link rel="stylesheet" href="/style.css?v=20261222_html_autodetect_v3" media="print" onload="this.media='all'">
-    <noscript><link rel="stylesheet" href="/style.css?v=20261222_html_autodetect_v3"></noscript>
+    <link rel="preload" as="style" href="/style.css?v=20261226_teacher_bulk_v1">
+    <link rel="stylesheet" href="/style.css?v=20261226_teacher_bulk_v1" media="print" onload="this.media='all'">
+    <noscript><link rel="stylesheet" href="/style.css?v=20261226_teacher_bulk_v1"></noscript>
     <link rel="preload" as="style" href="https://cdn.jsdelivr.net/npm/remixicon@4.5.0/fonts/remixicon.css">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/remixicon@4.5.0/fonts/remixicon.css" media="print" onload="this.media='all'">
     <noscript><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/remixicon@4.5.0/fonts/remixicon.css"></noscript>
@@ -4624,15 +4624,12 @@ body.minimal-mode #publicLandingExtras {
 
 <!-- TOP BRAND NAVBAR -->
 <header id="azotaNavbar" class="azota-navbar" style="display:none;">
-    <div class="azota-navbar-inner" style="max-width: 1400px; margin: 0 auto; width: 100%; min-width: 0; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0;">
-        <a href="/" class="azota-nav-brand" style="text-decoration: none;">
+    <div class="azota-navbar-inner">
+        <a href="/" class="azota-nav-brand">
             <div class="azota-brand-logo">
                 <img src="/logohocnhanhtn.png" alt="HocNhanhTN Logo" class="azota-brand-img">
             </div>
-            <div>
-                <div class="azota-brand-title">HocNhanh<span>TN</span></div>
-                <div class="azota-brand-sub">Hệ thống học nhanh trắc nghiệm cho học sinh & giáo viên</div>
-            </div>
+            <div class="azota-brand-title">HocNhanh<span>TN</span></div>
         </a>
 
         <div class="azota-nav-links" id="azotaNavLinks">
@@ -4656,8 +4653,8 @@ body.minimal-mode #publicLandingExtras {
                 <span class="user-name" id="navUserName">Tài khoản</span>
                 <span class="azota-role-pill" id="navUserRole">Giáo viên</span>
             </div>
-            <button class="btn-azota-sub" style="padding: 6px 12px; margin-left: 8px;" onclick="logout()" title="Đăng xuất khỏi hệ thống">
-                <i class="ri-logout-box-r-line"></i> Đăng xuất
+            <button type="button" class="btn-azota-sub td-logout-btn" onclick="logout()" title="Đăng xuất khỏi hệ thống" aria-label="Đăng xuất">
+                <i class="ri-logout-box-r-line"></i> <span class="td-logout-text">Đăng xuất</span>
             </button>
         </div>
     </div>
@@ -5289,34 +5286,37 @@ body.minimal-mode #publicLandingExtras {
         </div>
     </div>
 
-    <!-- CREATION HUB (3 BENTO CARDS) -->
-    <div id="creationHub" class="azota-creation-grid" style="display:none;">
-        <!-- Banner Hướng dẫn tạo đề -->
-        <div style="grid-column: 1 / -1; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px 20px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;">
-            <div style="display: flex; align-items: center; gap: 12px;">
-                <div style="width: 36px; height: 36px; border-radius: 8px; background: #f1f5f9; color: #475569; display: flex; align-items: center; justify-content: center; font-size: 1.15rem; flex-shrink: 0;">
-                    <i class="ri-book-open-line"></i>
-                </div>
-                <div>
-                    <div style="font-weight: 600; color: #111827; font-size: 0.95rem;">Cẩm nang tạo &amp; số hóa đề thi chuẩn GDPT 2018</div>
-                    <div style="color: #64748b; font-size: 0.85rem;">Hướng dẫn chi tiết trắc nghiệm 4 lựa chọn, đúng/sai, trả lời ngắn, đề tổng hợp và cách xử lý lỗi thường gặp.</div>
-                </div>
+    <!-- CREATION HUB (ASYMMETRIC 2-COLUMN WORKSPACE) -->
+    <div id="creationHub" class="azota-creation-grid td-creation-hub" style="display:none;">
+        <!-- Page Header -->
+        <div class="td-page-header td-create-header">
+            <div>
+                <h2 class="td-page-title">Tạo đề thi mới</h2>
+                <p class="td-page-subtitle">Tải lên tài liệu sẵn có, sinh câu hỏi bằng AI hoặc soạn trực tiếp trong Studio</p>
             </div>
-            <a href="/huong-dan-tao-de" target="_blank" style="display: inline-flex; align-items: center; gap: 6px; background: #ffffff; color: #1d4ed8; padding: 8px 16px; border: 1px solid #cbd5e1; border-radius: 8px; font-weight: 500; font-size: 0.88rem; text-decoration: none; white-space: nowrap;">
-                <i class="ri-external-link-line"></i> Xem hướng dẫn
-            </a>
+            <div class="td-header-actions">
+                <a href="/huong-dan-tao-de" target="_blank" class="td-btn-ghost">
+                    <i class="ri-book-open-line"></i> Cẩm nang tạo đề
+                </a>
+                <button type="button" class="td-btn-ghost" onclick="showDashboardView()">
+                    <i class="ri-arrow-left-line"></i> Danh sách đề
+                </button>
+            </div>
         </div>
 
-        <!-- Card 1: Upload Word / PDF / Ảnh Scan -->
-        <div class="azota-create-card" id="uploadBox">
-            <div>
-                <div class="card-icon-wrap blue">
-                    <i class="ri-file-word-2-line"></i>
+        <!-- Primary Flow: Upload Word / PDF / Ảnh chụp -->
+        <div class="azota-create-card td-upload-card" id="uploadBox">
+            <div class="td-create-card-body">
+                <div class="td-create-card-head">
+                    <div class="card-icon-wrap td-icon-accent">
+                        <i class="ri-file-word-2-line"></i>
+                    </div>
+                    <span class="td-method-tag">Khuyên dùng</span>
                 </div>
                 <div class="card-title">Tải lên Word, PDF hoặc ảnh chụp</div>
-                <div class="card-desc">Bóc tách tự động từ tài liệu Word (.docx), PDF (kể cả PDF scan) và ảnh chụp (.png, .jpg) chuẩn GDPT 2018.</div>
+                <div class="card-desc">Bóc tách tự động câu hỏi, công thức và hình ảnh từ tệp Word (.docx), PDF (kể cả PDF scan) và ảnh chụp (.png, .jpg) chuẩn GDPT 2018</div>
 
-                <label for="fileInput" id="uploadDropzone" class="azota-dropzone"
+                <label for="fileInput" id="uploadDropzone" class="azota-dropzone td-upload-dropzone"
                     ondragover="event.preventDefault(); this.classList.add('is-dragover');"
                     ondragleave="this.classList.remove('is-dragover');"
                     ondrop="event.preventDefault(); this.classList.remove('is-dragover'); if (event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files.length && typeof handleUploadFileSelection === 'function') { handleUploadFileSelection(event.dataTransfer.files[0], true); }">
@@ -5326,7 +5326,7 @@ body.minimal-mode #publicLandingExtras {
                         </div>
                         <div class="azota-dropzone-text">
                             <span class="dropzone-main">Kéo thả tệp vào đây hoặc <b>chọn từ máy</b></span>
-                            <span class="dropzone-sub">Hỗ trợ Word (.docx), PDF, PNG, JPG</span>
+                            <span class="dropzone-sub">Hỗ trợ .docx, .pdf, .png, .jpg, .webp</span>
                         </div>
                     </div>
                     <div id="dropzoneFileState" class="azota-dropzone-selected" style="display: none;">
@@ -5342,45 +5342,43 @@ body.minimal-mode #publicLandingExtras {
                         </button>
                     </div>
                 </label>
-                <input type="file" id="fileInput" accept=".docx,.pdf,.png,.jpg,.jpeg,.webp" style="position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none;" onchange="if (typeof handleUploadFileSelection === 'function') handleUploadFileSelection(this.files && this.files[0] ? this.files[0] : null, false);">
+                <input type="file" id="fileInput" accept=".docx,.pdf,.png,.jpg,.jpeg,.webp" class="td-visually-hidden-file" onchange="if (typeof handleUploadFileSelection === 'function') handleUploadFileSelection(this.files && this.files[0] ? this.files[0] : null, false);">
 
-                <label style="display: flex; align-items: center; justify-content: flex-start; gap: 8px; margin-bottom: 16px; font-size: 0.88rem; cursor: pointer; color: #334155; font-weight: 500; background: #f8fafc; padding: 10px 12px; border-radius: 8px; border: 1px solid #e2e8f0; width: 100%; box-sizing: border-box;">
-                    <input type="checkbox" id="useAIToggle" style="width: 16px; height: 16px; margin: 0; cursor: pointer; accent-color: #1d4ed8;">
-                    <span>Dùng AI bóc tách công thức &amp; hình ảnh</span>
+                <label class="td-checkbox-row" for="useAIToggle">
+                    <input type="checkbox" id="useAIToggle">
+                    <span>Dùng AI hỗ trợ bóc tách công thức &amp; hình ảnh</span>
                 </label>
             </div>
 
-            <div class="card-footer">
-                <button class="btn-primary" style="width: 100%; border-radius: 8px; font-weight: 500; height: 42px; padding: 0 16px; background: #1d4ed8;" onclick="uploadFile()">
+            <div class="card-footer td-upload-footer">
+                <button type="button" class="td-btn-primary td-btn-block" onclick="uploadFile()">
                     <i class="ri-cpu-line"></i> Bóc tách tài liệu
                 </button>
-                <div style="margin-top: 8px; text-align: center;">
-                    <a href="/api/download-sample-docx" download="DE_THI_MAU_CHUAN_HocNhanhTN.docx" style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 0.84rem; color: #475569; text-decoration: none; font-weight: 500; height: 36px; padding: 0 12px; border-radius: 8px; background: #ffffff; border: 1px solid #e2e8f0; width: 100%; box-sizing: border-box;">
-                        <i class="ri-download-2-line"></i> Tải file Word mẫu chuẩn
-                    </a>
-                </div>
+                <a href="/api/download-sample-docx" download="DE_THI_MAU_CHUAN_HocNhanhTN.docx" class="td-btn-secondary td-btn-block">
+                    <i class="ri-download-2-line"></i> Tải file Word mẫu chuẩn
+                </a>
             </div>
         </div>
 
-        <!-- Card 2: Sinh đề AI -->
-        <div class="azota-create-card" id="aiGenerateBox">
-            <div>
-                <div class="card-icon-wrap purple">
+        <!-- Secondary Flow 1: Sinh đề bằng AI -->
+        <div class="azota-create-card td-ai-card" id="aiGenerateBox">
+            <div class="td-create-card-body">
+                <div class="card-icon-wrap">
                     <i class="ri-sparkling-line"></i>
                 </div>
                 <div class="card-title">Sinh đề bằng AI</div>
-                <div class="card-desc">Nhập chủ đề hoặc dán văn bản bài học để tạo bộ câu hỏi trắc nghiệm theo cấu trúc mong muốn.</div>
+                <div class="card-desc">Nhập chủ đề hoặc dán nội dung bài học để tạo bộ câu hỏi trắc nghiệm</div>
 
-                <textarea id="aiGenPrompt" placeholder="VD: Lịch sử Việt Nam thời Lý hoặc dán đoạn văn đọc hiểu" style="min-height: 76px; margin-top: 0; margin-bottom: 12px; resize: vertical; border-radius: 8px; border: 1px solid #cbd5e1; padding: 10px 12px; width: 100%; box-sizing: border-box; font-family: inherit; font-size: 0.9rem;"></textarea>
+                <textarea id="aiGenPrompt" class="td-textarea" placeholder="VD: Lịch sử Việt Nam thời Lý hoặc dán đoạn văn đọc hiểu"></textarea>
 
-                <div style="display: flex; gap: 12px; margin-bottom: 16px;">
-                    <div style="flex: 1; text-align: left;">
-                        <label style="font-size: 0.82rem; font-weight: 500; color: #475569;">Số câu</label>
-                        <input type="number" id="aiGenCount" value="5" min="1" max="50" style="margin-top: 4px; padding: 8px 10px; height: 38px; border-radius: 8px; border: 1px solid #cbd5e1; width: 100%; box-sizing: border-box; font-variant-numeric: tabular-nums;">
+                <div class="td-form-grid-2">
+                    <div class="td-field">
+                        <label for="aiGenCount">Số câu</label>
+                        <input type="number" id="aiGenCount" class="td-input td-tabular" value="5" min="1" max="50">
                     </div>
-                    <div style="flex: 1; text-align: left;">
-                        <label style="font-size: 0.82rem; font-weight: 500; color: #475569;">Độ khó</label>
-                        <select id="aiGenDiff" style="width: 100%; padding: 8px 10px; height: 38px; margin-top: 4px; border: 1px solid #cbd5e1; border-radius: 8px; font-family: inherit; box-sizing: border-box; background: #ffffff;">
+                    <div class="td-field">
+                        <label for="aiGenDiff">Độ khó</label>
+                        <select id="aiGenDiff" class="td-select">
                             <option value="Dễ">Dễ</option>
                             <option value="Trung bình" selected>Trung bình</option>
                             <option value="Khó">Khó</option>
@@ -5390,28 +5388,24 @@ body.minimal-mode #publicLandingExtras {
             </div>
 
             <div class="card-footer">
-                <button class="btn-primary" style="background: #1d4ed8; width: 100%; border-radius: 8px; font-weight: 500; height: 42px; padding: 0 16px;" onclick="generateQuizWithAI()">
+                <button type="button" class="td-btn-dark td-btn-block" onclick="generateQuizWithAI()">
                     <i class="ri-magic-line"></i> Tạo đề bằng AI
                 </button>
             </div>
         </div>
 
-        <!-- Card 3: Studio Soạn thảo độc lập -->
-        <div class="azota-create-card" id="studioQuickBox">
-            <div>
-                <div class="card-icon-wrap emerald">
+        <!-- Secondary Flow 2: Studio soạn thảo 2 màn hình -->
+        <div class="azota-create-card td-studio-card" id="studioQuickBox">
+            <div class="td-create-card-body">
+                <div class="card-icon-wrap">
                     <i class="ri-edit-2-line"></i>
                 </div>
                 <div class="card-title">Studio soạn thảo 2 màn hình</div>
-                <div class="card-desc">Gõ hoặc dán đề trực tiếp, tự động nhận diện cấu trúc và xem trước giao diện học sinh theo thời gian thực.</div>
-
-                <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px 14px; margin-bottom: 16px; font-size: 0.85rem; color: #475569; text-align: left; line-height: 1.5;">
-                    Hỗ trợ soạn thảo công thức LaTeX, chèn ảnh trực tiếp, tự động chuẩn hóa định dạng và chọn đáp án đúng chỉ với một chạm.
-                </div>
+                <div class="card-desc">Gõ hoặc dán đề trực tiếp, hỗ trợ LaTeX, chèn ảnh và xem trước giao diện học sinh ngay lập tức</div>
             </div>
 
             <div class="card-footer">
-                <button class="btn-outline" onclick="openStudioNewQuiz()" style="width: 100%; border-radius: 8px; font-weight: 500; height: 42px; padding: 0 16px; border: 1px solid #cbd5e1; color: #111827; background: #ffffff;">
+                <button type="button" class="td-btn-secondary td-btn-block" onclick="openStudioNewQuiz()">
                     <i class="ri-external-link-line"></i> Mở Studio soạn thảo
                 </button>
             </div>
@@ -5419,201 +5413,237 @@ body.minimal-mode #publicLandingExtras {
     </div>
 
     <!-- TEACHER DASHBOARD -->
-    <div id="teacherDashboard" class="card" style="display:none; margin-top: 12px; padding: 24px; border-radius: 12px; border: 1px solid var(--azota-border);">
-        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; margin-bottom: 20px;">
+    <div id="teacherDashboard" class="td-workspace" style="display:none;">
+        <div class="td-page-header">
             <div>
-                <h2 style="color: #111827; margin: 0; font-size: 1.35rem; font-weight: 600; display: flex; align-items: center; gap: 8px;">
-                    Danh sách đề thi của tôi
-                </h2>
-                <p style="color: #64748b; font-size: 0.9rem; margin: 4px 0 0 0;">Quản lý, chia sẻ liên kết làm bài, theo dõi tiến độ và xuất bản đề kiểm tra.</p>
+                <h2 class="td-page-title">Đề thi của tôi</h2>
+                <p class="td-page-subtitle">Quản lý phòng thi, đường dẫn làm bài và kết quả học sinh</p>
             </div>
-            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-                <button class="btn-primary" onclick="showCreateView()" style="border-radius: 8px; padding: 8px 16px; height: 38px; font-weight: 500; font-size: 0.88rem; background: #1d4ed8; margin: 0;">
+            <div class="td-header-actions">
+                <a href="/huong-dan-tao-de" target="_blank" class="td-btn-ghost">
+                    <i class="ri-book-open-line"></i> Hướng dẫn
+                </a>
+                <button type="button" class="td-btn-primary" onclick="showCreateView()">
                     <i class="ri-add-line"></i> Tạo đề mới
                 </button>
-                <button class="btn-outline" onclick="openStudioNewQuiz()" style="border-radius: 8px; padding: 8px 14px; height: 38px; font-weight: 500; font-size: 0.88rem; border: 1px solid #e2e8f0; color: #334155; background: #ffffff; margin: 0;">
-                    <i class="ri-code-box-line"></i> Soạn trong Studio
-                </button>
-                <a href="/huong-dan-tao-de" target="_blank" class="btn-outline" style="border-radius: 8px; padding: 8px 14px; height: 38px; font-weight: 500; font-size: 0.88rem; margin: 0; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; color: #475569; border: 1px solid #e2e8f0; background: #ffffff; box-sizing: border-box;">
-                    <i class="ri-book-open-line"></i> Hướng dẫn tạo đề
-                </a>
             </div>
         </div>
 
         <!-- Stats Strip -->
-        <div class="azota-stats-strip">
-            <div class="azota-stat-box">
-                <div class="val" id="statTotalQuizzes">0</div>
+        <div class="azota-stats-strip td-stats-strip">
+            <div class="azota-stat-box td-stat-card">
                 <div class="lbl">Tổng số đề thi</div>
+                <div class="val" id="statTotalQuizzes">0</div>
             </div>
-            <div class="azota-stat-box">
+            <div class="azota-stat-box td-stat-card">
+                <div class="lbl"><span class="td-dot td-dot-open"></span>Đang mở cho học sinh</div>
                 <div class="val" id="statOpenQuizzes">0</div>
-                <div class="lbl">Đang mở cho học sinh</div>
             </div>
-            <div class="azota-stat-box">
+            <div class="azota-stat-box td-stat-card">
+                <div class="lbl"><span class="td-dot td-dot-muted"></span>Đang tạm khóa</div>
                 <div class="val" id="statLockedQuizzes">0</div>
-                <div class="lbl">Đang tạm khóa</div>
             </div>
-            <div class="azota-stat-box">
-                <div class="val" id="statTotalQuestions">0</div>
+            <div class="azota-stat-box td-stat-card">
                 <div class="lbl">Tổng số câu hỏi</div>
+                <div class="val" id="statTotalQuestions">0</div>
             </div>
         </div>
 
-        <!-- Toolbar: Tìm kiếm + Lọc trạng thái + Sắp xếp -->
-        <div class="azota-toolbar">
+        <!-- Toolbar: Tìm kiếm + Lọc trạng thái + Sắp xếp + Chế độ xem -->
+        <div class="azota-toolbar td-toolbar">
             <div class="azota-search-box">
                 <i class="ri-search-line"></i>
                 <input type="text" id="quizSearchInput" class="azota-search-input" placeholder="Tìm tên hoặc mã đề" oninput="filterTeacherQuizzes()">
             </div>
             <div class="azota-toolbar-actions">
                 <div class="azota-filter-tabs">
-                    <button class="azota-tab-btn active" data-filter="all" onclick="setQuizFilter('all')">
+                    <button type="button" class="azota-tab-btn active" data-filter="all" onclick="setQuizFilter('all')">
                         Tất cả <span id="filterCountAll">0</span>
                     </button>
-                    <button class="azota-tab-btn" data-filter="published" onclick="setQuizFilter('published')">
+                    <button type="button" class="azota-tab-btn" data-filter="published" onclick="setQuizFilter('published')">
                         Đang mở <span id="filterCountPublished">0</span>
                     </button>
-                    <button class="azota-tab-btn" data-filter="unpublished" onclick="setQuizFilter('unpublished')">
+                    <button type="button" class="azota-tab-btn" data-filter="unpublished" onclick="setQuizFilter('unpublished')">
                         Đã khóa <span id="filterCountLocked">0</span>
                     </button>
-                    <button class="azota-tab-btn" data-filter="trashed" onclick="setQuizFilter('trashed')">
+                    <button type="button" class="azota-tab-btn" data-filter="trashed" onclick="setQuizFilter('trashed')">
                         Thùng rác <span id="filterCountTrash">0</span>
                     </button>
                 </div>
-                <div class="azota-sort-control">
-                    <div class="azota-sort-pill" title="Sắp xếp danh sách đề thi">
-                        <i class="ri-arrow-up-down-line azota-sort-icon"></i>
-                        <span class="azota-sort-label">Sắp xếp:</span>
-                        <div class="azota-sort-select-wrapper">
-                            <select id="quizSortSelect" class="azota-sort-select" onchange="renderFilteredQuizzes()" aria-label="Sắp xếp danh sách đề thi">
-                                <option value="updated_desc" selected>Mới sửa đổi / xuất bản</option>
-                                <option value="created_desc">Mới tạo nhất</option>
-                                <option value="subs_desc">Lượt làm bài (nhiều nhất)</option>
-                                <option value="title_asc">Tên đề thi (A - Z)</option>
-                                <option value="title_desc">Tên đề thi (Z - A)</option>
-                            </select>
-                            <i class="ri-arrow-down-s-line azota-sort-chevron"></i>
+                <div class="td-toolbar-utils">
+                    <label class="td-select-all-pill" id="teacherToolbarSelectAllWrap" title="Chọn hoặc bỏ chọn tất cả đề thi đang hiển thị">
+                        <input type="checkbox" id="teacherToolbarSelectAll" class="td-checkbox" onchange="toggleSelectAllVisibleQuizzes(this.checked)">
+                        <span>Chọn tất cả</span>
+                    </label>
+                    <div class="azota-sort-control">
+                        <div class="azota-sort-pill" title="Sắp xếp danh sách đề thi">
+                            <i class="ri-arrow-up-down-line azota-sort-icon"></i>
+                            <span class="azota-sort-label">Sắp xếp</span>
+                            <div class="azota-sort-select-wrapper">
+                                <select id="quizSortSelect" class="azota-sort-select" onchange="renderFilteredQuizzes()" aria-label="Sắp xếp danh sách đề thi">
+                                    <option value="updated_desc" selected>Mới cập nhật</option>
+                                    <option value="created_desc">Mới tạo nhất</option>
+                                    <option value="subs_desc">Nhiều lượt làm</option>
+                                    <option value="title_asc">Tên đề (A - Z)</option>
+                                    <option value="title_desc">Tên đề (Z - A)</option>
+                                </select>
+                                <i class="ri-arrow-down-s-line azota-sort-chevron"></i>
+                            </div>
                         </div>
                     </div>
+                    <div class="td-view-toggle" role="group" aria-label="Chế độ hiển thị danh sách đề">
+                        <button type="button" id="btnTeacherViewGrid" class="td-view-btn active" onclick="setTeacherViewMode('grid')" title="Xem dạng lưới" aria-label="Xem dạng lưới" aria-pressed="true">
+                            <i class="ri-layout-grid-line"></i>
+                        </button>
+                        <button type="button" id="btnTeacherViewList" class="td-view-btn" onclick="setTeacherViewMode('list')" title="Xem dạng bảng" aria-label="Xem dạng bảng" aria-pressed="false">
+                            <i class="ri-list-check"></i>
+                        </button>
+                    </div>
                 </div>
+            </div>
+        </div>
+
+        <!-- Bulk Action Bar -->
+        <div id="teacherBulkActionBar" class="td-bulk-bar" style="display:none;" role="region" aria-label="Thao tác hàng loạt với đề thi">
+            <div class="td-bulk-left">
+                <label class="td-bulk-select-all">
+                    <input type="checkbox" id="teacherSelectAllVisible" class="td-checkbox" onchange="toggleSelectAllVisibleQuizzes(this.checked)">
+                    <span>Đã chọn <strong id="teacherSelectedCount">0</strong> đề thi</span>
+                </label>
+                <button type="button" class="td-bulk-clear" onclick="clearTeacherQuizSelection()">Bỏ chọn</button>
+            </div>
+            <div class="td-bulk-actions" id="teacherBulkActionsGroup">
+                <button type="button" id="btnBulkPublish" class="td-bulk-btn" onclick="executeBulkQuizAction('publish')">
+                    <i class="ri-lock-unlock-line"></i> Mở đề
+                </button>
+                <button type="button" id="btnBulkUnpublish" class="td-bulk-btn" onclick="executeBulkQuizAction('unpublish')">
+                    <i class="ri-lock-line"></i> Khóa đề
+                </button>
+                <button type="button" id="btnBulkRestore" class="td-bulk-btn td-bulk-btn-positive" style="display:none;" onclick="executeBulkQuizAction('restore')">
+                    <i class="ri-refresh-line"></i> Khôi phục
+                </button>
+                <button type="button" id="btnBulkTrash" class="td-bulk-btn td-bulk-btn-warn" onclick="executeBulkQuizAction('trash')">
+                    <i class="ri-delete-bin-line"></i> Đưa vào thùng rác
+                </button>
+                <button type="button" id="btnBulkPermanent" class="td-bulk-btn td-bulk-btn-danger" onclick="executeBulkQuizAction('permanent')">
+                    <i class="ri-delete-bin-7-line"></i> Xóa vĩnh viễn
+                </button>
             </div>
         </div>
 
         <!-- Quiz Cards Grid -->
         <div id="teacherQuizGrid" class="azota-quiz-grid"></div>
 
-        <!-- Fallback List View -->
-        <div id="teacherQuizList" style="display:none; overflow-x: auto; margin-top: 15px;"></div>
+        <!-- Table List View (Desktop) -->
+        <div id="teacherQuizList" class="td-quiz-table-wrap" style="display:none;"></div>
     </div>
 
-    <!-- Bảng Thống kê Điểm thi & Quản lý Kết quả Học sinh (Kết hợp Điểm & Giám sát) -->
-    <div id="quizStatsDashboard" class="card azota-stats-dashboard" style="display:none; margin-top: 20px; border-radius: 12px; border: 1px solid var(--border); background: #ffffff; padding: 24px;">
+    <!-- Bảng thống kê điểm thi & quản lý kết quả học sinh -->
+    <div id="quizStatsDashboard" class="td-stats-workspace" style="display:none;">
         <!-- Header -->
-        <div class="stats-dash-header" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid var(--border);">
-            <div style="display: flex; align-items: center; gap: 12px;">
-                <div style="width: 44px; height: 44px; background: #f1f5f9; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: #475569; font-size: 1.35rem; flex-shrink: 0;">
-                    <i class="ri-bar-chart-grouped-line"></i>
-                </div>
-                <div>
-                    <h2 id="quizStatsTitle" style="color: #111827; margin: 0; font-size: 1.25rem; font-weight: 600; line-height: 1.3;">Thống kê điểm thi</h2>
-                    <div style="display: flex; align-items: center; gap: 10px; margin-top: 4px; font-size: 0.85rem; color: var(--text-muted); flex-wrap: wrap;">
-                        <span id="quizStatsSubtitle"><i class="ri-file-list-3-line"></i> Kết quả thi</span>
-                        <span>•</span>
-                        <span id="quizStatsUpdatedTime"><i class="ri-time-line"></i> Cập nhật lúc: --</span>
+        <div class="td-stats-header">
+            <div class="td-stats-title-group">
+                <button type="button" class="td-btn-icon" onclick="closeQuizStats()" title="Quay lại danh sách đề" aria-label="Quay lại danh sách đề">
+                    <i class="ri-arrow-left-line"></i>
+                </button>
+                <div class="td-stats-heading">
+                    <h2 id="quizStatsTitle" class="td-page-title td-stats-title">Thống kê điểm thi</h2>
+                    <div class="td-stats-meta-row">
+                        <span id="quizStatsSubtitle">Kết quả thi</span>
+                        <span class="td-meta-sep">•</span>
+                        <span id="quizStatsUpdatedTime">Cập nhật lúc --</span>
                     </div>
                 </div>
             </div>
-            <div style="display: flex; gap: 8px; align-items: center;">
-                <button class="btn-outline" style="border-radius: 8px; font-weight: 500; padding: 8px 14px; font-size: 0.88rem; height: 38px;" onclick="refreshQuizStatsNow()" id="btnRefreshStats" title="Tải lại dữ liệu mới nhất từ hệ thống">
+            <div class="td-header-actions">
+                <button type="button" class="td-btn-secondary" onclick="refreshQuizStatsNow()" id="btnRefreshStats" title="Tải lại dữ liệu mới nhất từ hệ thống">
                     <i class="ri-refresh-line"></i> <span>Làm mới</span>
                 </button>
-                <button class="btn-outline" style="border-radius: 8px; font-weight: 500; padding: 8px 14px; font-size: 0.88rem; height: 38px;" onclick="closeQuizStats()">
-                    <i class="ri-arrow-left-line"></i> <span>Quay lại</span>
+                <button type="button" class="td-btn-ghost" onclick="closeQuizStats()">
+                    <i class="ri-arrow-left-line"></i> <span>Danh sách đề</span>
                 </button>
             </div>
         </div>
 
         <!-- KPI Summary Cards -->
-        <div id="statsSummaryCards" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 20px;">
-            <div class="stat-kpi-card" style="background: #f8fafc; padding: 14px 16px; border-radius: 10px; text-align: left; border: 1px solid var(--border);">
-                <div style="font-size: 0.82rem; color: var(--text-muted); font-weight: 500;">Tổng bài nộp</div>
-                <div id="kpiTotalSubs" style="font-size: 1.5rem; font-weight: 600; color: #111827; margin-top: 4px; font-variant-numeric: tabular-nums;">0</div>
+        <div id="statsSummaryCards" class="td-stats-strip td-kpi-strip">
+            <div class="stat-kpi-card td-stat-card">
+                <div class="lbl">Tổng bài nộp</div>
+                <div id="kpiTotalSubs" class="val">0</div>
             </div>
-            <div class="stat-kpi-card" style="background: #f8fafc; padding: 14px 16px; border-radius: 10px; text-align: left; border: 1px solid var(--border);">
-                <div style="font-size: 0.82rem; color: var(--text-muted); font-weight: 500;">Điểm trung bình</div>
-                <div id="kpiAvgScore" style="font-size: 1.5rem; font-weight: 600; color: #1d4ed8; margin-top: 4px; font-variant-numeric: tabular-nums;">--</div>
+            <div class="stat-kpi-card td-stat-card">
+                <div class="lbl">Điểm trung bình</div>
+                <div id="kpiAvgScore" class="val td-val-accent">--</div>
             </div>
-            <div class="stat-kpi-card" style="background: #f8fafc; padding: 14px 16px; border-radius: 10px; text-align: left; border: 1px solid var(--border);">
-                <div style="font-size: 0.82rem; color: var(--text-muted); font-weight: 500;">Điểm cao nhất</div>
-                <div id="kpiMaxScore" style="font-size: 1.5rem; font-weight: 600; color: #16a34a; margin-top: 4px; font-variant-numeric: tabular-nums;">--</div>
+            <div class="stat-kpi-card td-stat-card">
+                <div class="lbl">Điểm cao nhất</div>
+                <div id="kpiMaxScore" class="val td-val-positive">--</div>
             </div>
-            <div class="stat-kpi-card" style="background: #f8fafc; padding: 14px 16px; border-radius: 10px; text-align: left; border: 1px solid var(--border);">
-                <div style="font-size: 0.82rem; color: var(--text-muted); font-weight: 500;">Điểm thấp nhất</div>
-                <div id="kpiMinScore" style="font-size: 1.5rem; font-weight: 600; color: #dc2626; margin-top: 4px; font-variant-numeric: tabular-nums;">--</div>
+            <div class="stat-kpi-card td-stat-card">
+                <div class="lbl">Điểm thấp nhất</div>
+                <div id="kpiMinScore" class="val td-val-negative">--</div>
             </div>
         </div>
 
         <!-- Teacher Settings Info Banner -->
-        <div id="statsQuizSettingsBanner" style="display: none; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px 16px; margin-bottom: 20px;">
-            <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;">
-                <div style="display: flex; align-items: center; gap: 8px; font-weight: 600; color: #111827; font-size: 0.9rem;">
-                    <i class="ri-settings-4-line" style="color: #64748b; font-size: 1.1rem;"></i> Cài đặt &amp; quy chế bài thi của giáo viên
+        <div id="statsQuizSettingsBanner" class="td-settings-banner" style="display: none;">
+            <div class="td-settings-banner-row">
+                <div class="td-settings-banner-title">
+                    <i class="ri-settings-4-line"></i> Quy chế bài thi
                 </div>
-                <div id="statsQuizSettingsChips" style="display: flex; flex-wrap: wrap; gap: 6px;"></div>
+                <div id="statsQuizSettingsChips" class="td-settings-chips"></div>
             </div>
-            <div id="statsQuizDescriptionRow" style="display: none; margin-top: 10px; padding-top: 10px; border-top: 1px solid #e2e8f0; color: #475569; font-size: 0.88rem; line-height: 1.5;">
-                <b style="color: #111827;">Lời dặn của giáo viên:</b> <span id="statsQuizDescriptionText" style="white-space: pre-line;"></span>
+            <div id="statsQuizDescriptionRow" class="td-settings-desc" style="display: none;">
+                <span class="td-settings-desc-label">Lời dặn của giáo viên</span>
+                <span id="statsQuizDescriptionText"></span>
             </div>
         </div>
 
         <!-- Sub-Tabs Navigation -->
-        <div class="stats-sub-tabs" style="display: flex; gap: 8px; border-bottom: 1px solid #e2e8f0; margin-bottom: 20px;">
-            <button id="tabBtnStatsStudents" class="azota-tab-btn active" style="padding: 10px 16px; font-weight: 500; border-radius: 8px 8px 0 0; display: flex; align-items: center; gap: 6px; cursor: pointer;" onclick="switchStatsSubTab('students')">
-                <i class="ri-user-line"></i> Bảng điểm từng học sinh <span id="statsTabStudentCount">0</span>
+        <div class="td-sub-tabs" role="tablist">
+            <button type="button" id="tabBtnStatsStudents" class="td-sub-tab active" role="tab" onclick="switchStatsSubTab('students')">
+                <i class="ri-user-line"></i> Bảng điểm học sinh <span class="td-sub-tab-count" id="statsTabStudentCount">0</span>
             </button>
-            <button id="tabBtnStatsAnalytics" class="azota-tab-btn" style="padding: 10px 16px; font-weight: 500; border-radius: 8px 8px 0 0; display: flex; align-items: center; gap: 6px; cursor: pointer;" onclick="switchStatsSubTab('analytics')">
-                <i class="ri-pie-chart-2-line"></i> Phổ điểm &amp; phân tích đề
+            <button type="button" id="tabBtnStatsAnalytics" class="td-sub-tab" role="tab" onclick="switchStatsSubTab('analytics')">
+                <i class="ri-bar-chart-2-line"></i> Phổ điểm &amp; phân tích đề
             </button>
         </div>
 
         <!-- Loading State Area -->
-        <div id="quizStatsLoading" style="display: none; padding: 30px 20px;"></div>
+        <div id="quizStatsLoading" class="td-stats-loading" style="display: none;"></div>
 
         <!-- Tab Content 1: Bảng điểm từng học sinh -->
         <div id="statsTabContentStudents">
             <!-- Search & Toolbar -->
-            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 16px;">
-                <div style="display: flex; gap: 10px; flex-wrap: wrap; flex: 1; max-width: 620px;">
-                    <div style="position: relative; flex: 1; min-width: 220px;">
-                        <i class="ri-search-line" style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text-muted);"></i>
-                        <input type="text" id="statsStudentSearchInput" placeholder="Tìm theo tên, lớp, trường, SBD" style="width: 100%; padding: 8px 12px 8px 36px; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 0.9rem; margin: 0;" oninput="filterStatsStudentsTable()">
+            <div class="td-stats-toolbar">
+                <div class="td-stats-filters">
+                    <div class="azota-search-box td-stats-search">
+                        <i class="ri-search-line"></i>
+                        <input type="text" id="statsStudentSearchInput" class="azota-search-input" placeholder="Tìm tên, lớp, trường hoặc SBD" oninput="filterStatsStudentsTable()">
                     </div>
-                    <select id="statsClassFilterSelect" onchange="filterStatsStudentsTable()" style="padding: 8px 12px; border-radius: 8px; border: 1px solid #cbd5e1; font-size: 0.88rem; background: #fff; font-weight: 500; color: #334155; cursor: pointer;" title="Lọc theo lớp học">
+                    <select id="statsClassFilterSelect" class="td-select td-stats-class-select" onchange="filterStatsStudentsTable()" title="Lọc theo lớp học">
                         <option value="all">Tất cả các lớp</option>
                     </select>
                 </div>
-                <div style="display: flex; gap: 10px; align-items: center;">
-                    <button class="btn-outline" style="border-radius: 8px; font-weight: 500; padding: 8px 14px; font-size: 0.88rem; color: #16a34a; border-color: #bbf7d0; background: #ffffff; display: inline-flex; align-items: center; gap: 6px;" onclick="exportStatsScoreTableToExcel()" title="Tải bảng điểm Excel/CSV kèm SBD, họ tên, lớp, trường, điểm số">
-                        <i class="ri-file-excel-2-line"></i> <span>Xuất Excel / CSV</span>
-                    </button>
-                </div>
+                <button type="button" class="td-btn-secondary" onclick="exportStatsScoreTableToExcel()" title="Tải bảng điểm Excel/CSV kèm SBD, họ tên, lớp, trường, điểm số">
+                    <i class="ri-file-excel-2-line"></i> <span>Xuất Excel / CSV</span>
+                </button>
             </div>
 
             <!-- Table -->
-            <div style="overflow-x: auto; border-radius: 10px; border: 1px solid var(--border); background: #fff;">
-                <table style="width:100%; border-collapse: collapse; text-align:left; min-width: 820px; font-variant-numeric: tabular-nums;" id="statsStudentsMainTable">
+            <div class="td-table-wrap">
+                <table class="td-data-table" id="statsStudentsMainTable">
                     <thead>
-                        <tr style="border-bottom: 1px solid var(--border); color: #475569; background: #f8fafc; font-size: 0.82rem;">
-                            <th style="padding: 12px 8px; font-weight: 600; width: 5%; text-align: center;">STT</th>
-                            <th style="padding: 12px 10px; font-weight: 600; width: 10%; text-align: center;">SBD</th>
-                            <th style="padding: 12px 12px; font-weight: 600; width: 24%;">Họ tên học sinh</th>
-                            <th style="padding: 12px 10px; font-weight: 600; width: 10%; text-align: center;">Lớp</th>
-                            <th style="padding: 12px 10px; font-weight: 600; width: 14%;">Trường</th>
-                            <th style="padding: 12px 10px; font-weight: 600; width: 13%; text-align: center;">Điểm số</th>
-                            <th style="padding: 12px 10px; font-weight: 600; width: 8%; text-align: center;">Số câu</th>
-                            <th style="padding: 12px 10px; font-weight: 600; width: 8%; text-align: center;">Thời gian</th>
-                            <th style="padding: 12px 8px; font-weight: 600; width: 8%; text-align: center;">Chi tiết</th>
+                        <tr>
+                            <th class="td-col-center td-col-stt">STT</th>
+                            <th class="td-col-center td-col-sbd">SBD</th>
+                            <th class="td-col-name">Họ tên học sinh</th>
+                            <th class="td-col-center td-col-class">Lớp</th>
+                            <th class="td-col-school">Trường</th>
+                            <th class="td-col-right td-col-score">Điểm số</th>
+                            <th class="td-col-center td-col-correct">Số câu</th>
+                            <th class="td-col-right td-col-time">Thời gian</th>
+                            <th class="td-col-center td-col-action">Chi tiết</th>
                         </tr>
                     </thead>
                     <tbody id="statsStudentsTableBody"></tbody>
@@ -5621,38 +5651,38 @@ body.minimal-mode #publicLandingExtras {
             </div>
         </div>
 
-        <!-- Tab Content 2: Phổ điểm & Phân tích đề -->
+        <!-- Tab Content 2: Phổ điểm & phân tích đề -->
         <div id="statsTabContentAnalytics" style="display: none;">
             <div id="statsAnalyticsContainer"></div>
         </div>
     </div>
     
-    <!-- Modal Chi Tiết Học Sinh (Chi tiết bài làm từng câu) -->
-    <div id="studentDetailsModal" class="modal-overlay" style="display:none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); z-index: 1000; align-items: center; justify-content: center; backdrop-filter: blur(2px);">
-        <div class="modal-content" style="background: #fff; width: 95%; max-width: 820px; max-height: 90vh; overflow-y: auto; border-radius: 16px; padding: 24px; box-shadow: 0 10px 30px rgba(0,0,0,0.25);">
-            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 14px; margin-bottom: 16px;">
-                <div style="display: flex; align-items: center; gap: 10px;">
-                    <div style="width: 40px; height: 40px; border-radius: 10px; background: #e0f2fe; color: #0284c7; display: flex; align-items: center; justify-content: center; font-size: 1.25rem;">
-                        <i class="ri-user-star-line"></i>
+    <!-- Modal chi tiết học sinh (bài làm từng câu) -->
+    <div id="studentDetailsModal" class="modal-overlay" style="display:none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(15, 23, 42, 0.45); z-index: 1000; align-items: center; justify-content: center; backdrop-filter: blur(2px);">
+        <div class="modal-content" style="background: #fff; width: 95%; max-width: 820px; max-height: 90vh; overflow-y: auto; border-radius: 12px; padding: 24px; box-shadow: 0 12px 32px rgba(15, 23, 42, 0.16); border: 1px solid #e5e7eb;">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e5e7eb; padding-bottom: 12px; margin-bottom: 16px;">
+                <div style="display: flex; align-items: center; gap: 12px;">
+                    <div style="width: 40px; height: 40px; border-radius: 8px; background: #f4f6f9; color: #334155; display: flex; align-items: center; justify-content: center; font-size: 1.2rem; flex-shrink: 0;">
+                        <i class="ri-user-line"></i>
                     </div>
                     <div>
-                        <h3 id="studentDetailsHeaderName" style="margin: 0; font-size: 1.25rem; font-weight: 800; color: var(--text-dark);">
+                        <h3 id="studentDetailsHeaderName" style="margin: 0; font-size: 1.15rem; font-weight: 600; color: #0f172a;">
                             Chi tiết bài làm học sinh
                         </h3>
-                        <div id="studentDetailsHeaderSub" style="font-size: 0.85rem; color: var(--text-muted); margin-top: 2px;">
-                            Xem kết quả từng câu hỏi & bài làm đã nộp
+                        <div id="studentDetailsHeaderSub" style="font-size: 0.84rem; color: #64748b; margin-top: 2px;">
+                            Xem kết quả từng câu hỏi &amp; bài làm đã nộp
                         </div>
                     </div>
                 </div>
-                <button onclick="closeStudentDetailsModal()" style="background: none; border: none; font-size: 1.6rem; cursor: pointer; color: var(--text-muted); line-height: 1; padding: 4px 8px; border-radius: 8px;">&times;</button>
+                <button type="button" onclick="closeStudentDetailsModal()" style="background: none; border: none; font-size: 1.5rem; cursor: pointer; color: #64748b; line-height: 1; padding: 4px 8px; border-radius: 6px;" aria-label="Đóng">&times;</button>
             </div>
             
-            <div id="studentDetailsBody" style="font-size: 1rem; color: var(--text-dark);">
+            <div id="studentDetailsBody" style="font-size: 0.95rem; color: #0f172a;">
                 <!-- Chi tiết bài làm của học sinh sẽ được render tại đây -->
             </div>
             
-            <div style="margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--border); text-align: right;">
-                <button onclick="closeStudentDetailsModal()" class="btn-primary" style="padding: 8px 24px; border-radius: 8px; font-weight: 600;">Đóng</button>
+            <div style="margin-top: 20px; padding-top: 12px; border-top: 1px solid #e5e7eb; text-align: right;">
+                <button type="button" onclick="closeStudentDetailsModal()" class="td-btn-primary" style="padding: 0 20px;">Đóng</button>
             </div>
         </div>
     </div>
@@ -5703,13 +5733,13 @@ body.minimal-mode #publicLandingExtras {
         <div class="ai-dashboard-header">
             <div>
                 <h3 class="ai-dashboard-title">
-                    <i class="ri-sparkling-fill" style="color: #9333ea;"></i> BẢNG RÀ SOÁT & THỐNG KÊ LỖI ĐỀ THI
+                    <i class="ri-sparkling-fill" style="color: #9333ea;"></i> Bảng rà soát &amp; thống kê lỗi đề thi
                 </h3>
                 <p style="margin: 4px 0 0 0; font-size: 0.9rem; color: #6b7280;">Hệ thống AI đã quét toàn bộ câu hỏi, phân loại chi tiết lỗi và hỗ trợ sửa tự động.</p>
             </div>
             <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
                 <button id="btnApplyAllAI" class="btn-primary" style="background: #9333ea; font-size: 0.9rem; padding: 8px 16px; border-radius: 8px; display: none;" onclick="applyAllAISuggestions()">
-                    <i class="ri-flashlight-line"></i> Sửa TẤT CẢ câu lỗi
+                    <i class="ri-flashlight-line"></i> Sửa tất cả câu lỗi
                 </button>
                 <button class="btn-outline" style="border-color: #d8b4fe; color: #9333ea; font-size: 0.9rem; padding: 8px 14px;" onclick="document.getElementById('aiFeedbackBox').style.display='none'">✕ Đóng</button>
             </div>
@@ -5793,8 +5823,8 @@ body.minimal-mode #publicLandingExtras {
             <button id="btnAICheck" class="btn-outline" style="display:none; width: 100%; margin-top: 10px; border-color: #9333ea; color: #9333ea; font-weight: bold;" onclick="checkQuizWithAI()">
                 <i class="ri-search-eye-line"></i> AI kiểm tra lỗi &amp; phân tích đề thi
             </button>
-            <button id="btnCrossCheckAI" class="btn-outline" style="display:none; width: 100%; margin-top: 8px; border-color: #f59e0b; color: #b45309; font-weight: bold; background: #fffbeb;" onclick="crossCheckQuizAnswers()">
-                <i class="ri-scales-3-line"></i> 🔍 Kiểm tra chéo đáp án (AI độc lập)
+            <button id="btnCrossCheckAI" class="btn-outline" style="display:none; width: 100%; margin-top: 8px; border-color: #f59e0b; color: #b45309; font-weight: 600; background: #fffbeb;" onclick="crossCheckQuizAnswers()">
+                <i class="ri-scales-3-line"></i> Kiểm tra chéo đáp án (AI độc lập)
             </button>
             <button id="saveBtn" class="btn-primary" style="display:none; width: 100%; margin-top: 15px; font-size: 1.1rem; padding: 15px;" onclick="openPublishModal()">
                 <i class="ri-settings-3-line"></i> Tiếp tục &amp; cấu hình xuất bản
@@ -5941,7 +5971,7 @@ body.minimal-mode #publicLandingExtras {
             <div>
                 <div class="hntn-footer-brand">
                     <img src="/logohocnhanhtn.png" alt="HocNhanhTN" width="30" height="30" loading="lazy">
-                    <strong>HocNhanhTN</strong>
+                    <strong>HocNhanh<span>TN</span></strong>
                 </div>
                 <p class="hntn-footer-about">
                     Hệ thống số hóa đề thi Word, PDF và phòng thi trực tuyến chuẩn GDPT 2018 dành cho học sinh và giáo viên phổ thông.
@@ -7645,7 +7675,7 @@ body.minimal-mode #publicLandingExtras {
     });
 </script>
 <script src="/hc-select.js?v=20261113_ui_v2"></script>
-<script src="/script.js?v=20261225_exam_login_fix_v1"></script>
+<script src="/script.js?v=20261226_teacher_bulk_v1"></script>
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/ScrollTrigger.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/lenis@1.3.26/dist/lenis.min.js" defer></script>

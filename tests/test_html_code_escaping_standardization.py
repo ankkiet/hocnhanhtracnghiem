@@ -550,7 +550,7 @@ def test_card_editor_ui_and_cache_busting():
     assert 'id="btnEditorModeCards"' in editor_html
     assert 'id="btnEditorModeRaw"' in editor_html
     assert '20261222_html_autodetect_v3' in editor_html
-    assert '20261222_html_autodetect_v3' in index_html
+    assert '20261226_teacher_bulk_v1' in index_html
     assert '20261222_html_autodetect_v3' in export_html
 
     ed_path = BASE_DIR / "static/js/editor.js"

@@ -88,6 +88,11 @@ class QuizActionRequest(BaseModel):
     quiz_id: str
     action: str
 
+class QuizBulkActionRequest(BaseModel):
+    teacher_token: str
+    quiz_ids: List[str]
+    action: str
+
 class TogglePublishRequest(BaseModel):
     teacher_token: str
     quiz_id: str
@@ -334,54 +339,174 @@ def _quiz_action_sync(req: QuizActionRequest):
         SUBMISSIONS_CACHE.pop(req.quiz_id, None)
         LEADERBOARD_CACHE.pop(req.quiz_id, None)
     elif req.action == 'permanent':
-        try:
-            audit_service.record_event(
-                action="QUIZ_PERMANENT_DELETE",
-                actor_id=user_uid,
-                actor_role=user.get('role', 'teacher'),
-                target_id=req.quiz_id
-            )
-        except Exception as audit_err:
-            logger.warning(f"[CẢNH BÁO] Lỗi ghi audit log permanent delete: {audit_err}")
-
-        # 1. Trích xuất toàn bộ ảnh có trong đề thi và xóa khỏi Cloudflare R2 + Local cache
-        try:
-            quiz_data = doc.to_dict() or {}
-            image_keys = extract_image_keys_from_data(quiz_data)
-            if image_keys:
-                delete_images_from_r2(image_keys)
-        except Exception as img_err:
-            logger.warning(f"[CẢNH BÁO] Lỗi khi dọn dẹp ảnh R2: {img_err}")
-
-        # 2. Xóa toàn bộ tài liệu trong subcollection 'submissions' bằng Batch (nhanh gấp 50 lần, chống timeout)
-        try:
-            subs = list(doc_ref.collection('submissions').limit(500).stream())
-            if subs:
-                batch = db.batch()
-                for i, sub in enumerate(subs):
-                    batch.delete(sub.reference)
-                    if (i + 1) % 400 == 0:
-                        batch.commit()
-                        batch = db.batch()
-                batch.commit()
-        except Exception as sub_err:
-            logger.warning(f"[CẢNH BÁO] Lỗi khi dọn dẹp submissions: {sub_err}")
-
-        # 3. Xóa toàn bộ tài liệu trong RTDB 'active_sessions'
-        try:
-            realtime_db.reference(f'active_sessions/{req.quiz_id}').delete()
-        except Exception as sess_err:
-            logger.warning(f"[CẢNH BÁO] Lỗi khi dọn dẹp active_sessions trên RTDB: {sess_err}")
-
-        # 4. Xóa chính document bài thi trong Firestore
-        doc_ref.delete()
-
-        # 5. Xóa sạch mọi tầng cache liên quan
-        QUIZ_CACHE.pop(req.quiz_id, None)
-        SUBMISSIONS_CACHE.pop(req.quiz_id, None)
-        LEADERBOARD_CACHE.pop(req.quiz_id, None)
+        _permanently_delete_quiz_doc(db, doc_ref, doc.to_dict() or {}, req.quiz_id, user, user_uid)
     invalidate_teacher_quizzes_cache(user_uid)
     return {"status": "success"}
+
+def _permanently_delete_quiz_doc(db, doc_ref, doc_data: dict, quiz_id: str, user: dict, user_uid: str):
+    """Thực thi xóa vĩnh viễn một đề thi (audit log, ảnh R2, submissions, RTDB, Firestore và cache)."""
+    try:
+        audit_service.record_event(
+            action="QUIZ_PERMANENT_DELETE",
+            actor_id=user_uid,
+            actor_role=user.get('role', 'teacher'),
+            target_id=quiz_id
+        )
+    except Exception as audit_err:
+        logger.warning(f"[CẢNH BÁO] Lỗi ghi audit log permanent delete: {audit_err}")
+
+    try:
+        image_keys = extract_image_keys_from_data(doc_data or {})
+        if image_keys:
+            delete_images_from_r2(image_keys)
+    except Exception as img_err:
+        logger.warning(f"[CẢNH BÁO] Lỗi khi dọn dẹp ảnh R2: {img_err}")
+
+    student_ids_to_clean = set()
+    try:
+        subs_coll = doc_ref.collection('submissions')
+        batch_size = 400
+        max_rounds = 50  # Tối đa 20.000 bài nộp mỗi đề
+        for _ in range(max_rounds):
+            subs = list(subs_coll.limit(batch_size).stream())
+            if not subs:
+                break
+            batch = db.batch()
+            for sub in subs:
+                try:
+                    sub_data = sub.to_dict() if hasattr(sub, 'to_dict') else None
+                    if isinstance(sub_data, dict):
+                        sid = str(sub_data.get('student_id') or '').strip()
+                        if sid and '/' not in sid:
+                            student_ids_to_clean.add(sid)
+                except Exception:
+                    pass
+                batch.delete(sub.reference)
+            batch.commit()
+            if len(subs) < batch_size:
+                break
+    except Exception as sub_err:
+        logger.warning(f"[CẢNH BÁO] Lỗi khi dọn dẹp submissions: {sub_err}")
+
+    if student_ids_to_clean:
+        try:
+            batch = db.batch()
+            ops = 0
+            for sid in student_ids_to_clean:
+                prog_ref = db.collection('users').document(sid).collection('progress').document(quiz_id)
+                batch.delete(prog_ref)
+                ops += 1
+                if ops >= 400:
+                    batch.commit()
+                    batch = db.batch()
+                    ops = 0
+            if ops > 0:
+                batch.commit()
+        except Exception as prog_err:
+            logger.warning(f"[CẢNH BÁO] Lỗi khi dọn dẹp progress học sinh: {prog_err}")
+
+    try:
+        realtime_db.reference(f'active_sessions/{quiz_id}').delete()
+    except Exception as sess_err:
+        logger.warning(f"[CẢNH BÁO] Lỗi khi dọn dẹp active_sessions trên RTDB: {sess_err}")
+
+    doc_ref.delete()
+    QUIZ_CACHE.pop(quiz_id, None)
+    SUBMISSIONS_CACHE.pop(quiz_id, None)
+    LEADERBOARD_CACHE.pop(quiz_id, None)
+
+@router.post("/quiz_bulk_action", summary="Thao tác hàng loạt với nhiều đề thi")
+async def quiz_bulk_action(req: QuizBulkActionRequest):
+    return await run_in_threadpool(_quiz_bulk_action_sync, req)
+
+def _quiz_bulk_action_sync(req: QuizBulkActionRequest):
+    allowed_actions = {'publish', 'unpublish', 'trash', 'restore', 'permanent'}
+    action = (req.action or '').strip().lower()
+    if action not in allowed_actions:
+        raise HTTPException(status_code=400, detail="Hành động hàng loạt không hợp lệ.")
+
+    seen = set()
+    clean_ids = []
+    for raw_id in (req.quiz_ids or []):
+        qid = str(raw_id or '').strip()
+        if qid and qid not in seen:
+            seen.add(qid)
+            clean_ids.append(qid)
+
+    if not clean_ids:
+        raise HTTPException(status_code=400, detail="Vui lòng chọn ít nhất 1 đề thi.")
+    if len(clean_ids) > 100:
+        raise HTTPException(status_code=400, detail="Tối đa 100 đề thi mỗi lần thao tác.")
+
+    db = _get_db()
+    if db is None:
+        raise HTTPException(status_code=500, detail="Lỗi DB")
+
+    user, user_uid = _verify_teacher_access(req.teacher_token, db)
+    is_admin = user.get('role') == 'admin'
+
+    processed_ids: List[str] = []
+    failed: List[Dict[str, str]] = []
+    first_error_status: Optional[int] = None
+
+    for qid in clean_ids:
+        try:
+            doc_ref = db.collection('quizzes').document(qid)
+            doc = doc_ref.get()
+            if not doc.exists:
+                if first_error_status is None:
+                    first_error_status = 404
+                failed.append({"quiz_id": qid, "detail": "Không tìm thấy đề thi"})
+                continue
+
+            doc_data = doc.to_dict() or {}
+            creator = doc_data.get('creator_id')
+            if creator != user_uid and creator != req.teacher_token and not is_admin:
+                if first_error_status is None:
+                    first_error_status = 403
+                failed.append({"quiz_id": qid, "detail": "Không có quyền thao tác trên đề thi này"})
+                continue
+
+            if action == 'publish':
+                doc_ref.update({'status': 'published', 'updated_at': firestore.SERVER_TIMESTAMP})
+                QUIZ_CACHE.pop(qid, None)
+            elif action == 'unpublish':
+                doc_ref.update({'status': 'unpublished', 'updated_at': firestore.SERVER_TIMESTAMP})
+                QUIZ_CACHE.pop(qid, None)
+            elif action == 'trash':
+                doc_ref.update({'status': 'trashed', 'updated_at': firestore.SERVER_TIMESTAMP})
+                QUIZ_CACHE.pop(qid, None)
+                SUBMISSIONS_CACHE.pop(qid, None)
+                LEADERBOARD_CACHE.pop(qid, None)
+            elif action == 'restore':
+                doc_ref.update({'status': 'unpublished', 'updated_at': firestore.SERVER_TIMESTAMP})
+                QUIZ_CACHE.pop(qid, None)
+                SUBMISSIONS_CACHE.pop(qid, None)
+                LEADERBOARD_CACHE.pop(qid, None)
+            elif action == 'permanent':
+                _permanently_delete_quiz_doc(db, doc_ref, doc_data, qid, user, user_uid)
+
+            processed_ids.append(qid)
+        except Exception as item_err:
+            logger.warning(f"Lỗi thao tác hàng loạt '{action}' trên đề {qid}: {item_err}")
+            if first_error_status is None:
+                first_error_status = 500
+            failed.append({"quiz_id": qid, "detail": str(item_err) or "Lỗi xử lý đề thi"})
+
+    invalidate_teacher_quizzes_cache(user_uid)
+
+    if not processed_ids and failed:
+        status_code = first_error_status if first_error_status in (400, 403, 404) else 500
+        raise HTTPException(status_code=status_code, detail=failed[0]["detail"])
+
+    return {
+        "status": "success",
+        "action": action,
+        "requested_count": len(clean_ids),
+        "processed_count": len(processed_ids),
+        "processed_ids": processed_ids,
+        "failed": failed
+    }
 
 @router.post("/toggle_publish", summary="Bật/Tắt xuất bản đề thi")
 async def toggle_publish(req: TogglePublishRequest):

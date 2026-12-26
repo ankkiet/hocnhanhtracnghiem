@@ -4910,9 +4910,445 @@ function toggleTrashView() {
     loadTeacherQuizzes();
 }
 
+let teacherQuizViewMode = 'grid';
+try {
+    const savedMode = localStorage.getItem('teacher_quiz_view_mode');
+    if (savedMode === 'list' || savedMode === 'grid') teacherQuizViewMode = savedMode;
+} catch (e) {}
+let activeTeacherMenuQuizId = null;
+let activeTeacherMenuTrigger = null;
+let teacherQuizMenuListenersBound = false;
+
+function syncTeacherViewModeButtons() {
+    const btnGrid = document.getElementById('btnTeacherViewGrid');
+    const btnList = document.getElementById('btnTeacherViewList');
+    if (btnGrid) {
+        const isGrid = teacherQuizViewMode === 'grid';
+        btnGrid.classList.toggle('active', isGrid);
+        btnGrid.setAttribute('aria-pressed', isGrid ? 'true' : 'false');
+    }
+    if (btnList) {
+        const isList = teacherQuizViewMode === 'list';
+        btnList.classList.toggle('active', isList);
+        btnList.setAttribute('aria-pressed', isList ? 'true' : 'false');
+    }
+}
+
+window.setTeacherViewMode = function(mode) {
+    teacherQuizViewMode = mode === 'list' ? 'list' : 'grid';
+    try { localStorage.setItem('teacher_quiz_view_mode', teacherQuizViewMode); } catch (e) {}
+    closeTeacherQuizMenu();
+    syncTeacherViewModeButtons();
+    renderFilteredQuizzes();
+};
+
+function getEffectiveTeacherViewMode() {
+    if (window.innerWidth <= 768) return 'grid';
+    return teacherQuizViewMode === 'list' ? 'list' : 'grid';
+}
+
+function formatTeacherQuizDate(dateVal) {
+    if (!dateVal) return '';
+    try {
+        const d = new Date(dateVal);
+        if (isNaN(d.getTime())) return '';
+        const pad = (n) => String(n).padStart(2, '0');
+        return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    } catch (e) {
+        return '';
+    }
+}
+
+function ensureTeacherQuizMenuElement() {
+    let menu = document.getElementById('teacherQuizActionMenu');
+    if (!menu) {
+        menu = document.createElement('div');
+        menu.id = 'teacherQuizActionMenu';
+        menu.className = 'td-action-menu';
+        menu.setAttribute('role', 'menu');
+        menu.style.display = 'none';
+        document.body.appendChild(menu);
+    }
+    if (!teacherQuizMenuListenersBound) {
+        teacherQuizMenuListenersBound = true;
+        document.addEventListener('click', (ev) => {
+            if (!activeTeacherMenuQuizId) return;
+            const m = document.getElementById('teacherQuizActionMenu');
+            if (m && m.contains(ev.target)) return;
+            if (activeTeacherMenuTrigger && activeTeacherMenuTrigger.contains(ev.target)) return;
+            closeTeacherQuizMenu();
+        });
+        document.addEventListener('keydown', (ev) => {
+            if (ev.key === 'Escape' && activeTeacherMenuQuizId) {
+                closeTeacherQuizMenu();
+            }
+        });
+        window.addEventListener('scroll', () => {
+            if (activeTeacherMenuQuizId) closeTeacherQuizMenu();
+        }, { passive: true });
+        window.addEventListener('resize', () => {
+            if (activeTeacherMenuQuizId) closeTeacherQuizMenu();
+            const dash = document.getElementById('teacherDashboard');
+            if (dash && dash.style.display !== 'none') {
+                const gridEl = document.getElementById('teacherQuizGrid');
+                const listEl = document.getElementById('teacherQuizList');
+                const mode = getEffectiveTeacherViewMode();
+                if (gridEl && listEl) {
+                    const showingList = listEl.style.display !== 'none';
+                    if ((mode === 'list') !== showingList) {
+                        renderFilteredQuizzes();
+                    }
+                }
+            }
+        });
+    }
+    return menu;
+}
+
+window.closeTeacherQuizMenu = function() {
+    const menu = document.getElementById('teacherQuizActionMenu');
+    if (menu) {
+        menu.style.display = 'none';
+        menu.innerHTML = '';
+    }
+    if (activeTeacherMenuTrigger) {
+        activeTeacherMenuTrigger.setAttribute('aria-expanded', 'false');
+    }
+    activeTeacherMenuQuizId = null;
+    activeTeacherMenuTrigger = null;
+};
+
+window.toggleTeacherQuizMenu = function(event, quizId) {
+    if (event) {
+        event.stopPropagation();
+        event.preventDefault();
+    }
+    const trigger = event ? event.currentTarget : null;
+    if (activeTeacherMenuQuizId === quizId) {
+        closeTeacherQuizMenu();
+        return;
+    }
+    const quiz = (rawTeacherQuizzes || []).find(item => item && item.id === quizId);
+    if (!quiz) return;
+
+    closeTeacherQuizMenu();
+    const menu = ensureTeacherQuizMenuElement();
+    const isPublished = quiz.status === 'published';
+    const toggleAction = isPublished ? 'unpublished' : 'published';
+    const toggleLabel = isPublished ? 'Khóa đề thi' : 'Mở lại đề thi';
+    const toggleIcon = isPublished ? 'ri-lock-line' : 'ri-lock-unlock-line';
+
+    menu.innerHTML = `
+        <button type="button" class="td-menu-item" role="menuitem" data-action="edit">
+            <i class="ri-edit-line"></i><span>Sửa câu hỏi (Studio)</span>
+        </button>
+        <button type="button" class="td-menu-item" role="menuitem" data-action="publish">
+            <i class="ri-settings-4-line"></i><span>Cài đặt xuất bản</span>
+        </button>
+        <button type="button" class="td-menu-item" role="menuitem" data-action="copy-code">
+            <i class="ri-barcode-line"></i><span>Sao chép mã đề</span>
+        </button>
+        <button type="button" class="td-menu-item" role="menuitem" data-action="word">
+            <i class="ri-file-word-2-line"></i><span>Tải file Word (.docx)</span>
+        </button>
+        <button type="button" class="td-menu-item" role="menuitem" data-action="toggle">
+            <i class="${toggleIcon}"></i><span>${toggleLabel}</span>
+        </button>
+        <div class="td-menu-divider" role="separator"></div>
+        <button type="button" class="td-menu-item is-danger" role="menuitem" data-action="trash">
+            <i class="ri-delete-bin-line"></i><span>Chuyển vào thùng rác</span>
+        </button>
+    `;
+
+    menu.querySelectorAll('.td-menu-item').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const action = btn.getAttribute('data-action');
+            closeTeacherQuizMenu();
+            if (action === 'edit') editQuiz(quiz.id);
+            else if (action === 'publish') editPublishSettings(quiz.id);
+            else if (action === 'copy-code') copyQuizCode(quiz.id);
+            else if (action === 'word') exportQuizDocx(quiz.id, quiz.title || '');
+            else if (action === 'toggle') toggleQuizStatus(quiz.id, toggleAction);
+            else if (action === 'trash') handleQuizAction(quiz.id, 'trash');
+        });
+    });
+
+    menu.style.visibility = 'hidden';
+    menu.style.display = 'block';
+
+    if (trigger) {
+        const rect = trigger.getBoundingClientRect();
+        const menuWidth = menu.offsetWidth || 212;
+        const menuHeight = menu.offsetHeight || 248;
+        let left = rect.right - menuWidth;
+        if (left < 12) left = 12;
+        if (left + menuWidth > window.innerWidth - 12) {
+            left = Math.max(12, window.innerWidth - menuWidth - 12);
+        }
+        const spaceBelow = window.innerHeight - rect.bottom;
+        let top = rect.bottom + 6;
+        if (spaceBelow < menuHeight + 16 && rect.top > menuHeight + 16) {
+            top = rect.top - menuHeight - 6;
+        }
+        menu.style.left = `${Math.round(left)}px`;
+        menu.style.top = `${Math.round(top)}px`;
+        trigger.setAttribute('aria-expanded', 'true');
+    }
+
+    menu.style.visibility = 'visible';
+    activeTeacherMenuQuizId = quizId;
+    activeTeacherMenuTrigger = trigger;
+};
+
+const selectedTeacherQuizIds = new Set();
+let lastFilteredTeacherQuizIds = [];
+let lastSelectedTeacherQuizAnchor = null;
+
+function pruneSelectedTeacherQuizIds() {
+    const validIds = new Set((rawTeacherQuizzes || []).map(q => q && q.id).filter(Boolean));
+    for (const id of Array.from(selectedTeacherQuizIds)) {
+        if (!validIds.has(id)) selectedTeacherQuizIds.delete(id);
+    }
+    if (lastSelectedTeacherQuizAnchor && !validIds.has(lastSelectedTeacherQuizAnchor)) {
+        lastSelectedTeacherQuizAnchor = null;
+    }
+}
+
+function updateTeacherSelectionUI() {
+    pruneSelectedTeacherQuizIds();
+
+    document.querySelectorAll('#teacherQuizGrid .azota-quiz-card').forEach(card => {
+        const qid = card.getAttribute('data-quiz-id');
+        if (!qid) return;
+        const selected = selectedTeacherQuizIds.has(qid);
+        card.classList.toggle('is-selected', selected);
+        const cb = card.querySelector('.td-quiz-select-cb');
+        if (cb) cb.checked = selected;
+    });
+
+    document.querySelectorAll('#teacherQuizList tbody tr[data-quiz-id]').forEach(row => {
+        const qid = row.getAttribute('data-quiz-id');
+        if (!qid) return;
+        const selected = selectedTeacherQuizIds.has(qid);
+        row.classList.toggle('is-selected', selected);
+        const cb = row.querySelector('.td-quiz-select-cb');
+        if (cb) cb.checked = selected;
+    });
+
+    const visibleIds = lastFilteredTeacherQuizIds || [];
+    const visibleSelectedCount = visibleIds.filter(id => selectedTeacherQuizIds.has(id)).length;
+    const allVisibleSelected = visibleIds.length > 0 && visibleSelectedCount === visibleIds.length;
+    const someVisibleSelected = visibleSelectedCount > 0 && visibleSelectedCount < visibleIds.length;
+
+    ['teacherToolbarSelectAll', 'teacherSelectAllVisible', 'teacherSelectAllTableCheckbox'].forEach(elId => {
+        const cb = document.getElementById(elId);
+        if (cb) {
+            cb.checked = allVisibleSelected;
+            cb.indeterminate = someVisibleSelected;
+            cb.disabled = visibleIds.length === 0;
+        }
+    });
+
+    const toolbarSelectAllWrap = document.getElementById('teacherToolbarSelectAllWrap');
+    if (toolbarSelectAllWrap) {
+        toolbarSelectAllWrap.classList.toggle('is-active', visibleSelectedCount > 0);
+        toolbarSelectAllWrap.classList.toggle('is-disabled', visibleIds.length === 0);
+    }
+
+    const bar = document.getElementById('teacherBulkActionBar');
+    const countEl = document.getElementById('teacherSelectedCount');
+    if (countEl) countEl.textContent = String(selectedTeacherQuizIds.size);
+
+    if (bar) {
+        if (selectedTeacherQuizIds.size > 0) {
+            bar.style.display = 'flex';
+        } else {
+            bar.style.display = 'none';
+        }
+    }
+
+    const isTrashTab = activeQuizFilter === 'trashed';
+    const btnPublish = document.getElementById('btnBulkPublish');
+    const btnUnpublish = document.getElementById('btnBulkUnpublish');
+    const btnRestore = document.getElementById('btnBulkRestore');
+    const btnTrash = document.getElementById('btnBulkTrash');
+    const btnPermanent = document.getElementById('btnBulkPermanent');
+
+    if (btnPublish) btnPublish.style.display = (!isTrashTab && activeQuizFilter !== 'published') ? 'inline-flex' : 'none';
+    if (btnUnpublish) btnUnpublish.style.display = (!isTrashTab && activeQuizFilter !== 'unpublished') ? 'inline-flex' : 'none';
+    if (btnRestore) btnRestore.style.display = isTrashTab ? 'inline-flex' : 'none';
+    if (btnTrash) btnTrash.style.display = !isTrashTab ? 'inline-flex' : 'none';
+    if (btnPermanent) btnPermanent.style.display = 'inline-flex';
+}
+
+window.toggleTeacherQuizSelection = function(quizId, event) {
+    if (event) event.stopPropagation();
+    if (!quizId) return;
+
+    const checked = (event && event.target && typeof event.target.checked === 'boolean')
+        ? event.target.checked
+        : !selectedTeacherQuizIds.has(quizId);
+
+    const isShift = !!(event && event.shiftKey);
+    if (isShift && lastSelectedTeacherQuizAnchor && lastFilteredTeacherQuizIds.includes(lastSelectedTeacherQuizAnchor) && lastFilteredTeacherQuizIds.includes(quizId)) {
+        const start = lastFilteredTeacherQuizIds.indexOf(lastSelectedTeacherQuizAnchor);
+        const end = lastFilteredTeacherQuizIds.indexOf(quizId);
+        const [from, to] = start <= end ? [start, end] : [end, start];
+        for (let i = from; i <= to; i++) {
+            const id = lastFilteredTeacherQuizIds[i];
+            if (checked) selectedTeacherQuizIds.add(id);
+            else selectedTeacherQuizIds.delete(id);
+        }
+    } else {
+        if (checked) selectedTeacherQuizIds.add(quizId);
+        else selectedTeacherQuizIds.delete(quizId);
+    }
+
+    lastSelectedTeacherQuizAnchor = quizId;
+    updateTeacherSelectionUI();
+};
+
+window.toggleSelectAllVisibleQuizzes = function(checked) {
+    (lastFilteredTeacherQuizIds || []).forEach(id => {
+        if (checked) selectedTeacherQuizIds.add(id);
+        else selectedTeacherQuizIds.delete(id);
+    });
+    lastSelectedTeacherQuizAnchor = null;
+    updateTeacherSelectionUI();
+};
+
+window.clearTeacherQuizSelection = function() {
+    selectedTeacherQuizIds.clear();
+    lastSelectedTeacherQuizAnchor = null;
+    updateTeacherSelectionUI();
+};
+
+window.executeBulkQuizAction = async function(action) {
+    const ids = Array.from(selectedTeacherQuizIds);
+    if (ids.length === 0) return;
+
+    const count = ids.length;
+    let confirmMsg = '';
+    let loaderTitle = 'Đang xử lý hàng loạt...';
+    let successLabel = 'cập nhật';
+
+    if (action === 'trash') {
+        confirmMsg = `Bạn có chắc chắn muốn đưa ${count} đề thi đã chọn vào thùng rác?`;
+        loaderTitle = `Đang đưa ${count} đề thi vào thùng rác...`;
+        successLabel = 'đưa vào thùng rác';
+    } else if (action === 'restore') {
+        confirmMsg = `Bạn muốn khôi phục ${count} đề thi đã chọn (sẽ chuyển về trạng thái khóa)?`;
+        loaderTitle = `Đang khôi phục ${count} đề thi...`;
+        successLabel = 'khôi phục';
+    } else if (action === 'permanent') {
+        confirmMsg = `Bạn có chắc chắn muốn xóa vĩnh viễn ${count} đề thi đã chọn không? Toàn bộ câu hỏi, hình ảnh và bài nộp học sinh liên quan sẽ bị xóa và không thể khôi phục.`;
+        loaderTitle = `Đang xóa vĩnh viễn ${count} đề thi...`;
+        successLabel = 'xóa vĩnh viễn';
+    } else if (action === 'publish') {
+        confirmMsg = `Bạn muốn mở lại ${count} đề thi đã chọn cho học sinh làm bài?`;
+        loaderTitle = `Đang mở ${count} đề thi...`;
+        successLabel = 'mở';
+    } else if (action === 'unpublish') {
+        confirmMsg = `Bạn muốn tạm khóa ${count} đề thi đã chọn?`;
+        loaderTitle = `Đang khóa ${count} đề thi...`;
+        successLabel = 'khóa';
+    } else {
+        return;
+    }
+
+    if (!confirm(confirmMsg)) return;
+
+    closeTeacherQuizMenu();
+    showGlobalLoader({
+        title: loaderTitle,
+        subtitle: 'Hệ thống đang lưu thay đổi vào cơ sở dữ liệu...'
+    });
+
+    try {
+        await ensureFreshAuthToken();
+        const sendBulk = async () => fetch(`${API_BASE_URL}/api/teacher/quiz_bulk_action`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                teacher_token: authToken,
+                quiz_ids: ids,
+                action: action
+            })
+        });
+
+        let res = await sendBulk();
+        if ((res.status === 401 || res.status === 403) && typeof tryRefreshAuthToken === 'function') {
+            const refreshed = await tryRefreshAuthToken();
+            if (refreshed && getLatestAuthToken()) {
+                res = await sendBulk();
+            }
+        }
+
+        let processedCount = 0;
+        let failedCount = 0;
+
+        if (res.status === 404 || res.status === 405) {
+            for (const qid of ids) {
+                try {
+                    let singleRes;
+                    if (action === 'publish' || action === 'unpublish') {
+                        const targetStatus = action === 'publish' ? 'published' : 'unpublished';
+                        singleRes = await fetch(`${API_BASE_URL}/api/teacher/toggle_publish`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ teacher_token: authToken, quiz_id: qid, status: targetStatus })
+                        });
+                    } else {
+                        singleRes = await fetch(`${API_BASE_URL}/api/teacher/quiz_action`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ teacher_token: authToken, quiz_id: qid, action: action })
+                        });
+                    }
+                    const singleData = (await safeReadJsonResponse(singleRes)) || {};
+                    if (singleRes.ok && singleData.status === 'success') processedCount++;
+                    else failedCount++;
+                } catch (e) {
+                    failedCount++;
+                }
+            }
+        } else {
+            const data = (await safeReadJsonResponse(res)) || {};
+            if (!res.ok || data.status !== 'success') {
+                hideGlobalLoader();
+                showToast(`Lỗi: ${data.detail || data.message || 'Thao tác hàng loạt không thành công'}`, 'error');
+                return;
+            }
+            processedCount = Number(data.processed_count || 0);
+            failedCount = Array.isArray(data.failed) ? data.failed.length : 0;
+        }
+
+        hideGlobalLoader();
+        selectedTeacherQuizIds.clear();
+        lastSelectedTeacherQuizAnchor = null;
+
+        if (failedCount > 0 && processedCount > 0) {
+            showToast(`Đã ${successLabel} ${processedCount} đề thi, ${failedCount} đề không thể xử lý`, 'warning');
+        } else if (failedCount > 0 && processedCount === 0) {
+            showToast(`Không thể ${successLabel} ${failedCount} đề thi đã chọn`, 'error');
+        } else {
+            showToast(`Đã ${successLabel} ${processedCount} đề thi thành công`, 'success');
+        }
+
+        loadTeacherQuizzes();
+    } catch (err) {
+        hideGlobalLoader();
+        showToast(`Lỗi kết nối máy chủ: ${err.message || 'Không thể gửi yêu cầu'}`, 'error');
+    }
+};
+
 function setQuizFilter(filter) {
     activeQuizFilter = filter;
-    document.querySelectorAll('.azota-tab-btn').forEach(btn => {
+    closeTeacherQuizMenu();
+    selectedTeacherQuizIds.clear();
+    lastSelectedTeacherQuizAnchor = null;
+    document.querySelectorAll('#teacherDashboard .azota-tab-btn').forEach(btn => {
         if (btn.getAttribute('data-filter') === filter) btn.classList.add('active');
         else btn.classList.remove('active');
     });
@@ -4920,12 +5356,18 @@ function setQuizFilter(filter) {
 }
 
 function filterTeacherQuizzes() {
+    closeTeacherQuizMenu();
     renderFilteredQuizzes();
 }
 
 function renderFilteredQuizzes() {
     const grid = document.getElementById('teacherQuizGrid');
+    const listWrap = document.getElementById('teacherQuizList');
     if (!grid) return;
+
+    closeTeacherQuizMenu();
+    syncTeacherViewModeButtons();
+
     const searchVal = (document.getElementById('quizSearchInput')?.value || '').toLowerCase().trim();
 
     let filtered = rawTeacherQuizzes.filter(q => {
@@ -4933,7 +5375,7 @@ function renderFilteredQuizzes() {
         if (activeQuizFilter === 'published' && q.status !== 'published') return false;
         if (activeQuizFilter === 'unpublished' && q.status !== 'unpublished') return false;
         if (activeQuizFilter === 'trashed' && q.status !== 'trashed') return false;
-        if (activeQuizFilter === 'all' && q.status === 'trashed') return false; // Thùng rác chỉ xem khi bấm tab Thùng rác
+        if (activeQuizFilter === 'all' && q.status === 'trashed') return false;
 
         // Keyword search filter
         if (searchVal) {
@@ -4944,18 +5386,32 @@ function renderFilteredQuizzes() {
         return true;
     });
 
+    lastFilteredTeacherQuizIds = filtered.map(q => q.id).filter(Boolean);
+
+    const effectiveMode = getEffectiveTeacherViewMode();
+
     if (filtered.length === 0) {
-        grid.innerHTML = `
-            <div style="grid-column: 1/-1; text-align: center; padding: 48px 20px; background: white; border-radius: 12px; border: 1.5px dashed var(--azota-border);">
-                <i class="ri-inbox-line" style="font-size: 3rem; color: #94a3b8; display: block; margin-bottom: 12px;"></i>
-                <div style="font-size: 1.1rem; font-weight: 700; color: #475569;">Không tìm thấy đề thi phù hợp</div>
-                <p style="color: #94a3b8; font-size: 0.9rem; margin-top: 4px;">Hãy thử tìm từ khóa khác hoặc bấm tạo đề mới.</p>
+        const emptyHtml = `
+            <div class="td-empty-state">
+                <i class="ri-inbox-line"></i>
+                <div class="td-empty-title">Không tìm thấy đề thi phù hợp</div>
+                <p class="td-empty-desc">Hãy thử tìm từ khóa khác hoặc bấm tạo đề mới</p>
             </div>
         `;
+        if (effectiveMode === 'list' && listWrap) {
+            grid.style.display = 'none';
+            listWrap.style.display = 'block';
+            listWrap.innerHTML = emptyHtml;
+        } else {
+            if (listWrap) listWrap.style.display = 'none';
+            grid.style.display = 'grid';
+            grid.innerHTML = emptyHtml;
+        }
+        updateTeacherSelectionUI();
         return;
     }
 
-    // Cơ chế sắp xếp: Mặc định sắp xếp theo ngày sửa đổi / xuất bản mới nhất lên đầu
+    // Cơ chế sắp xếp: mặc định sắp xếp theo ngày sửa đổi / xuất bản mới nhất lên đầu
     const sortMode = document.getElementById('quizSortSelect')?.value || 'updated_desc';
     filtered.sort((a, b) => {
         if (sortMode === 'title_asc') {
@@ -4974,102 +5430,179 @@ function renderFilteredQuizzes() {
             const subsB = b.total_submissions || b.submission_count || 0;
             return subsB - subsA;
         }
-        // updated_desc (mặc định: ngày xuất bản / sửa đổi mới nhất)
         const timeA = new Date(a.updated_at || a.created_at || 0).getTime() || 0;
         const timeB = new Date(b.updated_at || b.created_at || 0).getTime() || 0;
         return timeB - timeA;
     });
 
+    lastFilteredTeacherQuizIds = filtered.map(q => q.id).filter(Boolean);
+
+    if (effectiveMode === 'list' && listWrap) {
+        grid.style.display = 'none';
+        listWrap.style.display = 'block';
+
+        const rowsHtml = filtered.map(q => {
+            const safeId = escapeHtml(q.id || '');
+            const safeTitle = escapeHtml(q.title || 'Đề thi chưa có tên');
+            const isSelected = selectedTeacherQuizIds.has(q.id);
+            const isTrashed = q.status === 'trashed';
+            const isPublished = q.status === 'published';
+            const statusHtml = isPublished
+                ? '<span class="td-status-indicator is-open"><span class="td-dot td-dot-open"></span>Đang mở</span>'
+                : (isTrashed
+                    ? '<span class="td-status-indicator is-trashed"><span class="td-dot td-dot-danger"></span>Đã xóa</span>'
+                    : '<span class="td-status-indicator is-closed"><span class="td-dot td-dot-muted"></span>Đã khóa</span>');
+            const modeText = q.mode === 'exam' ? 'Thi thử' : 'Luyện tập';
+            const timeText = q.time_limit ? `${q.time_limit} phút` : 'Tự do';
+            const subsCount = q.total_submissions ?? q.submission_count ?? 0;
+            const dateText = formatTeacherQuizDate(q.updated_at || q.created_at) || '--';
+
+            const actionsHtml = isTrashed
+                ? `
+                    <div class="td-table-actions">
+                        <button type="button" class="td-btn-card-ghost" onclick="handleQuizAction('${q.id}', 'restore')">
+                            <i class="ri-refresh-line"></i> Khôi phục
+                        </button>
+                        <button type="button" class="td-btn-card-ghost td-btn-card-danger" onclick="handleQuizAction('${q.id}', 'permanent')">
+                            <i class="ri-delete-bin-7-line"></i> Xóa hẳn
+                        </button>
+                    </div>
+                `
+                : `
+                    <div class="td-table-actions">
+                        <button type="button" class="td-btn-card-ghost" onclick="copyQuizLink('${q.id}', '', this)" title="Sao chép link làm bài">
+                            <i class="ri-link"></i> Sao chép link
+                        </button>
+                        <button type="button" class="td-btn-card-ghost" onclick="openQuizStats('${q.id}')" title="Xem thống kê điểm thi">
+                            Thống kê
+                        </button>
+                        <button type="button" class="td-btn-card-more" aria-haspopup="menu" aria-expanded="false" aria-label="Thêm thao tác" onclick="toggleTeacherQuizMenu(event, '${q.id}')">
+                            <i class="ri-more-2-fill"></i>
+                        </button>
+                    </div>
+                `;
+
+            return `
+                <tr id="row_${safeId}" data-quiz-id="${safeId}" class="${isSelected ? 'is-selected' : ''}">
+                    <td class="td-col-check">
+                        <label class="td-card-select-wrap" onclick="event.stopPropagation()">
+                            <input type="checkbox" class="td-checkbox td-quiz-select-cb" ${isSelected ? 'checked' : ''} aria-label="Chọn đề thi ${safeTitle}" onclick="toggleTeacherQuizSelection('${q.id}', event)">
+                        </label>
+                    </td>
+                    <td>
+                        <div class="td-table-title-cell">
+                            <span class="td-table-quiz-title" title="${safeTitle}">${safeTitle}</span>
+                            <button type="button" class="td-code-btn" onclick="copyQuizCode('${q.id}')" title="Nhấn để sao chép mã đề">${safeId}</button>
+                        </div>
+                    </td>
+                    <td>${statusHtml}</td>
+                    <td class="td-muted-cell">${q.question_count || 0} câu · ${timeText} · ${modeText}</td>
+                    <td class="td-col-right"><span class="quiz-meta-count" id="subs_count_list_${safeId}">${subsCount}</span></td>
+                    <td class="td-muted-cell">${dateText}</td>
+                    <td class="td-col-right">${actionsHtml}</td>
+                </tr>
+            `;
+        }).join('');
+
+        listWrap.innerHTML = `
+            <table class="td-quiz-table">
+                <thead>
+                    <tr>
+                        <th class="td-col-check">
+                            <input type="checkbox" id="teacherSelectAllTableCheckbox" class="td-checkbox" aria-label="Chọn tất cả đề thi đang hiển thị" onchange="toggleSelectAllVisibleQuizzes(this.checked)">
+                        </th>
+                        <th>Đề thi</th>
+                        <th>Trạng thái</th>
+                        <th>Cấu trúc</th>
+                        <th class="td-col-right">Lượt làm</th>
+                        <th>Cập nhật</th>
+                        <th class="td-col-right">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody>${rowsHtml}</tbody>
+            </table>
+        `;
+        updateTeacherSelectionUI();
+        return;
+    }
+
+    if (listWrap) listWrap.style.display = 'none';
+    grid.style.display = 'grid';
+
     let cardsHtml = "";
     filtered.forEach(q => {
-        let isTrashed = (q.status === 'trashed');
-        let isPublished = (q.status === 'published');
-        let statusBadge = isPublished ? '<span class="quiz-status-pill open"><i class="ri-checkbox-circle-fill"></i> Đang mở</span>' :
-                          (isTrashed ? '<span class="quiz-status-pill closed"><i class="ri-delete-bin-line"></i> Đã xóa</span>' :
-                                       '<span class="quiz-status-pill closed"><i class="ri-lock-fill"></i> Đã khóa</span>');
-        
-        let modeIcon = q.mode === 'exam' ? 'ri-file-list-3-line' : 'ri-focus-3-line';
-        let modeText = q.mode === 'exam' ? 'Thi thử' : 'Luyện tập';
-        let timeText = q.time_limit ? `${q.time_limit} phút` : 'Tự do';
-        let toggleAction = isPublished ? 'unpublished' : 'published';
-        let toggleIcon = isPublished ? '<i class="ri-lock-line"></i> Khóa' : '<i class="ri-lock-unlock-line"></i> Mở';
+        const safeId = escapeHtml(q.id || '');
+        const safeTitle = escapeHtml(q.title || 'Đề thi chưa có tên');
+        const isSelected = selectedTeacherQuizIds.has(q.id);
+        const isTrashed = (q.status === 'trashed');
+        const isPublished = (q.status === 'published');
+        const statusHtml = isPublished
+            ? '<span class="td-status-indicator is-open"><span class="td-dot td-dot-open"></span>Đang mở</span>'
+            : (isTrashed
+                ? '<span class="td-status-indicator is-trashed"><span class="td-dot td-dot-danger"></span>Đã xóa</span>'
+                : '<span class="td-status-indicator is-closed"><span class="td-dot td-dot-muted"></span>Đã khóa</span>');
 
-        let dateVal = q.updated_at || q.created_at;
-        let dateText = "";
-        if (dateVal) {
-            try {
-                const d = new Date(dateVal);
-                if (!isNaN(d.getTime())) {
-                    const pad = (n) => String(n).padStart(2, '0');
-                    dateText = `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-                }
-            } catch (e) {}
-        }
+        const modeText = q.mode === 'exam' ? 'Thi thử' : 'Luyện tập';
+        const timeText = q.time_limit ? `${q.time_limit} phút` : 'Tự do';
+        const subsCount = q.total_submissions ?? q.submission_count ?? 0;
+        const dateText = formatTeacherQuizDate(q.updated_at || q.created_at);
 
         let actionButtons = "";
         if (isTrashed) {
             actionButtons = `
-                <div class="azota-btn-row">
-                    <button class="btn-azota-sub" style="color: #059669; border-color: #a7f3d0; background: #ecfdf5;" onclick="handleQuizAction('${q.id}', 'restore')">
+                <div class="td-card-actions">
+                    <button type="button" class="td-btn-card-ghost" style="flex: 1;" onclick="handleQuizAction('${q.id}', 'restore')">
                         <i class="ri-refresh-line"></i> Khôi phục
                     </button>
-                    <button class="btn-azota-sub" style="color: #dc2626; border-color: #fecaca; background: #fef2f2;" onclick="handleQuizAction('${q.id}', 'permanent')">
+                    <button type="button" class="td-btn-card-ghost td-btn-card-danger" style="flex: 1;" onclick="handleQuizAction('${q.id}', 'permanent')">
                         <i class="ri-delete-bin-7-line"></i> Xóa vĩnh viễn
                     </button>
                 </div>
             `;
         } else {
             actionButtons = `
-                <button class="btn-azota-copy" onclick="copyQuizLink('${q.id}')">
-                    <i class="ri-file-copy-line"></i> Sao chép link làm bài
-                </button>
-                <div class="azota-btn-row">
-                    <button class="btn-azota-sub" onclick="copyQuizCode('${q.id}')" title="Sao chép mã đề">
-                        <i class="ri-barcode-line"></i> Mã đề
+                <div class="td-card-actions">
+                    <button type="button" class="td-btn-card-primary" onclick="copyQuizLink('${q.id}', '', this)">
+                        <i class="ri-link"></i> <span>Sao chép link</span>
                     </button>
-                    <button class="btn-azota-sub" onclick="editQuiz('${q.id}')" title="Chỉnh sửa câu hỏi trong Studio">
-                        <i class="ri-edit-line"></i> Sửa đề
+                    <button type="button" class="td-btn-card-ghost" onclick="openQuizStats('${q.id}')" title="Thống kê điểm thi &amp; chi tiết bài làm">
+                        Thống kê
                     </button>
-                    <button class="btn-azota-sub" onclick="editPublishSettings('${q.id}')" title="Cài đặt & sửa xuất bản đề thi">
-                        <i class="ri-settings-4-line"></i> Xuất bản
-                    </button>
-                    <button class="btn-azota-sub" onclick="exportQuizDocx('${q.id}', '${(q.title || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'")}')" title="Tải file Word (.docx)">
-                        <i class="ri-file-word-2-line"></i> Word
-                    </button>
-                    <button class="btn-azota-sub" onclick="openQuizStats('${q.id}', '${(q.title || '').replace(/'/g, "\\'")}')" title="Thống kê điểm thi & chi tiết bài làm học sinh">
-                        <i class="ri-bar-chart-box-line"></i> Thống kê
-                    </button>
-                    <button class="btn-azota-sub" onclick="toggleQuizStatus('${q.id}', '${toggleAction}')" title="Khóa/mở đề">
-                        ${toggleIcon}
-                    </button>
-                    <button class="btn-azota-sub" style="color: #dc2626;" onclick="handleQuizAction('${q.id}', 'trash')" title="Chuyển vào thùng rác">
-                        <i class="ri-delete-bin-line"></i>
+                    <button type="button" class="td-btn-card-more" aria-haspopup="menu" aria-expanded="false" aria-label="Thêm thao tác" title="Thêm thao tác" onclick="toggleTeacherQuizMenu(event, '${q.id}')">
+                        <i class="ri-more-2-fill"></i>
                     </button>
                 </div>
             `;
         }
 
         cardsHtml += `
-            <div class="azota-quiz-card" id="card_${q.id}">
-                <div class="quiz-card-head">
-                    <h3 class="quiz-card-title" title="${escapeHtml(q.title || 'Đề thi')}">${escapeHtml(q.title || 'Đề thi chưa có tên')}</h3>
-                    ${statusBadge}
+            <div class="azota-quiz-card ${isSelected ? 'is-selected' : ''}" id="card_${safeId}" data-quiz-id="${safeId}">
+                <div>
+                    <div class="quiz-card-head">
+                        <div class="td-card-head-left">
+                            <label class="td-card-select-wrap" onclick="event.stopPropagation()" title="Chọn đề thi">
+                                <input type="checkbox" class="td-checkbox td-quiz-select-cb" ${isSelected ? 'checked' : ''} aria-label="Chọn đề thi ${safeTitle}" onclick="toggleTeacherQuizSelection('${q.id}', event)">
+                            </label>
+                            <button type="button" class="td-code-btn" onclick="copyQuizCode('${q.id}')" title="Nhấn để sao chép mã đề">${safeId}</button>
+                        </div>
+                        ${statusHtml}
+                    </div>
+                    <h3 class="quiz-card-title" title="${safeTitle}">${safeTitle}</h3>
+                    <div class="quiz-card-meta">
+                        <span class="quiz-meta-item">${modeText}</span>
+                        <span class="quiz-meta-item">${q.question_count || 0} câu</span>
+                        <span class="quiz-meta-item">${timeText}</span>
+                        <span class="quiz-meta-item" title="Tổng số lượt làm bài"><span class="quiz-meta-count" id="subs_count_${safeId}">${subsCount}</span>&nbsp;lượt làm</span>
+                        ${dateText ? `<span class="quiz-meta-item" title="Ngày cập nhật">${dateText}</span>` : ''}
+                    </div>
                 </div>
-                <div class="quiz-card-meta">
-                    <span class="quiz-meta-item"><i class="${modeIcon}"></i> ${modeText}</span>
-                    <span class="quiz-meta-item"><i class="ri-hashtag"></i> ${q.question_count || 0} câu</span>
-                    <span class="quiz-meta-item"><i class="ri-time-line"></i> ${timeText}</span>
-                    <span class="quiz-meta-item" title="Tổng số lượt làm bài"><i class="ri-group-line"></i> <span style="font-weight: 600; color: #111827;" id="subs_count_${q.id}">${q.total_submissions ?? q.submission_count ?? 0}</span> lượt làm</span>
-                    ${dateText ? `<span class="quiz-meta-item" title="Ngày cập nhật / xuất bản"><i class="ri-calendar-line"></i> ${dateText}</span>` : ''}
-                </div>
-                <div class="quiz-card-actions">
-                    ${actionButtons}
-                </div>
+                ${actionButtons}
             </div>
         `;
     });
 
     grid.innerHTML = cardsHtml;
+    updateTeacherSelectionUI();
 }
 
 // ========================================================
@@ -6458,16 +6991,28 @@ function getQuizExamUrl(quizId, quizTitle = '') {
     return slug ? `${origin}/thi/${cleanId}/${slug}` : `${origin}/thi/${cleanId}`;
 }
 
-function copyQuizLink(quizId, quizTitle = '') {
+function copyQuizLink(quizId, quizTitle = '', triggerBtn = null) {
     if (!quizId) return;
     if (!quizTitle && typeof rawTeacherQuizzes !== 'undefined' && Array.isArray(rawTeacherQuizzes)) {
         const found = rawTeacherQuizzes.find(q => q && q.id === quizId);
         if (found && found.title) quizTitle = found.title;
     }
     const fullUrl = getQuizExamUrl(quizId, quizTitle);
-    navigator.clipboard.writeText(fullUrl).then(() => {
-        showToast("Đã sao chép link làm bài thi cho học sinh!", 'success');
-    }).catch(() => {
+    const markCopied = () => {
+        showToast("Đã sao chép link làm bài thi cho học sinh", 'success');
+        if (triggerBtn && triggerBtn.classList) {
+            const origHtml = triggerBtn.dataset.origHtml || triggerBtn.innerHTML;
+            triggerBtn.dataset.origHtml = origHtml;
+            triggerBtn.classList.add('is-copied');
+            triggerBtn.innerHTML = `<i class="ri-check-line"></i> <span>Đã sao chép</span>`;
+            clearTimeout(triggerBtn._copyTimer);
+            triggerBtn._copyTimer = setTimeout(() => {
+                triggerBtn.classList.remove('is-copied');
+                triggerBtn.innerHTML = origHtml;
+            }, 1500);
+        }
+    };
+    navigator.clipboard.writeText(fullUrl).then(markCopied).catch(() => {
         prompt("Sao chép link làm bài thi:", fullUrl);
     });
 }
@@ -6748,7 +7293,7 @@ async function openQuizStats(quizId, quizTitle, forceRefresh = false) {
     }
     
     const subTitleEl = document.getElementById('quizStatsSubtitle');
-    if (subTitleEl) subTitleEl.innerHTML = `<i class="ri-file-list-3-line"></i> Mã đề: ${quizId}`;
+    if (subTitleEl) subTitleEl.innerHTML = `Mã đề <span class="td-code-inline">${escapeHtml(quizId)}</span>`;
     
     // Hiển thị trạng thái đang tải
     const loadingArea = document.getElementById('quizStatsLoading');
@@ -6830,7 +7375,7 @@ async function openQuizStats(quizId, quizTitle, forceRefresh = false) {
         // Cập nhật thời điểm tải mới nhất
         const timeEl = document.getElementById('quizStatsUpdatedTime');
         const nowStr = new Date().toLocaleTimeString('vi-VN');
-        if (timeEl) timeEl.innerHTML = `<i class="ri-time-line"></i> Cập nhật lúc: ${nowStr}`;
+        if (timeEl) timeEl.textContent = `Cập nhật lúc ${nowStr}`;
         
         // Cập nhật các thẻ KPI tổng quan
         const kpiSubs = document.getElementById('kpiTotalSubs');
@@ -6851,6 +7396,8 @@ async function openQuizStats(quizId, quizTitle, forceRefresh = false) {
                 targetQuiz.submission_count = data.total_submissions || 0;
                 const elCount = document.getElementById(`subs_count_${quizId}`);
                 if (elCount) elCount.innerText = targetQuiz.total_submissions;
+                const elListCount = document.getElementById(`subs_count_list_${quizId}`);
+                if (elListCount) elListCount.innerText = targetQuiz.total_submissions;
             }
         }
         
@@ -6868,52 +7415,46 @@ async function openQuizStats(quizId, quizTitle, forceRefresh = false) {
             const st = data.settings || {};
             const chips = [];
             
-            // Chế độ & Thời gian
-            chips.push(`<span class="badge" style="background:#eff6ff; color:#1d4ed8; padding:3px 9px; border-radius:6px; font-weight:700; font-size:0.8rem; border:1px solid #dbeafe;"><i class="ri-dashboard-line"></i> ${data.mode === 'practice' ? 'Luyện tập' : 'Phòng thi'}</span>`);
+            chips.push(`<span class="td-meta-chip">${data.mode === 'practice' ? 'Luyện tập' : 'Phòng thi'}</span>`);
             if (data.time_limit && data.time_limit > 0) {
-                chips.push(`<span class="badge" style="background:#f0fdf4; color:#15803d; padding:3px 9px; border-radius:6px; font-weight:700; font-size:0.8rem; border:1px solid #bbf7d0;"><i class="ri-timer-line"></i> ${data.time_limit} phút</span>`);
+                chips.push(`<span class="td-meta-chip">${data.time_limit} phút</span>`);
             } else {
-                chips.push(`<span class="badge" style="background:#f1f5f9; color:#475569; padding:3px 9px; border-radius:6px; font-weight:700; font-size:0.8rem; border:1px solid #e2e8f0;"><i class="ri-timer-line"></i> Tự do giờ</span>`);
+                chips.push(`<span class="td-meta-chip">Thời gian tự do</span>`);
             }
             
-            // Thông tin thí sinh bắt buộc
             let reqs = ['họ tên'];
             if (st.req_class) reqs.push('lớp');
             if (st.req_school) reqs.push('trường');
             if (st.req_sbd) reqs.push('SBD');
-            chips.push(`<span class="badge" style="background:#fef3c7; color:#b45309; padding:3px 9px; border-radius:6px; font-weight:700; font-size:0.8rem; border:1px solid #fde68a;"><i class="ri-id-card-line"></i> Thu thập: ${reqs.join(', ')}</span>`);
+            chips.push(`<span class="td-meta-chip">Thu thập: ${reqs.join(', ')}</span>`);
             
-            // Xem điểm
             if (st.show_score === 'never') {
-                chips.push(`<span class="badge" style="background:#fee2e2; color:#b91c1c; padding:3px 9px; border-radius:6px; font-weight:700; font-size:0.8rem; border:1px solid #fecaca;"><i class="ri-eye-off-line"></i> Bảo mật điểm</span>`);
+                chips.push(`<span class="td-meta-chip td-meta-chip-warn">Bảo mật điểm</span>`);
             } else if (st.show_score === 'after_closed') {
-                chips.push(`<span class="badge" style="background:#e0e7ff; color:#4338ca; padding:3px 9px; border-radius:6px; font-weight:700; font-size:0.8rem; border:1px solid #c7d2fe;"><i class="ri-time-line"></i> Điểm mở khi hết giờ</span>`);
+                chips.push(`<span class="td-meta-chip">Điểm mở khi hết giờ</span>`);
             } else {
-                chips.push(`<span class="badge" style="background:#ecfdf5; color:#047857; padding:3px 9px; border-radius:6px; font-weight:700; font-size:0.8rem; border:1px solid #a7f3d0;"><i class="ri-check-line"></i> Xem điểm ngay</span>`);
+                chips.push(`<span class="td-meta-chip">Xem điểm ngay</span>`);
             }
             
-            // Xem đáp án
             if (st.show_answers === 'never') {
-                chips.push(`<span class="badge" style="background:#fee2e2; color:#b91c1c; padding:3px 9px; border-radius:6px; font-weight:700; font-size:0.8rem; border:1px solid #fecaca;"><i class="ri-lock-line"></i> Khóa đáp án</span>`);
+                chips.push(`<span class="td-meta-chip td-meta-chip-warn">Khóa đáp án</span>`);
             } else if (st.show_answers === 'after_closed' || st.show_answers === 'after_all') {
-                chips.push(`<span class="badge" style="background:#e0e7ff; color:#4338ca; padding:3px 9px; border-radius:6px; font-weight:700; font-size:0.8rem; border:1px solid #c7d2fe;"><i class="ri-calendar-check-line"></i> Đáp án mở khi hết giờ</span>`);
+                chips.push(`<span class="td-meta-chip">Đáp án mở khi hết giờ</span>`);
             }
             
-            // Giám sát
             if (st.detect_tab) {
-                chips.push(`<span class="badge" style="background:#fff1f2; color:#be123c; padding:3px 9px; border-radius:6px; font-weight:700; font-size:0.8rem; border:1px solid #fecdd3;"><i class="ri-alarm-warning-line"></i> Giám sát rời tab (tối đa ${st.max_tab_violations || 3} lần)</span>`);
+                chips.push(`<span class="td-meta-chip td-meta-chip-warn">Giám sát rời tab (tối đa ${st.max_tab_violations || 3} lần)</span>`);
             }
             if (st.leaderboard === false) {
-                chips.push(`<span class="badge" style="background:#f1f5f9; color:#64748b; padding:3px 9px; border-radius:6px; font-weight:700; font-size:0.8rem; border:1px solid #cbd5e1;"><i class="ri-trophy-line"></i> Tắt BXH</span>`);
+                chips.push(`<span class="td-meta-chip">Tắt BXH</span>`);
             }
             
             chipsEl.innerHTML = chips.join('');
             bannerEl.style.display = 'block';
             
-            // Lời dặn của giáo viên
             if (data.description && data.description.trim()) {
                 if (descText) descText.textContent = data.description.trim();
-                if (descRow) descRow.style.display = 'block';
+                if (descRow) descRow.style.display = 'flex';
             } else if (descRow) {
                 descRow.style.display = 'none';
             }
@@ -6988,8 +7529,12 @@ function closeQuizStats() {
         history.pushState({ page: 'teacher' }, '', '/giao-vien');
     }
     const grid = document.getElementById('teacherQuizGrid');
-    if (!grid || !grid.children || grid.children.length === 0) {
+    const listWrap = document.getElementById('teacherQuizList');
+    const hasRows = (grid && grid.children && grid.children.length > 0) || (listWrap && listWrap.children && listWrap.children.length > 0);
+    if (!hasRows) {
         loadTeacherQuizzes();
+    } else {
+        renderFilteredQuizzes();
     }
 }
 
@@ -7066,49 +7611,47 @@ function filterStatsStudentsTable() {
     tbody.innerHTML = filtered.map((s, index) => {
         const origIndex = students.indexOf(s);
         const timeStr = (s.time_elapsed && s.time_elapsed > 0) ? formatTime(s.time_elapsed) : '--';
-        const scoreBadge = `<span style="display: inline-block; padding: 4px 10px; border-radius: 8px; font-weight: 800; font-size: 1.05rem; background: #ecfdf5; color: #059669; border: 1px solid #a7f3d0;">${s.scaled_score}đ</span>`;
+        const scoreVal = `<span class="td-score-val">${s.scaled_score}đ</span>`;
         const sMaxScore = (s.max_score && Number(s.max_score) > 0) ? Number(s.max_score) : s.total_questions;
         const correctStr = (sMaxScore && Number(sMaxScore) !== Number(s.total_questions))
-            ? `<span style="font-weight: 700; color: #1e293b;">${s.raw_score} / ${sMaxScore}đ</span> <span style="font-size:0.78rem; color:#64748b;">(${s.total_questions} câu)</span>`
-            : `<span style="font-weight: 700; color: #1e293b;">${s.raw_score} / ${s.total_questions}</span>`;
+            ? `<span style="font-weight: 500;">${s.raw_score}/${sMaxScore}đ</span> <span class="td-muted-cell">(${s.total_questions} câu)</span>`
+            : `<span>${s.raw_score}/${s.total_questions}</span>`;
         const dateStr = s.submitted_at || '--';
-        const sbdVal = s.sbd ? `<span style="font-family: monospace; font-weight: 700; background: #f1f5f9; padding: 2px 7px; border-radius: 4px; color: #0f172a; border: 1px solid #e2e8f0;">${escapeHtml(s.sbd)}</span>` : '<span style="color:#94a3b8;">--</span>';
-        const classVal = s.class_name ? `<span style="display:inline-block; font-weight:700; padding:2px 8px; border-radius:6px; background:#eff6ff; color:#1d4ed8; border:1px solid #dbeafe; font-size:0.85rem;">${escapeHtml(s.class_name)}</span>` : '<span style="color:#94a3b8;">--</span>';
-        const schoolVal = s.school_name ? `<span style="font-size:0.85rem; color:#475569;" title="${escapeHtml(s.school_name)}">${escapeHtml(s.school_name)}</span>` : '<span style="color:#94a3b8;">--</span>';
+        const sbdVal = s.sbd ? `<span class="td-code-inline">${escapeHtml(s.sbd)}</span>` : '<span class="td-muted-cell">--</span>';
+        const classVal = s.class_name ? `<span>${escapeHtml(s.class_name)}</span>` : '<span class="td-muted-cell">--</span>';
+        const schoolVal = s.school_name ? `<span class="td-muted-cell" title="${escapeHtml(s.school_name)}">${escapeHtml(s.school_name)}</span>` : '<span class="td-muted-cell">--</span>';
+        const guestTag = s.is_guest
+            ? `<span class="td-inline-tag td-inline-tag-warn" title="Thí sinh tự do (tự động xóa sau 24h)">Tự do (24h)</span>`
+            : '';
+        const tabTag = ((s.tab_switch_count && s.tab_switch_count > 0) || (s.cheat_flags && s.cheat_flags.length > 0))
+            ? `<span class="td-inline-tag td-inline-tag-danger" title="Ghi nhận rời màn hình thi ${s.tab_switch_count || 1} lần">Rời tab ${s.tab_switch_count || 1} lần</span>`
+            : '';
         
         return `
-            <tr style="border-bottom: 1px solid var(--border); cursor: pointer; transition: background 0.15s;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'" onclick="showStudentStatsDetail(${origIndex})">
-                <td style="padding: 12px 8px; text-align: center; font-weight: 700; color: var(--text-muted);">${index + 1}</td>
-                <td style="padding: 12px 10px; text-align: center;">${sbdVal}</td>
-                <td style="padding: 12px; font-weight: 700; color: var(--text-dark);">
-                    <div style="display: flex; align-items: center; gap: 8px;">
-                        <div style="width: 32px; height: 32px; border-radius: 50%; background: #e0f2fe; color: #0284c7; display: flex; align-items: center; justify-content: center; font-size: 0.85rem; font-weight: 700; flex-shrink: 0;">
-                            ${(s.student_name || 'H').charAt(0).toUpperCase()}
-                        </div>
+            <tr class="td-clickable-row" onclick="showStudentStatsDetail(${origIndex})">
+                <td class="td-col-center td-muted-cell">${index + 1}</td>
+                <td class="td-col-center">${sbdVal}</td>
+                <td>
+                    <div class="td-student-cell">
+                        <div class="td-avatar-sm">${escapeHtml((s.student_name || 'H').charAt(0).toUpperCase())}</div>
                         <div>
-                            <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
-                                <span>${escapeHtml(s.student_name)}</span>
-                                ${s.is_guest 
-                                    ? `<span style="font-size: 0.72rem; font-weight: 600; background: #fef3c7; color: #b45309; padding: 2px 7px; border-radius: 6px; border: 1px solid #fde68a;" title="Thí sinh tự do (Tự động xóa sau 24h)"><i class="ri-time-line"></i> Tự do (24h)</span>` 
-                                    : `<span style="font-size: 0.72rem; font-weight: 600; background: #ecfdf5; color: #047857; padding: 2px 7px; border-radius: 6px; border: 1px solid #a7f3d0;" title="Học sinh có tài khoản chính thức"><i class="ri-shield-user-line"></i> Chính thức</span>`}
-                                ${((s.tab_switch_count && s.tab_switch_count > 0) || (s.cheat_flags && s.cheat_flags.length > 0))
-                                    ? `<span style="font-size: 0.72rem; font-weight: 700; background: #fee2e2; color: #b91c1c; padding: 2px 7px; border-radius: 6px; border: 1px solid #fca5a5;" title="Ghi nhận rời màn hình thi ${s.tab_switch_count || 1} lần"><i class="ri-alarm-warning-fill"></i> Rời tab ${s.tab_switch_count || 1} lần</span>`
-                                    : ''}
+                            <div class="td-student-name-row">
+                                <span class="td-student-name">${escapeHtml(s.student_name)}</span>
+                                ${guestTag}
+                                ${tabTag}
                             </div>
-                            <div style="font-size: 0.78rem; font-weight: normal; color: var(--text-muted); margin-top: 2px;">
-                                <i class="ri-calendar-line"></i> ${dateStr}
-                            </div>
+                            <div class="td-student-date">${escapeHtml(dateStr)}</div>
                         </div>
                     </div>
                 </td>
-                <td style="padding: 12px 10px; text-align: center;">${classVal}</td>
-                <td style="padding: 12px 10px;">${schoolVal}</td>
-                <td style="padding: 12px 10px; text-align: center;">${scoreBadge}</td>
-                <td style="padding: 12px 10px; text-align: center;">${correctStr}</td>
-                <td style="padding: 12px 10px; text-align: center; color: #475569; font-weight: 600;">${timeStr}</td>
-                <td style="padding: 12px 8px; text-align: center;" onclick="event.stopPropagation()">
-                    <button class="btn-outline" style="padding: 5px 12px; border-radius: 6px; font-size: 0.82rem; font-weight: 600; color: var(--primary); border-color: #cbd5e1;" onclick="showStudentStatsDetail(${origIndex})">
-                        <i class="ri-eye-line"></i> Chi tiết
+                <td class="td-col-center">${classVal}</td>
+                <td>${schoolVal}</td>
+                <td class="td-col-right">${scoreVal}</td>
+                <td class="td-col-center td-muted-cell">${correctStr}</td>
+                <td class="td-col-right td-col-time td-muted-cell">${timeStr}</td>
+                <td class="td-col-center" onclick="event.stopPropagation()">
+                    <button type="button" class="td-btn-card-ghost" style="height: 32px; padding: 0 12px;" onclick="showStudentStatsDetail(${origIndex})">
+                        Chi tiết
                     </button>
                 </td>
             </tr>
@@ -7165,97 +7708,102 @@ function renderStatsAnalyticsTab() {
     const data = currentStatsData;
     if (data.total_submissions === 0) {
         container.innerHTML = `
-            <div style="text-align: center; padding: 40px 20px; color: var(--text-muted);">
-                <i class="ri-bar-chart-2-line" style="font-size: 2.5rem; color: #cbd5e1;"></i>
-                <h4 style="margin: 10px 0; color: var(--text-dark);">Chưa có dữ liệu phổ điểm</h4>
-                <p>Cần ít nhất 1 bài nộp để tổng hợp biểu đồ phổ điểm và phân tích câu hỏi khó.</p>
+            <div class="td-empty-state">
+                <i class="ri-bar-chart-2-line"></i>
+                <div class="td-empty-title">Chưa có dữ liệu phổ điểm</div>
+                <p class="td-empty-desc">Cần ít nhất 1 bài nộp để tổng hợp biểu đồ phổ điểm và phân tích câu hỏi khó</p>
             </div>
         `;
         return;
     }
     
-    // 1. Phổ điểm
-    let bandsHtml = "";
+    // 1. Biểu đồ phổ điểm cột đứng
     const bands = data.score_bands || {};
-    const maxBandVal = Math.max(...Object.values(bands), 1);
-    
-    for (const [band, count] of Object.entries(bands)) {
+    const bandEntries = Object.entries(bands);
+    const maxBandVal = Math.max(...bandEntries.map(([, c]) => Number(c) || 0), 1);
+
+    const colsHtml = bandEntries.map(([band, rawCount]) => {
+        const count = Number(rawCount) || 0;
         const pct = Math.round((count / data.total_submissions) * 100);
-        const barWidth = Math.round((count / maxBandVal) * 100);
-        bandsHtml += `
-            <div style="margin-bottom: 12px;">
-                <div style="display:flex; justify-content:space-between; font-size:0.88rem; margin-bottom:4px;">
-                    <span style="font-weight: 600; color: #334155;">Thang điểm <b>${band}</b></span>
-                    <span style="color: #64748b;"><b>${count}</b> học sinh (${pct}%)</span>
+        const heightPct = count > 0 ? Math.max(Math.round((count / maxBandVal) * 100), 4) : 0;
+        const isPeak = count > 0 && count === maxBandVal;
+        const title = `Thang ${band}: ${count} học sinh (${pct}%)`;
+        return `
+            <div class="td-dist-col" title="${escapeHtml(title)}">
+                <span class="td-dist-val">${count}</span>
+                <div class="td-dist-bar ${isPeak ? 'is-peak' : ''}" style="height: ${heightPct}%;"></div>
+            </div>
+        `;
+    }).join('');
+
+    const labelsHtml = bandEntries.map(([band]) => `<span class="td-dist-label">${escapeHtml(band)}</span>`).join('');
+    
+    // 2. Top câu hỏi học sinh hay làm sai nhất
+    let hardestInnerHtml = '';
+    if (data.hardest_questions && data.hardest_questions.length > 0) {
+        hardestInnerHtml = `<div class="td-hardest-list">` + data.hardest_questions.map(hq => {
+            const rate = Math.max(0, Math.min(100, Number(hq.accuracy_rate) || 0));
+            return `
+                <div class="td-hardest-item">
+                    <div class="td-hardest-head">
+                        <span class="td-hardest-qnum">Câu ${hq.question_index}</span>
+                        <span class="td-hardest-rate">Đúng ${rate}% (${hq.correct_count}/${data.total_submissions})</span>
+                    </div>
+                    <div class="td-progress-track">
+                        <div class="td-progress-fill" style="width: ${rate}%;"></div>
+                    </div>
+                    <div class="td-hardest-preview">${escapeHtml(hq.question_preview || '')}</div>
                 </div>
-                <div style="background:#e2e8f0; border-radius:6px; height:14px; overflow:hidden;">
-                    <div style="background: linear-gradient(90deg, #1976d2 0%, #3b82f6 100%); height:100%; width:${barWidth}%; border-radius:6px; transition:width 0.5s;"></div>
+            `;
+        }).join('') + `</div>`;
+    } else {
+        hardestInnerHtml = `<p class="td-empty-desc">Chưa ghi nhận câu hỏi nào có tỷ lệ sai nổi bật</p>`;
+    }
+    
+    // 3. Tỷ lệ đúng toàn bộ đề thi
+    let allQStatsHtml = '';
+    if (data.question_stats && data.question_stats.length > 0) {
+        const cells = data.question_stats.map(qs => {
+            const rate = Number(qs.accuracy_rate) || 0;
+            const dotClass = rate >= 70 ? 'td-dot-open' : (rate >= 40 ? 'td-dot-warn' : 'td-dot-danger');
+            return `
+                <div class="td-qmap-cell">
+                    <div class="td-qmap-top">
+                        <span>Câu ${qs.question_index}</span>
+                        <span class="td-dot ${dotClass}"></span>
+                    </div>
+                    <div class="td-qmap-val">${rate}%</div>
                 </div>
+            `;
+        }).join('');
+        allQStatsHtml = `
+            <div class="td-analytics-card td-analytics-full">
+                <h4 class="td-card-heading">
+                    <span>Tỷ lệ đúng theo từng câu</span>
+                    <span class="td-card-heading-meta">${data.question_stats.length} câu</span>
+                </h4>
+                <div class="td-qmap-grid">${cells}</div>
             </div>
         `;
     }
     
-    // 2. Các câu hỏi học sinh hay làm sai nhất
-    let hardestHtml = "";
-    if (data.hardest_questions && data.hardest_questions.length > 0) {
-        hardestHtml = `
-            <div style="margin-top: 24px;">
-                <h4 style="color: #b91c1c; margin-bottom: 12px; display: flex; align-items: center; gap: 8px;">
-                    <i class="ri-alarm-warning-line"></i> Top câu hỏi học sinh hay làm sai nhất:
-                </h4>
-                <div style="display:flex; flex-direction:column; gap:10px;">
-        `;
-        data.hardest_questions.forEach(hq => {
-            hardestHtml += `
-                <div style="background:#fef2f2; border-left:4px solid #ef4444; padding:12px 14px; border-radius:8px; font-size:0.9rem;">
-                    <div style="display:flex; justify-content:space-between; align-items: center; margin-bottom:6px; flex-wrap: wrap; gap: 6px;">
-                        <span style="font-weight: 800; color: #991b1b; font-size: 0.95rem;">Câu ${hq.question_index}</span>
-                        <span style="color:#dc2626; font-weight:700; background: #fee2e2; padding: 2px 8px; border-radius: 6px;">
-                            Tỷ lệ làm đúng: ${hq.accuracy_rate}% (${hq.correct_count}/${data.total_submissions})
-                        </span>
-                    </div>
-                    <div style="color:#334155; line-height: 1.4;">${escapeHtml(hq.question_preview)}</div>
-                </div>
-            `;
-        });
-        hardestHtml += `</div></div>`;
-    }
-    
-    // 3. Toàn bộ câu hỏi
-    let allQStatsHtml = "";
-    if (data.question_stats && data.question_stats.length > 0) {
-        allQStatsHtml = `
-            <div style="margin-top: 24px;">
-                <h4 style="color: #1e293b; margin-bottom: 12px; display: flex; align-items: center; gap: 8px;">
-                    <i class="ri-list-check-2"></i> Thống kê tỷ lệ đúng toàn bộ đề thi:
-                </h4>
-                <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px;">
-        `;
-        data.question_stats.forEach(qs => {
-            const isGood = qs.accuracy_rate >= 70;
-            const isMed = qs.accuracy_rate >= 40 && qs.accuracy_rate < 70;
-            const bg = isGood ? '#f0fdf4' : (isMed ? '#fefce8' : '#fef2f2');
-            const border = isGood ? '#bbf7d0' : (isMed ? '#fef08a' : '#fecaca');
-            const color = isGood ? '#15803d' : (isMed ? '#a16207' : '#b91c1c');
-            
-            allQStatsHtml += `
-                <div style="background: ${bg}; border: 1px solid ${border}; border-radius: 8px; padding: 8px; text-align: center;">
-                    <div style="font-weight: 700; font-size: 0.85rem; color: #1e293b;">Câu ${qs.question_index}</div>
-                    <div style="font-weight: 800; font-size: 0.95rem; color: ${color}; margin-top: 2px;">${qs.accuracy_rate}%</div>
-                </div>
-            `;
-        });
-        allQStatsHtml += `</div></div>`;
-    }
-    
     container.innerHTML = `
-        <div style="background:#ffffff; border:1px solid var(--border); padding:20px; border-radius:12px; margin-bottom:20px;">
-            <h4 style="margin-top:0; margin-bottom:16px; color:var(--text-dark); display: flex; align-items: center; gap: 8px;">
-                <i class="ri-line-chart-line" style="color: var(--primary);"></i> Phân bố phổ điểm số (thang 10)
-            </h4>
-            ${bandsHtml}
+        <div class="td-analytics-grid">
+            <div class="td-analytics-card">
+                <h4 class="td-card-heading">
+                    <span>Phổ điểm thang 10</span>
+                    <span class="td-card-heading-meta">${data.total_submissions} bài nộp</span>
+                </h4>
+                <div class="td-dist-chart-scroll">
+                    <div class="td-dist-chart">${colsHtml}</div>
+                    <div class="td-dist-labels">${labelsHtml}</div>
+                </div>
+            </div>
+            <div class="td-analytics-card">
+                <h4 class="td-card-heading">Top câu dễ sai nhất</h4>
+                ${hardestInnerHtml}
+            </div>
         </div>
-        ${hardestHtml}
         ${allQStatsHtml}
     `;
     
@@ -8639,8 +9187,10 @@ function backToDashboard() {
     document.getElementById('btnAICheck').style.display = 'none';
     document.getElementById('aiFeedbackBox').style.display = 'none';
     document.getElementById('backDashboardBtn').style.display = 'none';
-    document.getElementById('creationHub').style.display = 'flex';
+    document.getElementById('creationHub').style.display = 'none';
     document.getElementById('teacherDashboard').style.display = 'block';
+    document.getElementById('navTabDashboard')?.classList.add('active');
+    document.getElementById('navTabCreate')?.classList.remove('active');
     loadTeacherQuizzes();
 }
 
