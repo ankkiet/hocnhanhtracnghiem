@@ -4546,6 +4546,7 @@ async function startStudentQuiz(isResume = false) {
     updateStudentNameDisplay(studentName);
     document.body.classList.add('minimal-mode');
     document.body.classList.remove('quiz-completed');
+    window.allowExamExitWithoutPrompt = false;
     toggleMobileNavSheet(false);
     const mobileBar = document.getElementById('azotaMobileExamBar');
     if (mobileBar) {
@@ -4717,6 +4718,7 @@ async function fetchLatestDataAndRestart(mode) {
         resetSubmissionReviewUI();
         document.body.classList.add('minimal-mode');
         document.body.classList.remove('quiz-completed');
+        window.allowExamExitWithoutPrompt = false;
         toggleMobileNavSheet(false);
         
         switchMode(mode, false);
@@ -12439,6 +12441,11 @@ function switchMode(mode, isResuming = false) {
     document.getElementById('btnPractice').className = mode === 'practice' ? 'btn-outline active' : 'btn-outline';
     document.getElementById('btnExam').className = mode === 'exam' ? 'btn-outline active' : 'btn-outline';
     document.getElementById('btnShuffle').style.display = mode === 'edit' ? 'none' : 'inline-block';
+    const exitMinimalBtn = document.getElementById('exitMinimalBtn');
+    if (exitMinimalBtn) {
+        const isLockedExam = mode === 'exam' && !document.body.classList.contains('quiz-completed');
+        exitMinimalBtn.setAttribute('title', isLockedExam ? 'Nộp bài để thoát phòng thi' : 'Thoát phòng thi');
+    }
     
     // Dọn dẹp các thành phần sau nộp bài và timer khi chuyển chế độ hoặc làm lại bài
     resetSubmissionReviewUI();
@@ -15048,12 +15055,17 @@ function showExamSubmitConfirmModal(options) {
     if (!modal) return false;
 
     const titleEl = document.getElementById('examSubmitConfirmTitle');
+    const subEl = modal.querySelector('.exam-submit-modal-sub');
     const container = document.getElementById('examSubmitStatsContainer');
     const promptEl = document.getElementById('examSubmitConfirmPromptText');
     const confirmBtn = document.getElementById('btnConfirmSubmitExamFinal');
 
     if (titleEl) {
         titleEl.textContent = options.title || "Xác nhận nộp bài thi";
+    }
+
+    if (subEl) {
+        subEl.textContent = options.subtitle || "Vui lòng kiểm tra lại tiến độ làm bài trước khi nộp";
     }
 
     if (promptEl) {
@@ -15112,62 +15124,90 @@ window.showExamSubmitConfirmModal = showExamSubmitConfirmModal;
 window.closeExamSubmitModal = closeExamSubmitModal;
 window.confirmAndExecuteSubmit = confirmAndExecuteSubmit;
 
+function buildExamSubmitSummaryItems() {
+    const unansweredList = [];
+    const partialTfList = [];
+    const flaggedList = [];
+    if (Array.isArray(currentData)) {
+        currentData.forEach((q, idx) => {
+            const qNum = idx + 1;
+            if (flaggedQuestions && flaggedQuestions[idx]) {
+                flaggedList.push(qNum);
+            }
+            if (!isExamQuestionAnswered(idx)) {
+                const qType = getRealQuestionType(q);
+                const ansVal = quizProgress && quizProgress.answers ? quizProgress.answers[idx] : undefined;
+                if (qType === 'true_false' && ansVal && typeof ansVal === 'object') {
+                    const pickedCount = Object.keys(ansVal).filter(k => ansVal[k] === true || ansVal[k] === false).length;
+                    if (pickedCount > 0) {
+                        partialTfList.push(qNum);
+                        return;
+                    }
+                }
+                unansweredList.push(qNum);
+            }
+        });
+    }
+
+    const formatNumList = (arr) => arr.length <= 10 ? arr.join(', ') : `${arr.slice(0, 10).join(', ')}... (+${arr.length - 10} câu)`;
+    const items = [];
+    const confirmParts = [];
+    if (unansweredList.length > 0) {
+        items.push({
+            type: 'warning',
+            icon: 'ri-alert-fill',
+            html: `<b>Còn ${unansweredList.length} câu chưa làm:</b> (Câu: ${escapeHtml(formatNumList(unansweredList))})`
+        });
+        confirmParts.push(`⚠️ Còn ${unansweredList.length} câu chưa làm (Câu: ${formatNumList(unansweredList)})`);
+    }
+    if (partialTfList.length > 0) {
+        items.push({
+            type: 'alert',
+            icon: 'ri-checkbox-multiple-blank-line',
+            html: `<b>Còn ${partialTfList.length} câu đúng/sai chưa chọn đủ 4 ý:</b> (Câu: ${escapeHtml(formatNumList(partialTfList))})`
+        });
+        confirmParts.push(`⚠️ Còn ${partialTfList.length} câu đúng/sai chưa chọn đủ 4 ý (câu: ${formatNumList(partialTfList)})`);
+    }
+    if (flaggedList.length > 0) {
+        items.push({
+            type: 'info',
+            icon: 'ri-flag-fill',
+            html: `<b>Đang đánh dấu phân vân ${flaggedList.length} câu:</b> (Câu: ${escapeHtml(formatNumList(flaggedList))})`
+        });
+        confirmParts.push(`🚩 Đang đánh dấu phân vân ${flaggedList.length} câu (Câu: ${formatNumList(flaggedList)})`);
+    }
+    if (items.length === 0 && Array.isArray(currentData) && currentData.length > 0) {
+        items.push({
+            type: 'success',
+            icon: 'ri-checkbox-circle-fill',
+            html: `<b>Tuyệt vời!</b> Bạn đã hoàn thành toàn bộ <b>${currentData.length}/${currentData.length}</b> câu hỏi.`
+        });
+    }
+
+    return { items, confirmParts, unansweredList, partialTfList, flaggedList };
+}
+
+function restoreExamSecurityAfterSubmitFailure() {
+    if (shouldActivateExamSecurity(currentMode) && document.body.classList.contains('minimal-mode') && !document.body.classList.contains('quiz-completed')) {
+        window.examAntiCheatActive = true;
+        requestExamFullscreenIfNeeded(currentMode);
+    }
+    if (!document.body.classList.contains('quiz-completed') && !window._examTimerPausedForAuthLogin) {
+        const hasTimeLeft = currentTimeLimit <= 0
+            || !quizProgress
+            || !quizProgress.startedAt
+            || ((currentTimeLimit * 60) - Math.floor((Date.now() - quizProgress.startedAt) / 1000)) > 0;
+        if (hasTimeLeft && typeof startTimer === 'function') {
+            startTimer(currentTimeLimit);
+        }
+    }
+}
+
 // --- HÀM NỘP BÀI THI & CHẤM ĐIỂM HOÀN CHỈNH (CHO CẢ LUYỆN TẬP VÀ THI THỬ) ---
 async function submitExam(isReview = false, forceSubmit = false) {
     if (!isReview && !forceSubmit && Array.isArray(currentData) && currentData.length > 0) {
         if (currentMode === 'exam') {
-            const unansweredList = [];
-            const partialTfList = [];
-            const flaggedList = [];
-            currentData.forEach((q, idx) => {
-                const qNum = idx + 1;
-                if (flaggedQuestions && flaggedQuestions[idx]) {
-                    flaggedList.push(qNum);
-                }
-                if (!isExamQuestionAnswered(idx)) {
-                    const qType = getRealQuestionType(q);
-                    const ansVal = quizProgress && quizProgress.answers ? quizProgress.answers[idx] : undefined;
-                    if (qType === 'true_false' && ansVal && typeof ansVal === 'object') {
-                        const pickedCount = Object.keys(ansVal).filter(k => ansVal[k] === true || ansVal[k] === false).length;
-                        if (pickedCount > 0) {
-                            partialTfList.push(qNum);
-                            return;
-                        }
-                    }
-                    unansweredList.push(qNum);
-                }
-            });
-
-            const formatNumList = (arr) => arr.length <= 10 ? arr.join(', ') : `${arr.slice(0, 10).join(', ')}... (+${arr.length - 10} câu)`;
-            const items = [];
-            if (unansweredList.length > 0) {
-                items.push({
-                    type: 'warning',
-                    icon: 'ri-alert-fill',
-                    html: `<b>Còn ${unansweredList.length} câu chưa làm:</b> (Câu: ${escapeHtml(formatNumList(unansweredList))})`
-                });
-            }
-            if (partialTfList.length > 0) {
-                items.push({
-                    type: 'alert',
-                    icon: 'ri-checkbox-multiple-blank-line',
-                    html: `<b>Còn ${partialTfList.length} câu đúng/sai chưa chọn đủ 4 ý:</b> (Câu: ${escapeHtml(formatNumList(partialTfList))})`
-                });
-            }
-            if (flaggedList.length > 0) {
-                items.push({
-                    type: 'info',
-                    icon: 'ri-flag-fill',
-                    html: `<b>Đang đánh dấu phân vân ${flaggedList.length} câu:</b> (Câu: ${escapeHtml(formatNumList(flaggedList))})`
-                });
-            }
-            if (items.length === 0) {
-                items.push({
-                    type: 'success',
-                    icon: 'ri-checkbox-circle-fill',
-                    html: `<b>Tuyệt vời!</b> Bạn đã hoàn thành toàn bộ <b>${currentData.length}/${currentData.length}</b> câu hỏi.`
-                });
-            }
+            const { items, confirmParts } = buildExamSubmitSummaryItems();
 
             const modalShown = showExamSubmitConfirmModal({
                 title: "Xác nhận nộp bài thi",
@@ -15181,17 +15221,6 @@ async function submitExam(isReview = false, forceSubmit = false) {
             if (modalShown) return;
 
             // Fallback nếu modal DOM không sẵn sàng
-            let confirmParts = [];
-            if (unansweredList.length > 0) {
-                confirmParts.push(`⚠️ Còn ${unansweredList.length} câu chưa làm (Câu: ${formatNumList(unansweredList)})`);
-            }
-            if (partialTfList.length > 0) {
-                confirmParts.push(`⚠️ Còn ${partialTfList.length} câu đúng/sai chưa chọn đủ 4 ý (câu: ${formatNumList(partialTfList)})`);
-            }
-            if (flaggedList.length > 0) {
-                confirmParts.push(`🚩 Đang đánh dấu phân vân ${flaggedList.length} câu (Câu: ${formatNumList(flaggedList)})`);
-            }
-
             let confirmMsg = "";
             if (confirmParts.length > 0) {
                 confirmMsg = `XÁC NHẬN NỘP BÀI THI:\n\n${confirmParts.join('\n')}\n\nBạn có chắc chắn muốn nộp bài và kết thúc lượt thi ngay bây giờ không?`;
@@ -15424,6 +15453,9 @@ async function submitExam(isReview = false, forceSubmit = false) {
                 if (typeof showToast === 'function') {
                     showToast("⚠️ Phiên đăng nhập đã hết hạn. Bài làm vẫn được giữ nguyên, vui lòng đăng nhập lại để nộp bài ngay.", "warning");
                 }
+                if (shouldActivateExamSecurity(currentMode) && document.body.classList.contains('minimal-mode') && !document.body.classList.contains('quiz-completed')) {
+                    window.examAntiCheatActive = true;
+                }
                 return;
             }
             const maxAttemptsLimit = getMaxAttemptsLimit();
@@ -15432,6 +15464,7 @@ async function submitExam(isReview = false, forceSubmit = false) {
                 disableRetryButtonsUI(getCompletedAttemptsCount(), maxAttemptsLimit);
             }
             alert(`⚠️ ${serverBusinessError.message}`);
+            restoreExamSecurityAfterSubmitFailure();
             return;
         }
 
@@ -15458,6 +15491,7 @@ async function submitExam(isReview = false, forceSubmit = false) {
     if (currentMode === 'exam' && !isReview && !backendResults) {
         hideGlobalLoader();
         alert("⚠️ Không thể kết nối với máy chủ chấm điểm bài thi (Máy chủ đang khởi động hoặc đường truyền mạng chập chờn).\n\nBài làm của bạn vẫn được lưu nguyên vẹn. Vui lòng kiểm tra lại kết nối mạng Internet và bấm nút 'Nộp bài' lại một lần nữa!");
+        restoreExamSecurityAfterSubmitFailure();
         return;
     }
 
@@ -15516,6 +15550,10 @@ async function submitExam(isReview = false, forceSubmit = false) {
     if (mobileBar) mobileBar.style.setProperty('display', 'none', 'important');
     toggleMobileNavSheet(false);
     document.body.classList.add('quiz-completed');
+    const exitMinimalBtn = document.getElementById('exitMinimalBtn');
+    if (exitMinimalBtn) {
+        exitMinimalBtn.setAttribute('title', 'Thoát phòng thi');
+    }
     destroyExamAntiCheat();
     destroyExamSessionUnique();
 
@@ -15566,6 +15604,7 @@ async function submitExam(isReview = false, forceSubmit = false) {
 function exitMinimalMode() {
     const isCompleted = document.body.classList.contains('quiz-completed');
     if (isCompleted) {
+        window.allowExamExitWithoutPrompt = true;
         destroyExamAntiCheat();
         destroyExamSessionUnique();
         document.body.classList.remove('minimal-mode');
@@ -15577,8 +15616,66 @@ function exitMinimalMode() {
         return;
     }
 
+    // Nếu đây là tab mở trùng (đang hiển thị cảnh báo xung đột phiên thi), cho thoát về trang chủ
+    // mà không nộp bài, không đặt paused và không xóa khóa phiên của tab đang thi chính.
+    const conflictModal = document.getElementById('examSessionConflictModal');
+    if (conflictModal && conflictModal.style.display === 'flex') {
+        window.allowExamExitWithoutPrompt = true;
+        destroyExamAntiCheat();
+        clearInterval(window._examSessionHeartbeat);
+        if (window.examBroadcastChannel) {
+            try {
+                window.examBroadcastChannel.close();
+            } catch (e) {}
+            window.examBroadcastChannel = null;
+        }
+        if (typeof closeExamSessionConflictModal === 'function') {
+            closeExamSessionConflictModal();
+        }
+        document.body.classList.remove('minimal-mode');
+        document.body.classList.remove('quiz-completed');
+        if (document.fullscreenElement) {
+            document.exitFullscreen().catch(err => console.log(err));
+        }
+        window.location.href = '/';
+        return;
+    }
+
+    // Chế độ thi: không cho phép tạm dừng hoặc thoát giữa chừng; bắt buộc nộp bài mới được thoát.
+    if (currentMode === 'exam') {
+        const { items: summaryItems, confirmParts } = buildExamSubmitSummaryItems();
+        const exitItems = [
+            {
+                type: 'alert',
+                icon: 'ri-shield-keyhole-line',
+                html: '<b>Chế độ thi không cho phép tạm dừng hoặc thoát giữa chừng.</b> Để thoát khỏi phòng thi, bạn bắt buộc phải <b>nộp bài ngay</b> với kết quả hiện tại.'
+            },
+            ...summaryItems
+        ];
+
+        const shown = showExamSubmitConfirmModal({
+            title: "Cần nộp bài trước khi thoát",
+            subtitle: "Chế độ thi yêu cầu nộp bài trước khi rời phòng thi",
+            items: exitItems,
+            prompt: "Bạn có muốn nộp bài ngay bây giờ để kết thúc lượt thi không?",
+            confirmText: '<i class="ri-send-plane-fill"></i> Nộp bài ngay',
+            onConfirm: () => {
+                submitExam(false, true);
+            }
+        });
+        if (shown) return;
+
+        // Fallback native confirm nếu modal chưa sẵn sàng (không bao giờ cho thoát/tạm dừng khi chưa nộp)
+        const partsText = confirmParts.length > 0 ? `\n\n${confirmParts.join('\n')}` : '';
+        const msg = `Chế độ thi không cho phép tạm dừng hoặc thoát giữa chừng.${partsText}\n\nBạn có muốn nộp bài ngay bây giờ để kết thúc lượt thi không?`;
+        if (confirm(msg)) {
+            submitExam(false, true);
+        }
+        return;
+    }
+
     const shown = showExamSubmitConfirmModal({
-        title: "Tạm dừng & thoát bài thi",
+        title: "Tạm dừng & thoát bài luyện tập",
         items: [
             {
                 type: 'info',
@@ -15589,6 +15686,7 @@ function exitMinimalMode() {
         prompt: "Bạn có chắc chắn muốn tạm dừng và thoát khỏi giao diện làm bài không?",
         confirmText: '<i class="ri-logout-box-r-line"></i> Xác nhận thoát',
         onConfirm: () => {
+            window.allowExamExitWithoutPrompt = true;
             destroyExamAntiCheat();
             destroyExamSessionUnique();
             document.body.classList.remove('minimal-mode');
@@ -15611,6 +15709,7 @@ function exitMinimalMode() {
     // Fallback native confirm nếu modal chưa sẵn sàng
     const msg = "Bạn có muốn tạm dừng và thoát khỏi giao diện làm bài không? (Tiến trình của bạn vẫn được bảo lưu)";
     if (confirm(msg)) {
+        window.allowExamExitWithoutPrompt = true;
         destroyExamAntiCheat();
         destroyExamSessionUnique();
         document.body.classList.remove('minimal-mode');
@@ -16001,6 +16100,17 @@ window.addEventListener('beforeunload', (e) => {
                 localStorage.setItem(`quiz_progress_${quizId}`, JSON.stringify(quizProgress));
             } catch(e) {}
         }
+    }
+
+    const isActiveExamUnload = !window.allowExamExitWithoutPrompt
+        && isStudentMode
+        && currentMode === 'exam'
+        && document.body.classList.contains('minimal-mode')
+        && !document.body.classList.contains('quiz-completed');
+    if (isActiveExamUnload) {
+        e.preventDefault();
+        e.returnValue = '';
+        return;
     }
 
     const saveBtnEl = document.getElementById('saveBtn');
