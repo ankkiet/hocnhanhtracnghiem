@@ -87,7 +87,7 @@
         }
 
         /* 4. Trang đăng nhập / đăng ký: cho phép authContainer sẵn sàng hiển thị */
-        html.hntn-is-auth-route #authContainer {
+        html.hntn-is-auth-route #authContainer:not(.page-mode) {
             display: flex !important;
             visibility: visible !important;
         }
@@ -290,9 +290,9 @@
     <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap">
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
     <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap"></noscript>
-    <link rel="preload" as="style" href="/style.css?v=20261226_teacher_bulk_v2">
-    <link rel="stylesheet" href="/style.css?v=20261226_teacher_bulk_v2" media="print" onload="this.media='all'">
-    <noscript><link rel="stylesheet" href="/style.css?v=20261226_teacher_bulk_v2"></noscript>
+    <link rel="preload" as="style" href="/style.css?v=20261228_login_reliability_v1">
+    <link rel="stylesheet" href="/style.css?v=20261228_login_reliability_v1" media="print" onload="this.media='all'">
+    <noscript><link rel="stylesheet" href="/style.css?v=20261228_login_reliability_v1"></noscript>
     <link rel="preload" as="style" href="https://cdn.jsdelivr.net/npm/remixicon@4.5.0/fonts/remixicon.css">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/remixicon@4.5.0/fonts/remixicon.css" media="print" onload="this.media='all'">
     <noscript><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/remixicon@4.5.0/fonts/remixicon.css"></noscript>
@@ -878,7 +878,7 @@
       }
 
       #authContainer.modal-mode .btn-close-auth-modal {
-        display: block !important;
+        display: inline-flex !important;
       }
 
       #authContainer.page-mode .btn-close-auth-modal {
@@ -903,6 +903,18 @@
         width: 100% !important;
       }
 
+      @media (max-width: 480px) {
+        #authContainer.modal-mode {
+          padding: 12px 10px !important;
+        }
+        #authContainer.modal-mode .form {
+          padding: 22px 18px !important;
+        }
+        #authContainer.modal-mode .auth-mobile-tabs {
+          margin-bottom: 10px !important;
+        }
+      }
+
       @keyframes authModalFadeIn {
         from {
           opacity: 0;
@@ -916,16 +928,21 @@
 
       .btn-close-auth-modal {
         position: absolute;
-        top: 14px;
-        right: 16px;
+        top: 10px;
+        right: 10px;
         background: none;
         border: none;
         font-size: 24px;
         color: #94a3b8;
         cursor: pointer;
-        padding: 4px;
+        padding: 8px;
+        min-width: 40px;
+        min-height: 40px;
+        align-items: center;
+        justify-content: center;
+        border-radius: 10px;
         line-height: 1;
-        transition: color 0.15s ease;
+        transition: color 0.15s ease, background-color 0.15s ease;
         z-index: 10;
       }
       .btn-close-auth-modal:hover {
@@ -1648,6 +1665,27 @@
 
 <!-- INLINE JAVASCRIPT ĐẢM BẢO HOẠT ĐỘNG 100% NGAY LẬP TỨC CHO TRANG CHỦ -->
 <script>
+// Fallback tức thì khi người dùng chạm nút đăng nhập trước lúc script.js tải xong
+if (typeof window.openAuthPage !== 'function') {
+    window.openAuthPage = function(tab) {
+        var targetTab = tab === 'register' ? 'register' : 'login';
+        window.__pendingAuthAction = { type: 'page', tab: targetTab };
+        if (window.__pendingAuthTimer) {
+            clearTimeout(window.__pendingAuthTimer);
+        }
+        window.__pendingAuthTimer = setTimeout(function() {
+            if (window.__pendingAuthAction && window.__pendingAuthAction.type === 'page') {
+                window.location.href = targetTab === 'register' ? '/register' : '/dang-nhap';
+            }
+        }, 4000);
+    };
+}
+if (typeof window.openExamLoginModal !== 'function') {
+    window.openExamLoginModal = function() {
+        window.__pendingAuthAction = { type: 'modal' };
+    };
+}
+
 // Hàm vào thi ngay khi nhập mã đề hoặc dán liên kết
 function joinQuizByCode() {
     var input = document.getElementById('heroQuizCodeInput');
@@ -2780,6 +2818,27 @@ body.minimal-mode #publicLandingExtras {
     }
     .metric-figure {
         font-size: 1.85rem;
+    }
+}
+
+@media (max-width: 380px) {
+    .public-header-inner {
+        gap: 8px;
+        padding-inline: 12px;
+    }
+    .public-brand-title {
+        font-size: 1.02rem;
+    }
+    .public-header-actions {
+        gap: 6px;
+    }
+    .btn-nav-ghost {
+        padding: 0 10px;
+        font-size: 0.84rem;
+    }
+    .btn-nav-primary {
+        padding: 0 12px;
+        font-size: 0.84rem;
     }
 }
 </style>
@@ -6744,6 +6803,16 @@ body.minimal-mode #publicLandingExtras {
 .u225.is-on {
   pointer-events: auto !important;
 }
+.u225.is-done,
+.u225.is-on.is-done {
+  pointer-events: none !important;
+}
+html.hntn-is-auth-route .u225,
+body:has(#authContainer.page-mode) .u225,
+body:has(#authContainer.modal-mode:not(.hidden)) .u225 {
+  display: none !important;
+  pointer-events: none !important;
+}
 .u225.is-fab {
   width: 46px !important;
   height: 46px !important;
@@ -7240,7 +7309,12 @@ body.minimal-mode #publicLandingExtras {
 
   // Kiểm tra route hoặc đã từng đồng ý: không hiển thị làm phiền (nhấn đồng ý 1 lần là biến mất luôn)
   var isQuizRoute = document.documentElement.classList.contains('hntn-is-quiz-route') || /[?&](id|quiz_id)=/i.test(window.location.search);
+  var isAuthRoute = document.documentElement.classList.contains('hntn-is-auth-route') || /^\/(dang-nhap|login|register|auth)(\/|$)/i.test(window.location.pathname);
   if (isQuizRoute || savedConsent) {
+    root.style.display = 'none';
+    return;
+  }
+  if (isAuthRoute) {
     root.style.display = 'none';
     return;
   }
@@ -7675,7 +7749,7 @@ body.minimal-mode #publicLandingExtras {
     });
 </script>
 <script src="/hc-select.js?v=20261113_ui_v2"></script>
-<script src="/script.js?v=20261227_exam_exit_submit_v1"></script>
+<script src="/script.js?v=20261228_login_reliability_v1"></script>
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/ScrollTrigger.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/lenis@1.3.26/dist/lenis.min.js" defer></script>

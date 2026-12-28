@@ -202,6 +202,7 @@ package-lock.json.bak
 playwright/.cache/
 .playwright-artifacts/
 playwright-artifacts/
+ms-playwright/
 test-results/
 playwright-report/
 blob-report/
@@ -289,6 +290,13 @@ verify_*.py
 verify_*.mjs
 repro_*.py
 repro_*.mjs
+audit_*.py
+audit_*.mjs
+audit_*.json
+check_*.py
+check_*.mjs
+pytest_output*.txt
+test_output*.txt
 out_*.docx
 output_*.docx
 output_*.pdf

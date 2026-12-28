@@ -1125,6 +1125,19 @@ function renderMath(targetElement) {
 // Khởi tạo ngay lập tức khi DOM vừa sẵn sàng (DOMContentLoaded) để loại bỏ hoàn toàn FOUC / độ trễ
 document.addEventListener('DOMContentLoaded', function() {
     checkAuthState();
+    if (window.__pendingAuthAction) {
+        const pendingAuth = window.__pendingAuthAction;
+        window.__pendingAuthAction = null;
+        if (window.__pendingAuthTimer) {
+            clearTimeout(window.__pendingAuthTimer);
+            window.__pendingAuthTimer = null;
+        }
+        if (pendingAuth.type === 'modal' && typeof openExamLoginModal === 'function') {
+            openExamLoginModal();
+        } else if (pendingAuth.type === 'page' && typeof openAuthPage === 'function') {
+            openAuthPage(pendingAuth.tab || 'login');
+        }
+    }
     initGoogleAuth();
     updateAdPassUI();
     initOfflineDetection();
@@ -1964,10 +1977,28 @@ function cancelRoleSelection() {
 }
 window.cancelRoleSelection = cancelRoleSelection;
 
+let _googleSignInInFlight = false;
+
 async function triggerGoogleSignIn() {
+    if (_googleSignInInFlight) return;
+    _googleSignInInFlight = true;
+    const googleBtns = Array.from(document.querySelectorAll('.auth-social-row .btn.google'));
+    googleBtns.forEach((btn) => {
+        btn.disabled = true;
+        btn.setAttribute('aria-busy', 'true');
+        btn.style.opacity = '0.7';
+    });
+
     try {
         if (!window.signInWithPopup || !window.firebaseAuth || !window.googleProvider) {
-            alert("Đang nạp thư viện Firebase Google Sign-In... Vui lòng thử lại sau giây lát.");
+            const waitStart = Date.now();
+            while (Date.now() - waitStart < 3000) {
+                if (window.signInWithPopup && window.firebaseAuth && window.googleProvider) break;
+                await new Promise((r) => setTimeout(r, 150));
+            }
+        }
+        if (!window.signInWithPopup || !window.firebaseAuth || !window.googleProvider) {
+            alert("Đang nạp thư viện Firebase Google Sign-In. Vui lòng thử lại sau giây lát.");
             return;
         }
 
@@ -2072,6 +2103,13 @@ async function triggerGoogleSignIn() {
             return;
         }
         alert("Lỗi đăng nhập Google: " + (err.message || err));
+    } finally {
+        _googleSignInInFlight = false;
+        googleBtns.forEach((btn) => {
+            btn.disabled = false;
+            btn.removeAttribute('aria-busy');
+            btn.style.opacity = '';
+        });
     }
 }
 window.triggerGoogleSignIn = triggerGoogleSignIn;
@@ -2946,12 +2984,23 @@ function toggleAuth(type) {
 }
 window.toggleAuth = toggleAuth;
 
+let _loginSubmitting = false;
+
 async function handleLogin() {
+    if (_loginSubmitting) return;
     const uInput = document.getElementById('email') || document.getElementById('loginUsername');
     const pInput = document.getElementById('password') || document.getElementById('loginPassword');
     const u = uInput ? uInput.value.trim() : '';
     const p = pInput ? pInput.value.trim() : '';
     if(!u || !p) return alert("Vui lòng nhập đầy đủ email/tên đăng nhập và mật khẩu");
+
+    _loginSubmitting = true;
+    const submitBtn = document.querySelector('#loginForm .btn-login-submit');
+    if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.setAttribute('aria-busy', 'true');
+        submitBtn.style.opacity = '0.7';
+    }
     
     showGlobalLoader({
         title: "Đang đăng nhập...",
@@ -3010,6 +3059,13 @@ async function handleLogin() {
         hideGlobalLoader();
         console.error(e);
         alert("Không thể kết nối đến máy chủ đăng nhập. Vui lòng kiểm tra lại kết nối mạng Internet và thử lại sau giây lát."); 
+    } finally {
+        _loginSubmitting = false;
+        if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.removeAttribute('aria-busy');
+            submitBtn.style.opacity = '';
+        }
     }
 }
 

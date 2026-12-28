@@ -284,7 +284,29 @@ class TestAuthAndExamLoginFixes(unittest.TestCase):
     def test_frontend_auth_modal_css_and_js_fixes_synced(self):
         """Kiểm tra CSS modal tab, cache-buster và các hàm xử lý đăng nhập trong script đã đồng bộ."""
         index_html = Path("templates/index.html").read_text(encoding="utf-8")
-        self.assertIn("/script.js?v=20261227_exam_exit_submit_v1", index_html)
+        self.assertIn("/script.js?v=20261228_login_reliability_v1", index_html)
+        self.assertIn("/style.css?v=20261228_login_reliability_v1", index_html)
+
+        # Banner cookie không được chặn click khi đang đóng hoặc khi mở trang/modal đăng nhập
+        self.assertIn(".u225.is-done,\n.u225.is-on.is-done {\n  pointer-events: none !important;\n}", index_html)
+        self.assertIn("html.hntn-is-auth-route .u225,", index_html)
+        self.assertIn("body:has(#authContainer.page-mode) .u225,", index_html)
+        self.assertIn("body:has(#authContainer.modal-mode:not(.hidden)) .u225", index_html)
+        self.assertIn("html.hntn-is-auth-route #authContainer:not(.page-mode)", index_html)
+        self.assertIn("window.__pendingAuthAction = { type: 'page', tab: targetTab };", index_html)
+        self.assertIn("window.__pendingAuthAction = { type: 'modal' };", index_html)
+
+        # Loader phải nổi trên modal đăng nhập (z-index: 999999) và CSS phải đồng bộ static/templates
+        static_css_src = Path("static/css/style.source.css").read_text(encoding="utf-8")
+        tpl_css_src = Path("templates/style.source.css").read_text(encoding="utf-8")
+        static_css_min = Path("static/css/style.css").read_text(encoding="utf-8")
+        tpl_css_min = Path("templates/style.css").read_text(encoding="utf-8")
+        self.assertEqual(static_css_src, tpl_css_src)
+        self.assertEqual(static_css_min, tpl_css_min)
+        loader_idx = static_css_src.index(".hntn-loading-overlay {")
+        self.assertIn("z-index: 1000000;", static_css_src[loader_idx:loader_idx + 400])
+        min_loader_idx = static_css_min.index(".hntn-loading-overlay{")
+        self.assertIn("z-index:1000000", static_css_min[min_loader_idx:min_loader_idx + 350])
 
         # .auth-mobile-tab phải nằm ngoài @media (max-width: 991px) để desktop modal hiển thị đúng
         media_991_pos = index_html.index("@media (max-width: 991px)")
@@ -308,6 +330,9 @@ class TestAuthAndExamLoginFixes(unittest.TestCase):
             "async function ensureFreshAuthToken(",
             "async function syncExamUserProfileFromServer(",
             "async function refreshExamStateAfterLogin(",
+            "_loginSubmitting",
+            "_googleSignInInFlight",
+            "__pendingAuthAction",
             "isExamAuthModalOpen",
             "isTargetInsideAuthModal",
             "keepExamAuthModal",
