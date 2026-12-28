@@ -28,6 +28,9 @@ from services.cloudflare_ai_service import get_gemini_gateway_options
 
 @pytest.fixture(autouse=True)
 def reset_gateway_state(monkeypatch: pytest.MonkeyPatch):
+    from core.state import SETTINGS_CACHE
+
+    SETTINGS_CACHE.pop("cloudflare_ai", None)
     clear_gemini_client_pool()
     for var in (
         "CLOUDFLARE_ACCOUNT_ID",
@@ -41,6 +44,7 @@ def reset_gateway_state(monkeypatch: pytest.MonkeyPatch):
     ):
         monkeypatch.delenv(var, raising=False)
     yield
+    SETTINGS_CACHE.pop("cloudflare_ai", None)
     clear_gemini_client_pool()
 
 

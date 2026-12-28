@@ -49,20 +49,35 @@ class TestQuotaOptimizations(unittest.TestCase):
     def test_settings_cache_functionality(self):
         from routers.document import get_cached_gemini_keys
         mock_db = MagicMock()
-        mock_doc = MagicMock()
-        mock_doc.exists = True
-        mock_doc.to_dict.return_value = {"api_keys": ["KEY_1", "KEY_2"]}
-        mock_db.collection.return_value.document.return_value.get.return_value = mock_doc
+        mock_gemini_doc = MagicMock()
+        mock_gemini_doc.exists = True
+        mock_gemini_doc.to_dict.return_value = {"api_keys": ["KEY_1", "KEY_2"]}
+        mock_cf_doc = MagicMock()
+        mock_cf_doc.exists = True
+        mock_cf_doc.to_dict.return_value = {"enabled": False}
+        mock_gemini_ref = MagicMock()
+        mock_gemini_ref.get.return_value = mock_gemini_doc
+        mock_cf_ref = MagicMock()
+        mock_cf_ref.get.return_value = mock_cf_doc
 
-        # Lần 1: gọi Firestore
+        def _fake_document(doc_id):
+            if doc_id == "cloudflare_ai":
+                return mock_cf_ref
+            return mock_gemini_ref
+
+        mock_db.collection.return_value.document.side_effect = _fake_document
+
+        # Lần 1: nạp cache cả cloudflare_ai và gemini từ Firestore (mỗi doc 1 lượt đọc)
         keys1 = get_cached_gemini_keys(mock_db)
         self.assertEqual(keys1, ["KEY_1", "KEY_2"])
-        self.assertEqual(mock_db.collection.return_value.document.return_value.get.call_count, 1)
+        self.assertEqual(mock_gemini_ref.get.call_count, 1)
+        self.assertEqual(mock_cf_ref.get.call_count, 1)
 
-        # Lần 2: lấy từ cache
+        # Lần 2: lấy hoàn toàn từ cache (0 lượt đọc thêm)
         keys2 = get_cached_gemini_keys(mock_db)
         self.assertEqual(keys2, ["KEY_1", "KEY_2"])
-        self.assertEqual(mock_db.collection.return_value.document.return_value.get.call_count, 1)
+        self.assertEqual(mock_gemini_ref.get.call_count, 1)
+        self.assertEqual(mock_cf_ref.get.call_count, 1)
 
 if __name__ == '__main__':
     unittest.main()

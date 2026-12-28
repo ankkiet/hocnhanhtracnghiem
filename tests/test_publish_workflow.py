@@ -643,11 +643,11 @@ def test_editor_status_bar_responsiveness_and_cache_buster():
         html = f.read()
 
     # Phải có cache buster mới (không dùng bản cũ 20261112 hoặc 20261212)
-    assert 'href="/editor.css?v=20261218_unslop_grid_v2"' in html
+    assert 'href="/editor.css?v=20261222_html_autodetect_v3"' in html
 
     # Thẻ editorStatusBar phải có thuộc tính inline chống vỡ layout khi mạng chậm hoặc chưa nạp kịp CSS
     assert 'id="editorStatusBar"' in html
-    assert 'style="height: 36px; min-height: 36px; display: flex; align-items: center; justify-content: space-between; overflow: hidden; background: #f8fafc; border-top: 1px solid #e2e8f0; box-sizing: border-box; flex-wrap: nowrap;"' in html
+    assert 'style="height: 36px; min-height: 36px; display: none; align-items: center; justify-content: space-between; overflow: hidden; background: #f8fafc; border-top: 1px solid #e2e8f0; box-sizing: border-box; flex-wrap: nowrap;"' in html
 
     # Kiểm tra cả 2 file CSS đồng bộ 100%
     for css_path in ["static/css/editor.css", "templates/editor.css"]:

@@ -34,13 +34,26 @@ class TestMultiKeyWorkerPool(unittest.IsolatedAsyncioTestCase):
 
     async def test_empty_api_keys_raises_exception(self):
         """Không có API Key hoặc chỉ có chuỗi rỗng phải báo lỗi GeminiAPIException(NO_API_KEYS)."""
-        with self.assertRaises(GeminiAPIException) as ctx:
-            await generate_mcq_with_gemini(self.sample_30_questions_text, api_keys=[])
-        self.assertEqual(ctx.exception.diagnostic["error_code"], "NO_API_KEYS")
+        import os
+        from core.state import SETTINGS_CACHE
 
-        with self.assertRaises(GeminiAPIException) as ctx2:
-            await generate_mcq_with_gemini(self.sample_30_questions_text, api_keys=["   ", ""])
-        self.assertEqual(ctx2.exception.diagnostic["error_code"], "NO_API_KEYS")
+        SETTINGS_CACHE.pop("cloudflare_ai", None)
+        isolated_env = {
+            "CLOUDFLARE_AI_ENABLED": "false",
+            "CLOUDFLARE_API_TOKEN": "",
+            "CLOUDFLARE_WORKERS_AI_TOKEN": "",
+            "CLOUDFLARE_ACCOUNT_ID": "",
+            "R2_ACCOUNT_ID": "",
+            "CLOUDFLARE_AI_GATEWAY_ID": "",
+        }
+        with patch.dict(os.environ, isolated_env, clear=False):
+            with self.assertRaises(GeminiAPIException) as ctx:
+                await generate_mcq_with_gemini(self.sample_30_questions_text, api_keys=[])
+            self.assertEqual(ctx.exception.diagnostic["error_code"], "NO_API_KEYS")
+
+            with self.assertRaises(GeminiAPIException) as ctx2:
+                await generate_mcq_with_gemini(self.sample_30_questions_text, api_keys=["   ", ""])
+            self.assertEqual(ctx2.exception.diagnostic["error_code"], "NO_API_KEYS")
 
     @patch("services.ai_service.call_gemini_with_fallback")
     async def test_round_robin_distribution_across_multiple_keys(self, mock_call):

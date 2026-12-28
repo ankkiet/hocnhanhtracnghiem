@@ -33,8 +33,12 @@ from services.cloudflare_ai_service import (
 
 @pytest.fixture(autouse=True)
 def reset_guard():
+    from core.state import SETTINGS_CACHE
+
+    SETTINGS_CACHE.pop("cloudflare_ai", None)
     cloudflare_quota_guard.reset()
     yield
+    SETTINGS_CACHE.pop("cloudflare_ai", None)
     cloudflare_quota_guard.reset()
 
 

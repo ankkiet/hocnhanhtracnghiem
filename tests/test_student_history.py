@@ -1,6 +1,7 @@
 import os
 import sys
 import unittest
+from datetime import datetime, timedelta, timezone
 from unittest.mock import MagicMock, patch
 
 from fastapi.testclient import TestClient
@@ -51,6 +52,7 @@ class TestStudentHistory(unittest.TestCase):
         mock_get_user.return_value = self.mock_user
         mock_db = MagicMock()
 
+        now = datetime.now(timezone.utc)
         mock_doc1 = MagicMock()
         mock_doc1.id = "sub_doc_1"
         mock_doc1.to_dict.return_value = {
@@ -59,7 +61,7 @@ class TestStudentHistory(unittest.TestCase):
             "score": 9.0,
             "total_questions": 10,
             "time_elapsed": 450,
-            "submitted_at": "2026-11-12T10:00:00Z"
+            "submitted_at": (now - timedelta(days=2)).strftime("%Y-%m-%dT10:00:00Z")
         }
 
         mock_doc2 = MagicMock()
@@ -70,7 +72,7 @@ class TestStudentHistory(unittest.TestCase):
             "score": 7.5,
             "total_questions": 10,
             "time_elapsed": 600,
-            "submitted_at": "2026-11-12T11:00:00Z"
+            "submitted_at": (now - timedelta(days=1)).strftime("%Y-%m-%dT11:00:00Z")
         }
 
         mock_coll = MagicMock()
@@ -94,34 +96,35 @@ class TestStudentHistory(unittest.TestCase):
         mock_get_user.return_value = self.mock_user
         mock_db = MagicMock()
 
-        # Đề cũ hơn: ngày 14/11/2026
+        now = datetime.now(timezone.utc)
+        # Đề cũ hơn: 3 ngày trước
         mock_doc_old = MagicMock()
         mock_doc_old.id = "sub_doc_old"
         mock_doc_old.to_dict.return_value = {
             "quiz_id": "OLD-001",
-            "quiz_title": "Đề ngày 14",
+            "quiz_title": "Đề cũ 3 ngày trước",
             "score": 10.0,
-            "submitted_at": "14/11/2026 09:00:00"
+            "submitted_at": (now - timedelta(days=3)).strftime("%d/%m/%Y 09:00:00")
         }
 
-        # Đề mới nhất: ngày 16/11/2026 (ISO format)
+        # Đề mới nhất: 1 ngày trước (ISO format)
         mock_doc_newest = MagicMock()
         mock_doc_newest.id = "sub_doc_newest"
         mock_doc_newest.to_dict.return_value = {
             "quiz_id": "NEW-003",
-            "quiz_title": "Đề mới nhất ngày 16",
+            "quiz_title": "Đề mới nhất 1 ngày trước",
             "score": 8.0,
-            "submitted_at": "2026-11-16T20:30:00Z"
+            "submitted_at": (now - timedelta(days=1)).strftime("%Y-%m-%dT20:30:00Z")
         }
 
-        # Đề ở giữa: ngày 15/11/2026 (Vietnamese locale string)
+        # Đề ở giữa: 2 ngày trước (Vietnamese locale string)
         mock_doc_mid = MagicMock()
         mock_doc_mid.id = "sub_doc_mid"
         mock_doc_mid.to_dict.return_value = {
             "quiz_id": "MID-002",
-            "quiz_title": "Đề giữa ngày 15",
+            "quiz_title": "Đề giữa 2 ngày trước",
             "score": 7.0,
-            "submitted_at": "15/11/2026, 21:00:00"
+            "submitted_at": (now - timedelta(days=2)).strftime("%d/%m/%Y, 21:00:00")
         }
 
         mock_coll = MagicMock()
@@ -217,7 +220,7 @@ class TestStudentHistory(unittest.TestCase):
                     "score": 8.0,
                     "total_questions": 10,
                     "time_elapsed": 500,
-                    "submitted_at": "2026-11-15T09:00:00Z"
+                    "submitted_at": (datetime.now(timezone.utc) - timedelta(days=2)).strftime("%Y-%m-%dT09:00:00Z")
                 }
             ]
         }
@@ -235,6 +238,7 @@ class TestStudentHistory(unittest.TestCase):
         mock_get_user.return_value = self.mock_user
         mock_db = MagicMock()
 
+        now = datetime.now(timezone.utc)
         mock_docs = []
         for i in range(7):
             md = MagicMock()
@@ -245,7 +249,7 @@ class TestStudentHistory(unittest.TestCase):
                 "score": 8.0,
                 "total_questions": 10,
                 "time_elapsed": 300,
-                "submitted_at": f"2026-11-{10 + i:02d}T10:00:00Z",
+                "submitted_at": (now - timedelta(days=10 - i)).strftime("%Y-%m-%dT10:00:00Z"),
                 "results": [{"q": "test"}]  # Kết quả chi tiết phải bị xóa trong danh sách
             }
             mock_docs.append(md)
@@ -284,7 +288,8 @@ class TestStudentHistory(unittest.TestCase):
         mock_get_user.return_value = self.mock_user
         mock_db = MagicMock()
 
-        # Bài 1: Đã quá hạn 35 ngày (ngày 10/10/2026 so với 17/11/2026)
+        now = datetime.now(timezone.utc)
+        # Bài 1: Đã quá hạn 35 ngày
         mock_doc_expired = MagicMock()
         mock_doc_expired.id = "sub_doc_expired"
         mock_doc_expired.reference = MagicMock()
@@ -293,7 +298,7 @@ class TestStudentHistory(unittest.TestCase):
             "quiz_title": "Đề thi đã quá hạn 35 ngày",
             "score": 6.0,
             "total_questions": 10,
-            "submitted_at": "2026-10-10T10:00:00Z"
+            "submitted_at": (now - timedelta(days=35)).strftime("%Y-%m-%dT10:00:00Z")
         }
 
         # Bài 2: Vừa làm 3 ngày trước (hợp lệ)
@@ -305,7 +310,7 @@ class TestStudentHistory(unittest.TestCase):
             "quiz_title": "Đề thi còn hạn",
             "score": 9.5,
             "total_questions": 10,
-            "submitted_at": "2026-11-14T15:00:00Z"
+            "submitted_at": (now - timedelta(days=3)).strftime("%Y-%m-%dT15:00:00Z")
         }
 
         mock_coll = MagicMock()
@@ -338,6 +343,7 @@ class TestStudentHistory(unittest.TestCase):
         mock_db.collection.return_value.document.return_value.collection.return_value = mock_coll
         mock_get_db.return_value = mock_db
 
+        now = datetime.now(timezone.utc)
         payload = {
             "student_token": self.token,
             "history_items": [
@@ -347,7 +353,7 @@ class TestStudentHistory(unittest.TestCase):
                     "score": 5.0,
                     "total_questions": 10,
                     "time_elapsed": 400,
-                    "submitted_at": "2026-10-01T08:00:00Z"  # > 30 ngày
+                    "submitted_at": (now - timedelta(days=40)).strftime("%Y-%m-%dT08:00:00Z")  # > 30 ngày
                 },
                 {
                     "quiz_id": "NEW-OFFLINE",
@@ -355,7 +361,7 @@ class TestStudentHistory(unittest.TestCase):
                     "score": 9.0,
                     "total_questions": 10,
                     "time_elapsed": 400,
-                    "submitted_at": "2026-11-15T08:00:00Z"  # Còn hạn
+                    "submitted_at": (now - timedelta(days=2)).strftime("%Y-%m-%dT08:00:00Z")  # Còn hạn
                 }
             ]
         }
