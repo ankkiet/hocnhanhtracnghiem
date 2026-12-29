@@ -8,7 +8,7 @@
     'use strict';
 
     // 1. Cấu hình Backend & Xác thực
-    const PROD_BACKEND_URL = "https://inland-marylin-hocnhanhtn-c3471a95.koyeb.app";
+    const PROD_BACKEND_URL = "https://hocnhanhtn-backup.onrender.com";
     let API_BASE_URL = PROD_BACKEND_URL;
     const currentHost = window.location.hostname || "";
     const isLocal = window.location.protocol === "file:" ||
@@ -20,7 +20,13 @@
 
     if (isLocal) {
         API_BASE_URL = (window.location.port === "8000") ? window.location.origin : "http://127.0.0.1:8000";
-    } else if (currentHost.includes("koyeb.app") || currentHost.includes("ngrok")) {
+    } else if (
+        currentHost.includes("onrender.com") ||
+        currentHost.includes("koyeb.app") ||
+        currentHost.includes("ngrok") ||
+        currentHost.includes("hocnhanhtn.online") ||
+        currentHost.includes("pages.dev")
+    ) {
         API_BASE_URL = window.location.origin;
     }
 
@@ -874,8 +880,15 @@
 
         activeQuestions.forEach((q, idx) => {
             let groupTitle = (q.group_title || '').trim();
-            // Lọc sạch toàn bộ thẻ HTML thừa/vỡ như </B>, <B>, <b>, vv. khỏi tiêu đề nhóm
-            groupTitle = groupTitle.replace(/<\/?[^>]+(>|$)/gi, ' ').replace(/\s+/g, ' ').trim();
+            // Lọc sạch toàn bộ thẻ HTML định dạng thừa như </B>, <B>, <b> khỏi tiêu đề nhóm và giải mã entity trước khi escapeHtml
+            groupTitle = groupTitle.replace(/<\/?(?:b|strong|i|em|u|s|strike|del|sub|sup|mark|code|pre|span|font|br|p|div)\b[^>]*>/gi, ' ')
+                .replace(/&lt;/gi, '<')
+                .replace(/&gt;/gi, '>')
+                .replace(/&quot;/gi, '"')
+                .replace(/&#0?39;/gi, "'")
+                .replace(/&nbsp;/gi, ' ')
+                .replace(/&amp;/gi, '&')
+                .replace(/\s+/g, ' ').trim();
             if (groupTitle && groupTitle !== currentGroup) {
                 currentGroup = groupTitle;
                 html += `<div class="paper-part-header">${escapeHtml(groupTitle)}</div>`;
@@ -924,14 +937,16 @@
                     optStr = optStr.replace(/\s*\[\s*(?:ĐÚNG|DUNG|SAI|Đ|S|TRUE|FALSE)\s*\]/gi, '');
                     optStr = optStr.replace(/(?:[\t\|]|[\-–—\:\;]\s*|\s{2,}|\s*-\s*|\s*:\s*)(?:ĐÚNG|SAI|Đ|S)\s*$/gi, '').trim();
 
-                    const match = optStr.match(/^(\*?\s*([a-dA-D]))([\.\:\)])\s*(.*)/);
-                    let label = "";
+                    const match = optStr.match(/^(\*?\s*([a-dA-D]))([\.\:\)])\s*([\s\S]*)/);
+                    let letter = "";
+                    let punct = "";
                     let content = optStr;
                     let subKey = "";
                     let isD = false;
                     if (match) {
                         subKey = match[2].toLowerCase();
-                        label = match[2] + match[3] + " ";
+                        letter = match[2];
+                        punct = match[3];
                         content = match[4];
                         const hasStar = match[1].trim().startsWith('*');
                         if (subKey in caDict) {
@@ -942,13 +957,10 @@
                         }
                     }
 
-                    html += `<div class="q-opt-item">`;
-                    if (label) {
-                        if (showAnswers && isD) {
-                            html += `<strong class="q-opt-label" style="color: #b91c1c; text-decoration: underline;">${escapeHtml(label)}</strong>`;
-                        } else {
-                            html += `<strong class="q-opt-label">${escapeHtml(label)}</strong>`;
-                        }
+                    const tfHighlight = (showAnswers && isD) ? 'is-correct' : '';
+                    html += `<div class="q-opt-item ${tfHighlight}">`;
+                    if (letter) {
+                        html += `<strong class="q-opt-label"><span class="q-opt-letter">${escapeHtml(letter)}</span>${escapeHtml(punct)} </strong>`;
                     }
                     html += `<span>${formatText(content)}</span>`;
                     html += `</div>`;
@@ -963,18 +975,22 @@
                 options.forEach((opt, optIdx) => {
                     const optStr = String(opt).trim();
                     const isCorr = isOptionCorrect(optIdx, optStr, rawCa);
-                    const match = optStr.match(/^(\*?\s*[A-Fa-f][\.\:\)])\s*(.*)/);
-                    let label = "";
+                    const match = optStr.match(/^\*?\s*([A-Fa-f])([\.\:\)])\s*([\s\S]*)/);
+                    let letter = "";
+                    let punct = "";
                     let content = optStr;
                     if (match) {
-                        label = match[1] + " ";
-                        content = match[2];
+                        letter = match[1];
+                        punct = match[2];
+                        content = match[3];
                     }
 
                     const optHighlight = (showAnswers && isCorr) ? 'is-correct' : '';
 
                     html += `<div class="q-opt-item ${optHighlight}">`;
-                    if (label) html += `<strong class="q-opt-label">${escapeHtml(label)}</strong>`;
+                    if (letter) {
+                        html += `<strong class="q-opt-label"><span class="q-opt-letter">${escapeHtml(letter)}</span>${escapeHtml(punct)} </strong>`;
+                    }
                     html += `<span>${formatText(content)}</span>`;
                     html += `</div>`;
                 });
@@ -1188,9 +1204,50 @@
         return sNoStar.slice(0, 3);
     }
 
+    function escapeUnknownExportTags(html) {
+        if (!html || !html.includes('<')) return html;
+        const stashed = [];
+        const stash = (val) => {
+            stashed.push(val);
+            return `\uFFF0EXPESC${stashed.length - 1}\uFFF1`;
+        };
+        let out = html.replace(/<pre\b[^>]*>\s*<code\b[^>]*>([\s\S]*?)<\/code>\s*<\/pre>/gi, (m, inner) => {
+            return stash(`<pre><code>${inner.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</code></pre>`);
+        });
+        out = out.replace(/<(code|pre)\b[^>]*>([\s\S]*?)<\/\1>/gi, (m, tagName, inner) => {
+            const lower = tagName.toLowerCase();
+            return stash(`<${lower}>${inner.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</${lower}>`);
+        });
+        out = out.replace(/<table\b[^>]*>[\s\S]*?<\/table>/gi, (m) => {
+            if (/<tr\b/i.test(m) && /<(?:td|th)\b/i.test(m)) {
+                return stash(m);
+            }
+            return m;
+        });
+        const allowed = new Set([
+            'b', 'strong', 'i', 'em', 'u', 's', 'strike', 'del',
+            'sub', 'sup', 'mark', 'code', 'pre', 'span', 'font',
+            'br', 'img'
+        ]);
+        out = out.replace(/<(\/?)(!--[\s\S]*?--!?>|!DOCTYPE(?:\s[^<>]*)?|[a-zA-Z][a-zA-Z0-9:-]*((?:\s[^<>]*)?\/?)?)>/gi, (match, slash, body) => {
+            if (!body) return match;
+            if (body.startsWith('!--') || /^!DOCTYPE\b/i.test(body)) {
+                return match.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            }
+            const tagMatch = body.match(/^([a-zA-Z][a-zA-Z0-9:-]*)/);
+            const tagName = tagMatch ? tagMatch[1].toLowerCase() : '';
+            if (allowed.has(tagName)) return match;
+            return match.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        });
+        for (let i = stashed.length - 1; i >= 0; i--) {
+            out = out.split(`\uFFF0EXPESC${i}\uFFF1`).join(stashed[i]);
+        }
+        return out;
+    }
+
     function formatText(text) {
         if (!text) return "";
-        let s = String(text);
+        let s = escapeUnknownExportTags(String(text));
         s = s.replace(/\n/g, '<br>');
         return s;
     }

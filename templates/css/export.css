@@ -746,12 +746,17 @@ input:disabled + .slider-ui {
 /* Correct Answer Highlighting (Teacher mode) */
 .q-opt-item.is-correct {
     color: #b91c1c;
-    font-weight: 700;
-    text-decoration: underline;
+    text-decoration: none;
 }
 
 .q-opt-item.is-correct .q-opt-label {
     color: #b91c1c;
+    text-decoration: none;
+}
+
+.q-opt-item.is-correct .q-opt-letter {
+    text-decoration: underline;
+    text-underline-offset: 2px;
 }
 
 /* True/False Tags */
@@ -1353,4 +1358,33 @@ input:disabled + .slider-ui {
         margin: 0 !important;
         font-size: 1.1rem !important;
     }
+}
+
+.paper-question-block code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.92em;
+    background: #f8fafc;
+    color: #0f172a;
+    border: 1px solid #cbd5e1;
+    border-radius: 3px;
+    padding: 0 4px;
+}
+
+.paper-question-block pre {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.86rem;
+    line-height: 1.45;
+    background: #f8fafc;
+    color: #0f172a;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    padding: 8px 10px;
+    margin: 6px 0;
+    white-space: pre-wrap;
+}
+
+.paper-question-block pre code {
+    background: transparent;
+    border: none;
+    padding: 0;
 }

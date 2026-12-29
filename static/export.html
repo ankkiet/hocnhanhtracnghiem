@@ -763,12 +763,17 @@ input:disabled + .slider-ui {
 /* Correct Answer Highlighting (Teacher mode) */
 .q-opt-item.is-correct {
     color: #b91c1c;
-    font-weight: 700;
-    text-decoration: underline;
+    text-decoration: none;
 }
 
 .q-opt-item.is-correct .q-opt-label {
     color: #b91c1c;
+    text-decoration: none;
+}
+
+.q-opt-item.is-correct .q-opt-letter {
+    text-decoration: underline;
+    text-underline-offset: 2px;
 }
 
 /* True/False Tags */
@@ -1374,7 +1379,7 @@ input:disabled + .slider-ui {
 }
 
 </style>
-    <link rel="stylesheet" href="/export.css?v=20261105_word_rich_v5">
+    <link rel="stylesheet" href="/export.css?v=20261229_answer_red_v1">
 
     <!-- MathJax 3 -->
     <script>
@@ -1522,7 +1527,7 @@ input:disabled + .slider-ui {
                         <label class="toggle-row" id="rowShowAnswers">
                             <div class="toggle-text">
                                 <span class="toggle-name">Đánh dấu đáp án đúng trong đề</span>
-                                <span class="toggle-desc">Gạch chân và tô đỏ đáp án đúng</span>
+                                <span class="toggle-desc">Tô đỏ đáp án đúng và gạch chân chữ cái A, B, C, D</span>
                             </div>
                             <span class="switch-ui">
                                 <input type="checkbox" id="chkShowAnswers" checked>
@@ -1704,6 +1709,6 @@ input:disabled + .slider-ui {
     <div class="export-toast-container" id="exportToastContainer"></div>
 
     <!-- SCRIPT -->
-    <script src="/export.js?v=20261105_word_rich_v5"></script>
+    <script src="/export.js?v=20261229_answer_red_v1"></script>
 </body>
 </html>

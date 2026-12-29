@@ -81,13 +81,20 @@ def test_docx_true_false_answer_styling_and_clean_tags():
             verified_options[opt_key] = {
                 'underlined': is_underlined,
                 'color_rgb': color_rgb,
+                'letter_text': first_run.text if first_run else '',
+                'content_runs': p.runs[1:],
                 'full_text': txt
             }
 
-    # Đáp án a (Đúng)
+    # Đáp án a (Đúng): chỉ gạch chân chữ 'a', tô đỏ cả nhãn và nội dung (không gạch chân nội dung)
     assert 'a' in verified_options, "Phải tìm thấy ý a)"
-    assert verified_options['a']['underlined'] is True, "Đáp án ĐÚNG (ý a) phải được gạch chân"
+    assert verified_options['a']['letter_text'] == 'a'
+    assert verified_options['a']['underlined'] is True, "Đáp án ĐÚNG (ý a) phải gạch chân chữ 'a'"
     assert verified_options['a']['color_rgb'] == RGBColor(185, 28, 28), "Đáp án ĐÚNG (ý a) phải bôi màu đỏ"
+    assert verified_options['a']['content_runs'], "Phải có run nội dung cho ý a)"
+    for r in verified_options['a']['content_runs']:
+        assert getattr(r, 'underline', False) is not True, "Nội dung đáp án ĐÚNG (ý a) không được gạch chân"
+        assert r.font.color.rgb == RGBColor(185, 28, 28), "Nội dung đáp án ĐÚNG (ý a) phải tô đỏ"
 
     # Đáp án b (Sai)
     assert 'b' in verified_options, "Phải tìm thấy ý b)"
@@ -96,8 +103,12 @@ def test_docx_true_false_answer_styling_and_clean_tags():
 
     # Đáp án c (Đúng)
     assert 'c' in verified_options, "Phải tìm thấy ý c)"
-    assert verified_options['c']['underlined'] is True, "Đáp án ĐÚNG (ý c) phải được gạch chân"
+    assert verified_options['c']['letter_text'] == 'c'
+    assert verified_options['c']['underlined'] is True, "Đáp án ĐÚNG (ý c) phải gạch chân chữ 'c'"
     assert verified_options['c']['color_rgb'] == RGBColor(185, 28, 28), "Đáp án ĐÚNG (ý c) phải bôi màu đỏ"
+    for r in verified_options['c']['content_runs']:
+        assert getattr(r, 'underline', False) is not True, "Nội dung đáp án ĐÚNG (ý c) không được gạch chân"
+        assert r.font.color.rgb == RGBColor(185, 28, 28), "Nội dung đáp án ĐÚNG (ý c) phải tô đỏ"
 
     # Đáp án d (Sai)
     assert 'd' in verified_options, "Phải tìm thấy ý d)"

@@ -746,12 +746,17 @@ input:disabled + .slider-ui {
 /* Correct Answer Highlighting (Teacher mode) */
 .q-opt-item.is-correct {
     color: #b91c1c;
-    font-weight: 700;
-    text-decoration: underline;
+    text-decoration: none;
 }
 
 .q-opt-item.is-correct .q-opt-label {
     color: #b91c1c;
+    text-decoration: none;
+}
+
+.q-opt-item.is-correct .q-opt-letter {
+    text-decoration: underline;
+    text-underline-offset: 2px;
 }
 
 /* True/False Tags */

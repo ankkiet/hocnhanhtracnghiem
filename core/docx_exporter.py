@@ -230,6 +230,77 @@ def fetch_image_stream(src: str) -> Optional[io.BytesIO]:
     return None
 
 
+CORRECT_ANSWER_RED = RGBColor(185, 28, 28)
+
+
+def _apply_color_to_omml(omml_elem, color: RGBColor):
+    """Áp dụng màu chữ (<w:color>) cho toàn bộ các run <m:r> bên trong công thức OMML."""
+    hex_color = str(color)
+    for m_r in omml_elem.iter(qn('m:r')):
+        w_rpr = m_r.find(qn('w:rPr'))
+        if w_rpr is None:
+            w_rpr = OxmlElement('w:rPr')
+            m_rpr = m_r.find(qn('m:rPr'))
+            if m_rpr is not None:
+                m_rpr.addnext(w_rpr)
+            else:
+                m_r.insert(0, w_rpr)
+        w_color = w_rpr.find(qn('w:color'))
+        if w_color is None:
+            w_color = OxmlElement('w:color')
+            w_rpr.append(w_color)
+        w_color.set(qn('w:val'), hex_color)
+
+
+def _render_option_with_prefix(
+    paragraph,
+    opt_text: str,
+    prefix_pattern: str,
+    font_name: str,
+    font_size_pt: float,
+    is_highlight: bool,
+):
+    """Xuất một phương án: tô đỏ toàn bộ đáp án đúng, chỉ gạch chân 1 chữ cái đứng đầu."""
+    ans_color = CORRECT_ANSWER_RED if is_highlight else None
+    match_prefix = re.match(prefix_pattern, opt_text, re.DOTALL)
+    if match_prefix:
+        letter = match_prefix.group(1)
+        punct = match_prefix.group(2)
+        content = match_prefix.group(3)
+
+        run_letter = paragraph.add_run(letter)
+        run_letter.bold = True
+        run_letter.font.name = font_name
+        run_letter.font.size = Pt(font_size_pt)
+        if is_highlight:
+            run_letter.underline = True
+            run_letter.font.color.rgb = ans_color
+
+        run_punct = paragraph.add_run(f"{punct} ")
+        run_punct.bold = True
+        run_punct.font.name = font_name
+        run_punct.font.size = Pt(font_size_pt)
+        run_punct.underline = False
+        if is_highlight:
+            run_punct.font.color.rgb = ans_color
+
+        add_formatted_text(
+            paragraph,
+            content,
+            font_name=font_name,
+            font_size_pt=font_size_pt,
+            base_color=ans_color,
+        )
+    else:
+        add_formatted_text(
+            paragraph,
+            opt_text,
+            font_name=font_name,
+            font_size_pt=font_size_pt,
+            base_color=ans_color,
+        )
+
+
 def add_formatted_text(
     paragraph,
     text: str,
@@ -405,6 +476,8 @@ def add_formatted_text(
         if is_math:
             omml_elem = latex_to_omml(part)
             if omml_elem is not None:
+                if active_color is not None:
+                    _apply_color_to_omml(omml_elem, active_color)
                 # Chèn trực tiếp Equation Office MathML vào đoạn văn
                 paragraph._p.append(omml_elem)
             else:
@@ -414,8 +487,8 @@ def add_formatted_text(
                 run.font.name = font_name
                 run.font.size = Pt(font_size_pt)
                 run.italic = True
-                if base_color:
-                    run.font.color.rgb = base_color
+                if active_color is not None:
+                    run.font.color.rgb = active_color
             continue
 
         # 5. Đoạn text thông thường
@@ -1026,26 +1099,21 @@ def render_quiz_document_content(
                 opt_clean = re.sub(r'\s*\[\s*(?:ĐÚNG|DUNG|SAI|Đ|S|TRUE|FALSE)\s*\]', '', opt_clean, flags=re.IGNORECASE)
                 opt_clean = re.sub(r'(?:[\t\|]|[\-–—\:\;]\s*|\s{2,}|\s*-\s*|\s*:\s*)(?:ĐÚNG|SAI|Đ|S)\s*$', '', opt_clean, flags=re.IGNORECASE).strip()
 
-                match_prefix = re.match(r'^(\*?\s*([a-dA-D]))([\.\:\)])\s*(.*)', opt_clean)
-                sub_key = ""
-                is_d = False
+                match_prefix = re.match(r'^(\*?\s*([a-dA-D]))([\.\:\)])\s*(.*)', opt_clean, re.DOTALL)
+                is_highlight = False
                 if match_prefix:
                     sub_key = match_prefix.group(2).lower()
                     has_star = match_prefix.group(1).strip().startswith('*')
                     is_d = has_star or raw_ca_dict.get(sub_key, False)
-
-                    label = match_prefix.group(2) + match_prefix.group(3) + " "
-                    content = match_prefix.group(4)
-                    run_label = p_opt.add_run(label)
-                    run_label.bold = True
-                    run_label.font.name = 'Times New Roman'
-                    run_label.font.size = Pt(font_size_pt)
-                    if show_answers and is_d:
-                        run_label.underline = True
-                        run_label.font.color.rgb = RGBColor(185, 28, 28)
-                    add_formatted_text(p_opt, content, font_name='Times New Roman', font_size_pt=font_size_pt)
-                else:
-                    add_formatted_text(p_opt, opt_clean, font_name='Times New Roman', font_size_pt=font_size_pt)
+                    is_highlight = bool(show_answers and is_d)
+                _render_option_with_prefix(
+                    p_opt,
+                    opt_clean,
+                    r'^\*?\s*([a-dA-D])([\.\:\)])\s*(.*)',
+                    font_name='Times New Roman',
+                    font_size_pt=font_size_pt,
+                    is_highlight=is_highlight,
+                )
 
 # Thẻ [ Đúng / Sai ] đã được gỡ bỏ theo yêu cầu
 
@@ -1068,20 +1136,14 @@ def render_quiz_document_content(
                     p_cell.paragraph_format.line_spacing = opt_line_spacing
 
                     is_corr = is_option_correct(opt_idx, str(opt), raw_ca)
-                    match_prefix = re.match(r'^(\*?\s*[A-Fa-f][\.\:\)])\s*(.*)', str(opt).strip())
-                    if match_prefix:
-                        label = match_prefix.group(1) + " "
-                        content = match_prefix.group(2)
-                        run_label = p_cell.add_run(label)
-                        run_label.bold = True
-                        run_label.font.name = 'Times New Roman'
-                        run_label.font.size = Pt(font_size_pt)
-                        if show_answers and is_corr:
-                            run_label.underline = True
-                            run_label.font.color.rgb = RGBColor(185, 28, 28)
-                        add_formatted_text(p_cell, content, font_name='Times New Roman', font_size_pt=font_size_pt)
-                    else:
-                        add_formatted_text(p_cell, str(opt), font_name='Times New Roman', font_size_pt=font_size_pt)
+                    _render_option_with_prefix(
+                        p_cell,
+                        str(opt).strip(),
+                        r'^\*?\s*([A-Fa-f])([\.\:\)])\s*(.*)',
+                        font_name='Times New Roman',
+                        font_size_pt=font_size_pt,
+                        is_highlight=bool(show_answers and is_corr),
+                    )
 
             else:
                 for opt_idx, opt in enumerate(options):
@@ -1092,20 +1154,14 @@ def render_quiz_document_content(
                     p_opt.paragraph_format.line_spacing = opt_line_spacing
 
                     is_corr = is_option_correct(opt_idx, str(opt), raw_ca)
-                    match_prefix = re.match(r'^(\*?\s*[A-Fa-f][\.\:\)])\s*(.*)', str(opt).strip())
-                    if match_prefix:
-                        label = match_prefix.group(1) + " "
-                        content = match_prefix.group(2)
-                        run_label = p_opt.add_run(label)
-                        run_label.bold = True
-                        run_label.font.name = 'Times New Roman'
-                        run_label.font.size = Pt(font_size_pt)
-                        if show_answers and is_corr:
-                            run_label.underline = True
-                            run_label.font.color.rgb = RGBColor(185, 28, 28)
-                        add_formatted_text(p_opt, content, font_name='Times New Roman', font_size_pt=font_size_pt)
-                    else:
-                        add_formatted_text(p_opt, str(opt), font_name='Times New Roman', font_size_pt=font_size_pt)
+                    _render_option_with_prefix(
+                        p_opt,
+                        str(opt).strip(),
+                        r'^\*?\s*([A-Fa-f])([\.\:\)])\s*(.*)',
+                        font_name='Times New Roman',
+                        font_size_pt=font_size_pt,
+                        is_highlight=bool(show_answers and is_corr),
+                    )
 
     # 5. Bảng đáp án tổng hợp (Chỉ in khi show_key_table = True)
     if show_key_table and questions:

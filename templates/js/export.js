@@ -937,14 +937,16 @@
                     optStr = optStr.replace(/\s*\[\s*(?:ĐÚNG|DUNG|SAI|Đ|S|TRUE|FALSE)\s*\]/gi, '');
                     optStr = optStr.replace(/(?:[\t\|]|[\-–—\:\;]\s*|\s{2,}|\s*-\s*|\s*:\s*)(?:ĐÚNG|SAI|Đ|S)\s*$/gi, '').trim();
 
-                    const match = optStr.match(/^(\*?\s*([a-dA-D]))([\.\:\)])\s*(.*)/);
-                    let label = "";
+                    const match = optStr.match(/^(\*?\s*([a-dA-D]))([\.\:\)])\s*([\s\S]*)/);
+                    let letter = "";
+                    let punct = "";
                     let content = optStr;
                     let subKey = "";
                     let isD = false;
                     if (match) {
                         subKey = match[2].toLowerCase();
-                        label = match[2] + match[3] + " ";
+                        letter = match[2];
+                        punct = match[3];
                         content = match[4];
                         const hasStar = match[1].trim().startsWith('*');
                         if (subKey in caDict) {
@@ -955,13 +957,10 @@
                         }
                     }
 
-                    html += `<div class="q-opt-item">`;
-                    if (label) {
-                        if (showAnswers && isD) {
-                            html += `<strong class="q-opt-label" style="color: #b91c1c; text-decoration: underline;">${escapeHtml(label)}</strong>`;
-                        } else {
-                            html += `<strong class="q-opt-label">${escapeHtml(label)}</strong>`;
-                        }
+                    const tfHighlight = (showAnswers && isD) ? 'is-correct' : '';
+                    html += `<div class="q-opt-item ${tfHighlight}">`;
+                    if (letter) {
+                        html += `<strong class="q-opt-label"><span class="q-opt-letter">${escapeHtml(letter)}</span>${escapeHtml(punct)} </strong>`;
                     }
                     html += `<span>${formatText(content)}</span>`;
                     html += `</div>`;
@@ -976,18 +975,22 @@
                 options.forEach((opt, optIdx) => {
                     const optStr = String(opt).trim();
                     const isCorr = isOptionCorrect(optIdx, optStr, rawCa);
-                    const match = optStr.match(/^(\*?\s*[A-Fa-f][\.\:\)])\s*(.*)/);
-                    let label = "";
+                    const match = optStr.match(/^\*?\s*([A-Fa-f])([\.\:\)])\s*([\s\S]*)/);
+                    let letter = "";
+                    let punct = "";
                     let content = optStr;
                     if (match) {
-                        label = match[1] + " ";
-                        content = match[2];
+                        letter = match[1];
+                        punct = match[2];
+                        content = match[3];
                     }
 
                     const optHighlight = (showAnswers && isCorr) ? 'is-correct' : '';
 
                     html += `<div class="q-opt-item ${optHighlight}">`;
-                    if (label) html += `<strong class="q-opt-label">${escapeHtml(label)}</strong>`;
+                    if (letter) {
+                        html += `<strong class="q-opt-label"><span class="q-opt-letter">${escapeHtml(letter)}</span>${escapeHtml(punct)} </strong>`;
+                    }
                     html += `<span>${formatText(content)}</span>`;
                     html += `</div>`;
                 });

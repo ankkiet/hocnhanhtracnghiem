@@ -551,7 +551,7 @@ def test_card_editor_ui_and_cache_busting():
     assert 'id="btnEditorModeRaw"' in editor_html
     assert '20261222_html_autodetect_v3' in editor_html
     assert '20261228_login_reliability_v1' in index_html
-    assert '20261222_html_autodetect_v3' in export_html
+    assert '20261229_answer_red_v1' in export_html
 
     ed_path = BASE_DIR / "static/js/editor.js"
     parts = [

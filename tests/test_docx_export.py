@@ -327,35 +327,51 @@ class TestDocxMath(unittest.TestCase):
         tf_paras = [p for p in doc_teacher.paragraphs if any(p.text.strip().startswith(prefix) for prefix in ['a)', 'b)', 'c)', 'd)'])]
         self.assertEqual(len(tf_paras), 4)
 
-        # Mệnh đề a (Đúng): nhãn a) phải bôi đỏ gạch chân
+        # Mệnh đề a (Đúng): chỉ gạch chân chữ cái 'a', tô đỏ cả dấu ') ' và nội dung (không gạch chân nội dung)
         para_a = tf_paras[0]
         label_run_a = para_a.runs[0]
-        self.assertEqual(label_run_a.text.strip(), 'a)')
+        punct_run_a = para_a.runs[1]
+        self.assertEqual(label_run_a.text, 'a')
         self.assertTrue(label_run_a.underline)
         self.assertEqual(label_run_a.font.color.rgb, RGBColor(185, 28, 28))
+        self.assertEqual(punct_run_a.text, ') ')
+        self.assertFalse(punct_run_a.underline)
+        self.assertEqual(punct_run_a.font.color.rgb, RGBColor(185, 28, 28))
+        self.assertGreaterEqual(len(para_a.runs), 3)
+        for content_run in para_a.runs[2:]:
+            self.assertFalse(content_run.underline)
+            self.assertEqual(content_run.font.color.rgb, RGBColor(185, 28, 28))
         # Hoàn toàn không còn thẻ [ Đúng / Sai ]
         self.assertNotIn('[ Đúng / Sai ]', para_a.text)
         self.assertNotIn('[Đúng / Sai]', para_a.text)
 
-        # Mệnh đề b (Sai): nhãn b) phải ĐỂ NGUYÊN (không gạch chân, không bôi đỏ)
+        # Mệnh đề b (Sai): nhãn b) và nội dung phải ĐỂ NGUYÊN (không gạch chân, không bôi đỏ)
         para_b = tf_paras[1]
         label_run_b = para_b.runs[0]
-        self.assertEqual(label_run_b.text.strip(), 'b)')
+        self.assertEqual(label_run_b.text, 'b')
         self.assertFalse(label_run_b.underline)
         self.assertIsNone(label_run_b.font.color.rgb)
+        for r in para_b.runs[1:]:
+            self.assertFalse(r.underline)
+            self.assertIsNone(r.font.color.rgb)
         # Hoàn toàn không còn thẻ [ Đúng / Sai ]
         self.assertNotIn('[ Đúng / Sai ]', para_b.text)
         self.assertNotIn('[Đúng / Sai]', para_b.text)
 
-        # Mệnh đề c (Đúng): nhãn c) bôi đỏ gạch chân
+        # Mệnh đề c (Đúng): chỉ gạch chân chữ cái 'c', tô đỏ toàn bộ mệnh đề
         para_c = tf_paras[2]
         label_run_c = para_c.runs[0]
+        self.assertEqual(label_run_c.text, 'c')
         self.assertTrue(label_run_c.underline)
         self.assertEqual(label_run_c.font.color.rgb, RGBColor(185, 28, 28))
+        for content_run in para_c.runs[1:]:
+            self.assertFalse(content_run.underline)
+            self.assertEqual(content_run.font.color.rgb, RGBColor(185, 28, 28))
 
-        # Mệnh đề d (Sai): nhãn d) để nguyên
+        # Mệnh đề d (Sai): để nguyên
         para_d = tf_paras[3]
         label_run_d = para_d.runs[0]
+        self.assertEqual(label_run_d.text, 'd')
         self.assertFalse(label_run_d.underline)
         self.assertIsNone(label_run_d.font.color.rgb)
 
@@ -364,9 +380,135 @@ class TestDocxMath(unittest.TestCase):
         doc_student = Document(stream_student)
         student_tf_paras = [p for p in doc_student.paragraphs if any(p.text.strip().startswith(prefix) for prefix in ['a)', 'b)', 'c)', 'd)'])]
         for p in student_tf_paras:
-            label_run = p.runs[0]
-            self.assertFalse(label_run.underline)
-            self.assertIsNone(label_run.font.color.rgb)
+            for r in p.runs:
+                self.assertFalse(r.underline)
+                self.assertIsNone(r.font.color.rgb)
+
+    def test_export_quiz_mcq_correct_answer_red_only_letter_underlined(self):
+        """Kiểm tra MCQ 1 cột và 2/4 cột: đáp án đúng tô đỏ (gồm OMML), chỉ gạch chân 1 chữ cái đầu."""
+        from core.docx_exporter import export_quiz_to_docx
+        from docx.shared import RGBColor
+
+        red = RGBColor(185, 28, 28)
+        questions = [
+            {
+                "question": "Tìm điều kiện của m:",
+                "options": [
+                    r"*A. Giá trị $m < 4$",
+                    r"B. Giá trị $m > 4$",
+                    r"C. Giá trị $m = 4$",
+                    r"D. Không tồn tại $m$"
+                ],
+                "correct_answer": "A"
+            },
+            {
+                "question": "Chọn phương án dài hơn (1 cột):",
+                "options": [
+                    "A. Đây là phương án sai có độ dài lớn để bắt buộc hiển thị trên một cột riêng biệt",
+                    "B. Đây là phương án đúng có <u>phần</u> được gạch chân chủ ý trong đề tiếng Anh để kiểm tra",
+                    "C. Đây là một phương án sai khác cũng có độ dài lớn hơn ngưỡng tự động chia hai cột",
+                    "D. Đây là phương án sai cuối cùng dùng để kiểm thử xuất file Word một cột"
+                ],
+                "correct_answer": "B"
+            }
+        ]
+
+        # 1. Bản giáo viên - kiểm tra câu 1 ở bố cục 2 cột (table) và câu 2 ở bố cục 1 cột (paragraph)
+        stream_t = export_quiz_to_docx("ĐỀ THI MCQ", questions, show_answers=True, options_layout="2_col")
+        doc_t = Document(stream_t)
+
+        # Câu 1 (bảng 2 cột)
+        cell_a = doc_t.tables[0].cell(0, 0).paragraphs[0]
+        cell_b = doc_t.tables[0].cell(0, 1).paragraphs[0]
+        self.assertEqual(cell_a.runs[0].text, "A")
+        self.assertNotIn("*", cell_a.text)
+        self.assertTrue(cell_a.runs[0].underline)
+        self.assertEqual(cell_a.runs[0].font.color.rgb, red)
+        self.assertEqual(cell_a.runs[1].text, ". ")
+        self.assertFalse(cell_a.runs[1].underline)
+        self.assertEqual(cell_a.runs[1].font.color.rgb, red)
+        for r in cell_a.runs[2:]:
+            self.assertFalse(r.underline)
+            self.assertEqual(r.font.color.rgb, red)
+        self.assertIn("oMath", cell_a._p.xml)
+        self.assertIn('w:val="B91C1C"', cell_a._p.xml)
+
+        # Phương án sai B không đỏ, không gạch chân
+        for r in cell_b.runs:
+            self.assertFalse(r.underline)
+            self.assertIsNone(r.font.color.rgb)
+        self.assertNotIn('w:val="B91C1C"', cell_b._p.xml)
+
+        # Câu 2 (1 cột paragraph): đáp án đúng B chỉ gạch chân 'B', giữ nguyên <u>phần</u> chủ ý
+        stream_1col = export_quiz_to_docx("ĐỀ THI MCQ 1 CỘT", [questions[1]], show_answers=True, options_layout="1_col")
+        doc_1col = Document(stream_1col)
+        para_q2_b = next(p for p in doc_1col.paragraphs if p.text.startswith("B. Đây là phương án đúng"))
+        para_q2_a = next(p for p in doc_1col.paragraphs if p.text.startswith("A. Đây là phương án sai"))
+        self.assertEqual(para_q2_b.runs[0].text, "B")
+        self.assertTrue(para_q2_b.runs[0].underline)
+        self.assertEqual(para_q2_b.runs[0].font.color.rgb, red)
+        self.assertEqual(para_q2_b.runs[1].text, ". ")
+        self.assertFalse(para_q2_b.runs[1].underline)
+        self.assertEqual(para_q2_b.runs[1].font.color.rgb, red)
+        for r in para_q2_b.runs[2:]:
+            self.assertEqual(r.font.color.rgb, red)
+            if r.text == "phần":
+                self.assertTrue(r.underline)
+            else:
+                self.assertFalse(r.underline)
+        for r in para_q2_a.runs:
+            self.assertFalse(r.underline)
+            self.assertIsNone(r.font.color.rgb)
+
+        # 2. Bản học sinh: không tô đỏ, không gạch chân chữ cái đầu
+        stream_s = export_quiz_to_docx("ĐỀ THI MCQ", questions, show_answers=False, options_layout="2_col")
+        doc_s = Document(stream_s)
+        s_cell_a = doc_s.tables[0].cell(0, 0).paragraphs[0]
+        self.assertNotIn("*", s_cell_a.text)
+        for r in s_cell_a.runs:
+            self.assertFalse(r.underline)
+            self.assertIsNone(r.font.color.rgb)
+        self.assertNotIn('w:val="B91C1C"', s_cell_a._p.xml)
+
+    def test_export_studio_css_js_html_highlight_rules(self):
+        """Đảm bảo Export Studio (xem trước A4 & in PDF) chỉ gạch chân 1 chữ cái và đồng bộ file."""
+        import re
+        base = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
+
+        def read_text(rel_path):
+            with open(os.path.join(base, rel_path), 'r', encoding='utf-8') as f:
+                return f.read()
+
+        css = read_text('static/css/export.css')
+        js = read_text('static/js/export.js')
+        html_static = read_text('static/export.html')
+        html_tpl = read_text('templates/export.html')
+
+        for name, content in [('static/css/export.css', css), ('static/export.html', html_static), ('templates/export.html', html_tpl)]:
+            m = re.search(r'\.q-opt-item\.is-correct\s*\{([^}]*)\}', content)
+            self.assertIsNotNone(m, f"Thiếu rule .q-opt-item.is-correct trong {name}")
+            block = m.group(1)
+            self.assertIn('#b91c1c', block.lower(), f"Thiếu màu đỏ #b91c1c trong {name}")
+            self.assertNotIn('underline', block.lower(), f"Không được gạch chân toàn bộ .q-opt-item.is-correct trong {name}")
+            m_letter = re.search(r'\.q-opt-item\.is-correct\s+\.q-opt-letter\s*\{([^}]*)\}', content)
+            self.assertIsNotNone(m_letter, f"Thiếu rule .q-opt-letter trong {name}")
+            self.assertIn('text-decoration: underline', m_letter.group(1).lower())
+
+        self.assertIn('class="q-opt-letter"', js)
+        self.assertNotIn('style="color: #b91c1c; text-decoration: underline;"', js)
+
+        # Kiểm tra đồng bộ giữa các bản sao
+        sync_pairs = [
+            ('static/export.html', 'templates/export.html'),
+            ('static/css/export.css', 'static/export.css'),
+            ('static/css/export.css', 'templates/export.css'),
+            ('static/css/export.css', 'templates/css/export.css'),
+            ('static/js/export.js', 'static/export.js'),
+            ('static/js/export.js', 'templates/export.js'),
+            ('static/js/export.js', 'templates/js/export.js'),
+        ]
+        for src, dst in sync_pairs:
+            self.assertEqual(read_text(src), read_text(dst), f"{src} chưa đồng bộ với {dst}")
 
 
 if __name__ == '__main__':
