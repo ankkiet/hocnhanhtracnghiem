@@ -150,6 +150,8 @@ def test_index_and_scripts_synced_for_practice_lives():
         index_html = f.read()
     assert 'id="practiceLivesBarDesktop"' in index_html
     assert 'id="practiceLivesBarMobile"' in index_html
+    assert '/script.js?v=20270101_practice_lives' in index_html
+    assert '/style.css?v=20270101_practice_lives' in index_html
 
     for js_path in [
         "static/js/script.source.js",
