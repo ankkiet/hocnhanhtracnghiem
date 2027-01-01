@@ -1033,15 +1033,19 @@ def clean_option_text(opt: str) -> tuple:
     # Phát hiện gạch chân (<u>), highlight / tô đỏ / tô màu nền (<MARK>), dấu tick trong phương án
     has_mark_tag = bool(re.search(r'</?MARK>', opt_str, re.IGNORECASE))
     # Chỉ coi <u> là dấu hiệu đáp án đúng nếu gạch chân ở nhãn (<u>A.</u>) hoặc gạch chân toàn bộ nội dung phương án
-    # Không tính gạch chân một chữ cái/âm tiết bên trong từ (ví dụ bài tập phát âm: ch<u>i</u>ldhood)
-    has_phonetic_underline = bool(re.search(r'\b\w+<u>\w+</u>|\b\w*<u>[a-zA-Z]{1,2}</u>\w+\b', opt_str))
-    has_underline_tag = bool(re.search(r'</?u>', opt_str, re.IGNORECASE)) and not has_phonetic_underline
+    # Không tính gạch chân một chữ cái/âm tiết bên trong từ (ví dụ bài tập phát âm: ch<u>i</u>ldhood, <u>i</u>dentify)
+    phonetic_u_re = re.compile(
+        r'(?:(?<=[A-Za-zÀ-ỹ])<u>[A-Za-zÀ-ỹ]{1,4}</u>|<u>[A-Za-zÀ-ỹ]{1,4}</u>(?=[A-Za-zÀ-ỹ]))',
+        re.IGNORECASE,
+    )
+    opt_without_phonetic_u = phonetic_u_re.sub('', opt_str)
+    has_underline_tag = bool(re.search(r'</?u>', opt_without_phonetic_u, re.IGNORECASE))
     has_star = '*' in opt_str[:15]
     has_tick = any(c in opt_plain for c in ['✓', '✔', '☑'])
 
     # Phát hiện nhãn chữ tường minh trên opt_plain (ưu tiên cao hơn tín hiệu màu/thẻ <MARK>)
-    has_explicit_true = bool(re.search(r'\[(ĐÚNG|DUNG|Đ|TRUE|T)\]|\((Đúng|Dung|Đ|True|T)\)|✓|✔|☑', opt_plain, re.IGNORECASE))
-    has_explicit_false = bool(re.search(r'\[(SAI|S|FALSE|F)\]|\((Sai|S|False|F)\)|✗|✘', opt_plain, re.IGNORECASE))
+    has_explicit_true = bool(re.search(r'\[(ĐÚNG|DUNG|Đ|TRUE|T)\]|(?<![A-Za-zÀ-ỹ])\((Đúng|Dung|Đ|True|T)\)|✓|✔|☑', opt_plain, re.IGNORECASE))
+    has_explicit_false = bool(re.search(r'\[(SAI|S|FALSE|F)\]|(?<![A-Za-zÀ-ỹ])\((Sai|S|False|F)\)|✗|✘', opt_plain, re.IGNORECASE))
 
     # Phát hiện đánh dấu ở cuối dòng (ví dụ \tĐ, \tS, - Đ, - S, - Đúng, - Sai, : Đúng, : Sai)
     trailing_corr_m = re.search(r'(?:[\t\|]|[\-–—\:\;]\s*|\s{2,}|\s*-\s*|\s*:\s*)(Đúng|ĐÚNG|DUNG|dung|Đ)\s*$', opt_plain, re.IGNORECASE)
@@ -1079,7 +1083,7 @@ def clean_option_text(opt: str) -> tuple:
 
     # 2. Xóa các thẻ đánh dấu explicit [ĐÚNG], [SAI], [ Đúng / Sai ], checkmarks và đánh dấu Đ/S ở đuôi
     cleaned = re.sub(r'\[\s*(?:Đúng|Đ)\s*[/|\\]\s*(?:Sai|S)\s*\](?:\s*[\-–—\:]\s*(?:ĐÚNG|SAI|Đ|S|True|False))?', '', opt_str, flags=re.IGNORECASE).strip()
-    cleaned = re.sub(r'\[(ĐÚNG|DUNG|SAI|Đ|S|TRUE|FALSE|T|F)\]|\((Đúng|Dung|Sai|Đ|S|True|False|T|F)\)|✓|✔|✗|✘', '', cleaned, flags=re.IGNORECASE).strip()
+    cleaned = re.sub(r'\[(ĐÚNG|DUNG|SAI|Đ|S|TRUE|FALSE|T|F)\]|(?<![A-Za-zÀ-ỹ])\((Đúng|Dung|Sai|Đ|S|True|False|T|F)\)|✓|✔|✗|✘', '', cleaned, flags=re.IGNORECASE).strip()
     for _ in range(3):
         cleaned = re.sub(r'<(MARK|b|strong|i|u|span|font)\b[^>]*>\s*</\1>', '', cleaned, flags=re.IGNORECASE).strip()
     if trailing_corr_m:
@@ -1135,8 +1139,18 @@ def clean_option_text(opt: str) -> tuple:
             cleaned_content = m_tag_post.group(2).strip()
 
     # Loại bỏ các thẻ <MARK>, </MARK>, <u>, </u> đánh dấu đáp án khỏi nội dung phương án
+    # nhưng giữ nguyên các thẻ <u>...</u> gạch chân phát âm bên trong từ (ví dụ d<u>i</u>agnose, <u>i</u>dentify)
     cleaned_content = re.sub(r'</?MARK>', '', cleaned_content, flags=re.IGNORECASE)
+    _phonetic_u_saved = []
+
+    def _stash_phonetic_u(m: re.Match) -> str:
+        _phonetic_u_saved.append(m.group(0))
+        return f"\uFFF0HNTNPHON{len(_phonetic_u_saved) - 1}\uFFF1"
+
+    cleaned_content = phonetic_u_re.sub(_stash_phonetic_u, cleaned_content)
     cleaned_content = re.sub(r'</?u>', '', cleaned_content, flags=re.IGNORECASE).strip()
+    for _idx_pu, _val_pu in enumerate(_phonetic_u_saved):
+        cleaned_content = cleaned_content.replace(f"\uFFF0HNTNPHON{_idx_pu}\uFFF1", _val_pu)
     # Loại bỏ thẻ đóng mồ côi ở đầu nội dung phương án (ví dụ </b>, </i>)
     cleaned_content = re.sub(r'^\s*</(?:b|B|i|I|u|U|MARK|mark|strong|STRONG)>\s*', '', cleaned_content).strip()
 

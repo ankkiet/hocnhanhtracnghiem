@@ -13077,8 +13077,8 @@ function parseEditorText(text, existingData = null) {
 
     // Nhận diện Tiêu đề Phần / Nhóm chặt chẽ (tránh cắt nhầm câu có từ "phần", "chương", "bài tập", "v.v.", "i.")
     const strongGroupRegex = /^(?:(?:PHẦN|PHAN|PART|CHƯƠNG|CHUONG)\s+(?:(?:IV|III|II|I|VI|V|[1-9]\d?|[A-D])(?:\s*[\.\:\-\–\—\)]|\s|$)|(?:THỨ\s+(?:NHẤT|HAI|BA|TƯ|NĂM)|TỰ\s*LUẬN|TRẮC\s*NGHIỆM|ĐÚNG\s*[\/\-]?\s*SAI|TRẢ\s*LỜI\s*NGẮN|ĐỌC\s*HIỂU)\b)|(?:Phần|Phan|Part|Chương|Chuong)\s+(?:(?:IV|III|II|I|VI|V|[1-9]\d?|[A-D])\s*[\.\:\-\–\—\)]|(?:tự\s*luận|trắc\s*nghiệm|đúng\s*[\/\-]?\s*sai|trả\s*lời\s*ngắn|đọc\s*hiểu|thứ\s+(?:nhất|hai|ba|tư|năm))\b)|BÀI\s+TẬP\s+(?:(?:TỰ\s*LUẬN|TRẮC\s*NGHIỆM|VẬN\s*DỤNG|THỰC\s*HÀNH)\b|(?:IV|III|II|I|VI|V|[1-9]\d?)\s*[\.\:\-\–\—]))/;
-    const romanGroupRegex = /^(?:I{1,3}|IV|V|VI{0,3})\.\s+\S/;
-    const sectionKeywordRegex = /(?:TRẮC\s*NGHIỆM|TỰ\s*LUẬN|ĐÚNG\s*[\/\-]?\s*SAI|TRẢ\s*LỜI\s*NGẮN|ĐỌC\s*HIỂU|MULTIPLE\s*CHOICE|READING|WRITING|LISTENING|PHONETICS|GRAMMAR|VOCABULARY|NHẬN\s*BIẾT|THÔNG\s*HIỂU|VẬN\s*DỤNG)/i;
+    const romanGroupRegex = /^(?:X|IX|VIII|VII|VI|V|IV|I{1,3})\.\s+\S/;
+    const sectionKeywordRegex = /(?:TRẮC\s*NGHIỆM|TỰ\s*LUẬN|ĐÚNG\s*[\/\-]?\s*SAI|TRẢ\s*LỜI\s*NGẮN|ĐỌC\s*HIỂU|MULTIPLE\s*CHOICE|READING|WRITING|LISTENING|PHONETICS|GRAMMAR|VOCABULARY|NHẬN\s*BIẾT|THÔNG\s*HIỂU|VẬN\s*DỤNG|MARK\s+THE\s+LETTER|INDICATE\s+THE\s+WORD|CHOOSE\s+THE|PRONUNCIATION|PRIMARY\s+STRESS|CLOSEST\s+IN\s+MEANING|OPPOSITE\s+IN\s+MEANING|CORRECT\s+ARRANGEMENT|READ\s+THE\s+FOLLOWING)/i;
 
     // Tự động phân tách và chuẩn hóa dòng nếu bị dính liền do người dùng nhấn Backspace / xóa dòng trống trong contenteditable:
     // a. Tách câu hỏi bị dính liền vào phương án trước: "... d) ... Câu 2: ..." -> "...\nCâu 2: ..."
@@ -13157,7 +13157,7 @@ function parseEditorText(text, existingData = null) {
             return true;
         }
         if (romanGroupRegex.test(plain)) {
-            const afterRoman = plain.replace(/^(?:I{1,3}|IV|V|VI{0,3})\.\s+/, '').trim();
+            const afterRoman = plain.replace(/^(?:X|IX|VIII|VII|VI|V|IV|I{1,3})\.\s+/, '').trim();
             const lettersOnly = afterRoman.replace(/[^\p{L}]/gu, '');
             const isAllUpperTitle = lettersOnly.length >= 4 && lettersOnly === lettersOnly.toUpperCase() && lettersOnly !== lettersOnly.toLowerCase();
             if (!sectionKeywordRegex.test(afterRoman) && !isAllUpperTitle) return false;
@@ -13269,16 +13269,26 @@ function parseEditorText(text, existingData = null) {
             const char = charRaw.replace('*', '').trim();
             
             // Nhận diện đáp án đúng MCQ: dấu *, thẻ <u>, thẻ <MARK>, tick, nhãn [ĐÚNG]
+            const _phonUReSingle = /(?:(?<=[A-Za-zÀ-ỹ])<u>[A-Za-zÀ-ỹ]{1,4}<\/u>|<u>[A-Za-zÀ-ỹ]{1,4}<\/u>(?=[A-Za-zÀ-ỹ]))/gi;
+            const _lineForUCheck = line.replace(_phonUReSingle, '');
             const isCorrect = charRaw.includes('*')
                 || /^\s*(?:<[^>]+>\s*)*\*/.test(line)
-                || /<\/?(?:MARK|u)>/i.test(line)
+                || /<\/?MARK>/i.test(line)
+                || /^\s*(?:<[^>]+>\s*)*<u>\s*\*?[A-D][\.\:\)]/i.test(_lineForUCheck)
+                || /^\s*\*?[A-D][\.\:\)]\s*<u>/i.test(_lineForUCheck)
                 || /[✓✔☑]/i.test(line)
-                || /\[(ĐÚNG|DUNG|Đ|TRUE|T)\]|\((Đúng|Dung|Đ|True|T)\)/i.test(line);
+                || /\[(ĐÚNG|DUNG|Đ|TRUE|T)\]|(?<![A-Za-zÀ-ỹ])\((Đúng|Dung|Đ|True|T)\)/i.test(line);
 
             let optContent = line.replace(mcqOptRegex, '').trim();
-            let cleanContent = optContent.replace(/<\/?(?:MARK|u)>/gi, '')
-                                         .replace(/\[(ĐÚNG|DUNG|SAI|Đ|S|TRUE|FALSE|T|F)\]|\((Đúng|Dung|Sai|Đ|S|True|False|T|F)\)|[✓✔☑✗✘]/gi, '')
+            const _phonUSavedSingle = [];
+            let cleanContent = optContent.replace(/<\/?MARK>/gi, '')
+                                         .replace(_phonUReSingle, (pm) => { _phonUSavedSingle.push(pm); return `\uFFF0PUS${_phonUSavedSingle.length - 1}\uFFF1`; })
+                                         .replace(/<\/?u>/gi, '')
+                                         .replace(/\[(ĐÚNG|DUNG|SAI|Đ|S|TRUE|FALSE|T|F)\]|(?<![A-Za-zÀ-ỹ])\((Đúng|Dung|Sai|Đ|S|True|False|T|F)\)|[✓✔☑✗✘]/gi, '')
                                          .trim();
+            for (let _pui = 0; _pui < _phonUSavedSingle.length; _pui++) {
+                cleanContent = cleanContent.replace(`\uFFF0PUS${_pui}\uFFF1`, _phonUSavedSingle[_pui]);
+            }
             
             const fullOpt = `${char}. ${cleanContent}`;
             currentQ.options.push(fullOpt);

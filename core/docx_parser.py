@@ -61,7 +61,7 @@ RE_GROUP_TITLE = re.compile(
     r'|BÀI\s+TẬP\s+(?:(?:TỰ\s*LUẬN|TRẮC\s*NGHIỆM|VẬN\s*DỤNG|THỰC\s*HÀNH)\b|(?:IV|III|II|I|VI|V|[1-9]\d?)\s*[\.\:\-\–\—])'
     r'|TEST\s+\d+\b'
     r'|MỨC\s+ĐỘ\s*[\:\-]?\s*(?:NHẬN\s*BIẾT|THÔNG\s*HIỂU|VẬN\s*DỤNG(?:\s*CAO)?)\b'
-    r'|(?:IV|III|II|I)\.\s+(?:[A-ZÀ-Ỹ\s]{4,}|.*(?:TRẮC\s*NGHIỆM|TỰ\s*LUẬN|ĐÚNG\s*[\/\-]?\s*SAI|TRẢ\s*LỜI\s*NGẮN|ĐỌC\s*HIỂU))'
+    r'|(?:X|IX|VIII|VII|VI|V|IV|III|II|I)\.\s+(?:[A-ZÀ-Ỹ\s]{4,}|.*(?:TRẮC\s*NGHIỆM|TỰ\s*LUẬN|ĐÚNG\s*[\/\-]?\s*SAI|TRẢ\s*LỜI\s*NGẮN|ĐỌC\s*HIỂU|(?i:MARK\s+THE\s+LETTER|INDICATE\s+THE\s+WORD|CHOOSE\s+THE|PRONUNCIATION|PRIMARY\s+STRESS|CLOSEST\s+IN\s+MEANING|OPPOSITE\s+IN\s+MEANING|CORRECT\s+ARRANGEMENT|READ\s+THE\s+FOLLOWING|MULTIPLE\s+CHOICE|PHONETICS|VOCABULARY|GRAMMAR)))'
     r')'
 )
 
@@ -1985,6 +1985,22 @@ def _extract_cell_content(cell, doc=None, counters: Optional[dict] = None, image
     return cell.text.strip()
 
 
+def _extract_layout_cell_lines(cell, doc=None, counters: Optional[dict] = None, image_mapping: Optional[dict] = None) -> str:
+    """Trích xuất nội dung ô bảng dàn trang câu hỏi và giữ nguyên dấu xuống dòng giữa các đoạn văn."""
+    if not cell:
+        return ""
+    if doc is not None and counters is not None and image_mapping is not None:
+        cell_paras = []
+        for cp in cell._element.xpath(
+            './/*[local-name()="p" and not(ancestor::*[local-name()="txbxContent"]) and not(ancestor::*[local-name()="Fallback"])]'
+        ):
+            pt = _process_p_element(cp, doc, counters, image_mapping)
+            if pt.strip():
+                cell_paras.append(pt.strip())
+        return "\n".join(cell_paras)
+    return cell.text.strip()
+
+
 
 
 
@@ -2543,6 +2559,116 @@ def extract_options_only_table(table: Table, doc=None, counters=None, image_mapp
     return None
 
 
+def extract_layout_questions_table(table: Table, doc=None, counters=None, image_mapping=None) -> Optional[List[str]]:
+    """
+    Nhận diện và bóc tách bảng dàn trang chứa câu hỏi trắc nghiệm không có dòng tiêu đề.
+    Ví dụ: bảng phát âm/trọng âm tiếng Anh dạng [Question 1. | A. ... | B. ... | C. ... | D. ...],
+    hoặc dạng 4 cột [Question 1. A. ... | B. ... | C. ... | D. ...],
+    hoặc dạng 2 dòng cho mỗi câu ([Question 1. ...] / [A. | B. | C. | D.]).
+    """
+    if not table or not table.rows:
+        return None
+
+    re_q_explicit = re.compile(
+        r'^\s*(?:[\(\[]?\s*(?:Câu\s*hỏi|Câu|Bài|Question|Q)\s*\d+[\.\:\-\/\)]?)',
+        re.IGNORECASE,
+    )
+    re_q_bare_num = re.compile(r'^\s*\d+[\.\:\)]?\s*$')
+    re_q_with_opt_a = re.compile(
+        r'^\s*(?:(?:Câu\s*hỏi|Câu|Bài|Question|Q)\s*\d+|\d+)[\.\:\-\/\)]\s*\*?A[\.\:\)\-\]]',
+        re.IGNORECASE,
+    )
+    re_opt_cell = re.compile(r'^\s*[\(\[]?\*?([A-D])[\.\:\)\-\]](?:\s|$)')
+    re_inline_opts = re.compile(r'(?:^|\n|\t|\s{2,})[\(\[]?\*?([A-D])[\.\:\)\-\]]\s+\S')
+
+    # Lượt 1: chỉ đọc plain text để nhận diện, tuyệt đối không làm biến đổi counters/image_mapping
+    seen_tcs = set()
+    explicit_q_row_count = 0
+    opt_row_count = 0
+    mcq_row_count = 0
+    max_row_opt_count = 0
+    all_opt_letters = set()
+
+    for row in table.rows:
+        row_texts = []
+        for cell in row.cells:
+            if cell._tc in seen_tcs:
+                continue
+            seen_tcs.add(cell._tc)
+            txt = cell.text.strip()
+            if txt:
+                row_texts.append(txt)
+
+        if not row_texts:
+            continue
+
+        has_explicit_q = any(re_q_explicit.match(t) for t in row_texts)
+        has_bare_num_q = bool(re_q_bare_num.match(row_texts[0]))
+
+        row_opt_letters = set()
+        for t in row_texts:
+            m_cell = re_opt_cell.match(t)
+            if m_cell:
+                row_opt_letters.add(m_cell.group(1))
+            if re_q_with_opt_a.match(t):
+                row_opt_letters.add('A')
+            if re_q_explicit.match(t):
+                inline_found = re_inline_opts.findall(t)
+                if len(set(inline_found)) >= 2:
+                    row_opt_letters.update(inline_found)
+
+        all_opt_letters.update(row_opt_letters)
+        max_row_opt_count = max(max_row_opt_count, len(row_opt_letters))
+
+        if has_explicit_q:
+            explicit_q_row_count += 1
+        if len(row_opt_letters) >= 2:
+            opt_row_count += 1
+        if (has_explicit_q and len(row_opt_letters) >= 2) or (has_bare_num_q and len(row_opt_letters) >= 3):
+            mcq_row_count += 1
+
+    is_layout_q_table = (
+        mcq_row_count >= 2
+        or (mcq_row_count == 1 and explicit_q_row_count >= 1 and max_row_opt_count >= 3)
+        or (explicit_q_row_count >= 1 and opt_row_count >= 1 and len(all_opt_letters) >= 3)
+    )
+    if not is_layout_q_table:
+        return None
+
+    # Lượt 2: trích xuất nội dung HTML giữ nguyên định dạng (kể cả gạch chân <u> phát âm)
+    re_inline_opt_a_split = re.compile(
+        r'^((?:<[^>]+>\s*)*[\(\[]?\s*(?:(?:Câu\s*hỏi|Câu|Bài|Question|Q)\s*\d+|\d+)[\.\:\-\/\)]\s*(?:</[^>]+>\s*)*)\s+((?:<[^>]+>\s*)*\*?A[\.\:\)\-\]])',
+        re.IGNORECASE,
+    )
+
+    seen_tcs_extract = set()
+    question_blocks: List[str] = []
+
+    for row in table.rows:
+        row_lines: List[str] = []
+        for cell in row.cells:
+            if cell._tc in seen_tcs_extract:
+                continue
+            seen_tcs_extract.add(cell._tc)
+            extracted = _extract_layout_cell_lines(cell, doc, counters, image_mapping).strip()
+            if extracted:
+                row_lines.append(extracted)
+
+        if not row_lines:
+            continue
+
+        first_line = row_lines[0]
+        plain_first = re.sub(r'<[^>]+>', '', first_line).strip()
+        if re.fullmatch(r'\d+', plain_first):
+            row_lines[0] = f"{first_line}."
+        elif re_inline_opt_a_split.match(first_line):
+            row_lines[0] = re_inline_opt_a_split.sub(r'\1\n\2', first_line, count=1)
+
+        question_blocks.append("\n" + "\n".join(row_lines) + "\n")
+
+    return question_blocks if question_blocks else None
+
+
 
 
 
@@ -2700,6 +2826,13 @@ def parse_docx_to_marked_text(file_path):
                     full_text.append(f"\n{opt_item}\n")
                 continue
 
+            # 3b. Bảng dàn trang danh sách câu hỏi trắc nghiệm không có dòng tiêu đề (VD: Question 1. | A. | B. | C. | D.)
+            layout_q_res = extract_layout_questions_table(tbl, doc, counters, image_mapping)
+            if layout_q_res:
+                for q_block in layout_q_res:
+                    full_text.append(q_block)
+                continue
+
             # 4. Kiểm tra xem có phải bảng Đúng/Sai (chuẩn GDPT 2018 Phần II hoặc HocNhanhTN Cách 2)
             tf_full = parse_hocnhanhtn_tf_table_full(tbl, doc, counters, image_mapping)
             if tf_full:
@@ -2793,6 +2926,21 @@ def parse_docx_to_marked_text(file_path):
 
 
 
+    # Bảo vệ các khối <table>, <pre>, <code> trước khi tách phương án cùng dòng
+    _protected_blocks: List[str] = []
+
+    def _stash_protected_block(m: re.Match) -> str:
+        idx = len(_protected_blocks)
+        _protected_blocks.append(m.group(0))
+        return f"\uFFF0HNTNPROT{idx}\uFFF1"
+
+    raw_output = re.sub(
+        r'<table\b[^>]*>[\s\S]*?</table>|<(pre|code)\b[^>]*>[\s\S]*?</\1>',
+        _stash_protected_block,
+        raw_output,
+        flags=re.IGNORECASE,
+    )
+
     # Tách các phương án A-D trên cùng 1 dòng thành từng dòng riêng biệt (yêu cầu tab, 2 khoảng trắng trở lên hoặc sau dấu câu)
 
     raw_output = re.sub(
@@ -2816,6 +2964,9 @@ def parse_docx_to_marked_text(file_path):
         raw_output
 
     )
+
+    for idx, block_html in enumerate(_protected_blocks):
+        raw_output = raw_output.replace(f"\uFFF0HNTNPROT{idx}\uFFF1", block_html)
 
     return raw_output, image_mapping
 

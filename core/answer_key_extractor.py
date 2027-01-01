@@ -81,10 +81,28 @@ class AnswerKeyMap(dict):
             if linear_num is not None and linear_num in self.part1:
                 return self.part1[linear_num]
 
-        # Cuối cùng thử tra trong self nói chung
+        # Cuối cùng thử tra trong self nói chung (có kiểm tra kiểu để tránh trả nhầm dict Đúng/Sai cho câu MCQ)
         for c in candidates:
-            if c in self:
-                return self[c]
+            if c not in self:
+                continue
+            val = self[c]
+            if q_type == "true_false":
+                if isinstance(val, dict):
+                    return val
+                if isinstance(val, str) and not re.fullmatch(r'[A-F]', val.strip(), re.IGNORECASE) and len(val.strip()) >= 2:
+                    return val
+            elif q_type == "short_answer":
+                if isinstance(val, (str, int, float)) and not isinstance(val, bool):
+                    s = str(val).strip()
+                    has_structured = bool(self.part1 or self.part2 or self.part3 or self.part4)
+                    if not (has_structured and re.fullmatch(r'[A-F]', s, re.IGNORECASE)):
+                        return s
+            elif q_type == "essay":
+                if isinstance(val, (str, int, float)) and not isinstance(val, bool):
+                    return str(val).strip()
+            else: # MCQ: tuyệt đối không trả dict Đúng/Sai
+                if isinstance(val, str) and not isinstance(val, dict):
+                    return val
         return None
 
     def to_summary_text(self) -> str:
@@ -163,29 +181,60 @@ def extract_answer_key_from_doc(doc, full_text: str = "") -> AnswerKeyMap:
             num_rows = len(table.rows)
             num_cols = len(table.columns) if hasattr(table, 'columns') else len(table.rows[0].cells)
 
-            # Dạng A: Bảng phân tích Đúng/Sai có các cột [Câu, a, b, c, d]
             header_cells = [c.text.strip().lower() for c in table.rows[0].cells]
-            has_abcd_header = any('a' in h for h in header_cells) and any('b' in h for h in header_cells)
-            if has_abcd_header and num_rows >= 2:
-                col_a = next((idx for idx, h in enumerate(header_cells) if re.search(r'\ba\b|^a[\.\:\)]', h)), None)
-                col_b = next((idx for idx, h in enumerate(header_cells) if re.search(r'\bb\b|^b[\.\:\)]', h)), None)
-                col_c = next((idx for idx, h in enumerate(header_cells) if re.search(r'\bc\b|^c[\.\:\)]', h)), None)
-                col_d = next((idx for idx, h in enumerate(header_cells) if re.search(r'\bd\b|^d[\.\:\)]', h)), None)
+            # Bỏ qua bảng câu hỏi hoặc bảng phương án trắc nghiệm (VD: Question 1. | A. ... | B. ... | C. ... | D. ...)
+            if any(k in h for h in header_cells for k in ('câu hỏi', 'nội dung câu hỏi', 'phương án a', 'lựa chọn a')):
+                continue
+            re_mcq_opt_cell = re.compile(r'^\s*[\(\[]?\*?[A-D][\.\:\)\-\]]\s+\S')
+            is_mcq_layout_tbl = any(
+                sum(1 for c in r.cells if re_mcq_opt_cell.match(c.text.strip())) >= 2
+                for r in table.rows
+            )
+            if is_mcq_layout_tbl:
+                continue
 
-                if col_a is not None and col_b is not None:
-                    for r_idx in range(1, num_rows):
-                        row = table.rows[r_idx].cells
-                        q_match = re.search(r'\b(\d+)\b', row[0].text.strip())
-                        if not q_match:
-                            continue
-                        q_num = int(q_match.group(1))
-                        tf_dict = {}
-                        for char, c_idx in [('a', col_a), ('b', col_b), ('c', col_c), ('d', col_d)]:
-                            if c_idx is not None and c_idx < len(row):
-                                val_text = row[c_idx].text.strip().lower()
-                                tf_dict[char] = any(k in val_text for k in ['đ', 'đúng', 'true', 't', '✓', '✔', 'x', '1']) and not any(k in val_text for k in ['s', 'sai', 'false', 'f', '0'])
-                        if tf_dict:
-                            ak.set_answer(2, q_num, tf_dict)
+            # Dạng A: Bảng phân tích Đúng/Sai có các cột nhãn ngắn [Câu, a, b, c, d]
+            re_tf_col_label = re.compile(r'^(?:(?:lệnh\s*hỏi|ý|mệnh\s*đề|phương\s*án|cột|câu)\s*)?([a-d])[\.\:\)\-]?$', re.IGNORECASE)
+            re_tf_token = re.compile(r'^(?:đ|s|đúng|sai|true|false|t|f|✓|✔|x|v|1|0)[\.\)]?$', re.IGNORECASE)
+            col_map_tf = {}
+            for idx, h in enumerate(header_cells):
+                m_lbl = re_tf_col_label.fullmatch(h.strip())
+                if m_lbl:
+                    ch = m_lbl.group(1).lower()
+                    if ch not in col_map_tf:
+                        col_map_tf[ch] = idx
+            col_a = col_map_tf.get('a')
+            col_b = col_map_tf.get('b')
+            col_c = col_map_tf.get('c')
+            col_d = col_map_tf.get('d')
+
+            if col_a is not None and col_b is not None and num_rows >= 2:
+                tf_col_pairs = [(ch, ci) for ch, ci in [('a', col_a), ('b', col_b), ('c', col_c), ('d', col_d)] if ci is not None]
+                total_non_empty = 0
+                valid_tf_tokens = 0
+                pending_rows = []
+                for r_idx in range(1, num_rows):
+                    row = table.rows[r_idx].cells
+                    q_match = re.search(r'\b(\d+)\b', row[0].text.strip())
+                    if not q_match:
+                        continue
+                    q_num = int(q_match.group(1))
+                    tf_dict = {}
+                    for char, c_idx in tf_col_pairs:
+                        if c_idx < len(row):
+                            val_text = row[c_idx].text.strip().lower()
+                            if not val_text:
+                                continue
+                            total_non_empty += 1
+                            if re_tf_token.fullmatch(val_text):
+                                valid_tf_tokens += 1
+                                val_norm = val_text.rstrip('.)')
+                                tf_dict[char] = val_norm in {'đ', 'đúng', 'true', 't', '✓', '✔', 'x', 'v', '1'}
+                    if tf_dict:
+                        pending_rows.append((q_num, tf_dict))
+                if valid_tf_tokens >= 2 and total_non_empty > 0 and valid_tf_tokens >= total_non_empty * 0.7:
+                    for q_num, tf_dict in pending_rows:
+                        ak.set_answer(2, q_num, tf_dict)
                     continue
 
             # Dạng E: Bảng phân tách 2 cột riêng biệt [Đúng] và [Sai] (VD: [Câu, Ý, Đúng, Sai] hoặc [Câu, Lệnh hỏi, Đúng, Sai])
@@ -830,9 +879,13 @@ def reconcile_quiz_with_answer_key(quiz_data: List[Dict[str, Any]], answer_key: 
             elif q_type == 'essay':
                 q_item['correct_answer'] = str(official_ans).strip()
             else: # MCQ
+                if isinstance(official_ans, dict):
+                    continue
                 opts = q_item.get('options', [])
                 if opts:
-                    q_item['correct_answer'] = align_mcq_correct_answer(official_ans, opts)
+                    aligned = align_mcq_correct_answer(official_ans, opts)
+                    if aligned in opts or not (isinstance(existing_ca, str) and existing_ca.strip()):
+                        q_item['correct_answer'] = aligned
                 else:
                     q_item['correct_answer'] = str(official_ans).strip()
 
