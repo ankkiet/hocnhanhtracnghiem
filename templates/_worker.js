@@ -592,7 +592,7 @@ async function handleWorkerFetch(request, env, ctx) {
         host: {
           displayName: "HocNhanhTN",
           documentationUrl: "https://hocnhanhtn.online",
-          logoUrl: "https://hocnhanhtn.online/unnamed.jpg"
+          logoUrl: "https://hocnhanhtn.online/og-home.jpg"
         },
         entries: [
           {
@@ -638,7 +638,8 @@ async function handleWorkerFetch(request, env, ctx) {
     }
 
     const origin = url.origin;
-    const absoluteOgImage = `${origin}/unnamed.jpg`;
+    const absoluteHomeOgImage = `${origin}/og-home.jpg`;
+    const absoluteExamOgImage = `${origin}/og-exam.jpg`;
     const isBot = isSocialOrSearchBot(request);
 
     // Phục vụ trực tiếp các trang thông tin & chính sách pháp lý độc lập (AdSense & SEO compliance)
@@ -741,7 +742,7 @@ async function handleWorkerFetch(request, env, ctx) {
 
       if (!isBot) {
         return withEdgeHtmlCacheHeaders(
-          applyHtmlRewriterWithFallback(exportResponse, null, null, absoluteOgImage, url.href)
+          applyHtmlRewriterWithFallback(exportResponse, null, null, absoluteHomeOgImage, url.href)
         );
       }
 
@@ -749,10 +750,10 @@ async function handleWorkerFetch(request, env, ctx) {
       if (quizData && (quizData.title || (quizData.data && quizData.data.title))) {
         const quizTitle = quizData.title || (quizData.data && quizData.data.title) || `Đề thi #${exportQuizId}`;
         const pageTitle = `Xuất bản: ${quizTitle} - HocNhanhTN`;
-        return applyHtmlRewriterWithFallback(exportResponse, pageTitle, pageTitle, absoluteOgImage, url.href);
+        return applyHtmlRewriterWithFallback(exportResponse, pageTitle, pageTitle, absoluteHomeOgImage, url.href);
       }
 
-      return applyHtmlRewriterWithFallback(exportResponse, null, null, absoluteOgImage, url.href);
+      return applyHtmlRewriterWithFallback(exportResponse, null, null, absoluteHomeOgImage, url.href);
     }
 
     // 1. Xử lý riêng cho Studio Soát lỗi & Biên tập (/editor, /editor/*, /editor.html)
@@ -796,7 +797,7 @@ async function handleWorkerFetch(request, env, ctx) {
 
       if (!isBot) {
         return withEdgeHtmlCacheHeaders(
-          applyHtmlRewriterWithFallback(editorResponse, null, null, absoluteOgImage, url.href)
+          applyHtmlRewriterWithFallback(editorResponse, null, null, absoluteHomeOgImage, url.href)
         );
       }
 
@@ -805,10 +806,10 @@ async function handleWorkerFetch(request, env, ctx) {
       if (quizData && quizData.status === 'success' && quizData.title) {
         const rawTitle = quizData.title.trim();
         const pageTitle = `Soát lỗi đề: ${rawTitle} - HocNhanhTN`;
-        return applyHtmlRewriterWithFallback(editorResponse, pageTitle, pageTitle, absoluteOgImage, url.href);
+        return applyHtmlRewriterWithFallback(editorResponse, pageTitle, pageTitle, absoluteHomeOgImage, url.href);
       }
 
-      return applyHtmlRewriterWithFallback(editorResponse, null, null, absoluteOgImage, url.href);
+      return applyHtmlRewriterWithFallback(editorResponse, null, null, absoluteHomeOgImage, url.href);
     }
 
     // 1c. Xử lý riêng cho Tùy chọn Xuất bản (/publish, /publish/*, /publish.html)
@@ -855,7 +856,7 @@ async function handleWorkerFetch(request, env, ctx) {
 
       if (!isBot) {
         return withEdgeHtmlCacheHeaders(
-          applyHtmlRewriterWithFallback(publishResponse, null, null, absoluteOgImage, url.href)
+          applyHtmlRewriterWithFallback(publishResponse, null, null, absoluteHomeOgImage, url.href)
         );
       }
 
@@ -863,10 +864,10 @@ async function handleWorkerFetch(request, env, ctx) {
       if (quizData && (quizData.title || (quizData.data && quizData.data.title))) {
         const quizTitle = quizData.title || (quizData.data && quizData.data.title) || `Đề thi #${publishQuizId}`;
         const pageTitle = `Cấu hình xuất bản: ${quizTitle} - HocNhanhTN`;
-        return applyHtmlRewriterWithFallback(publishResponse, pageTitle, pageTitle, absoluteOgImage, url.href);
+        return applyHtmlRewriterWithFallback(publishResponse, pageTitle, pageTitle, absoluteHomeOgImage, url.href);
       }
 
-      return applyHtmlRewriterWithFallback(publishResponse, null, null, absoluteOgImage, url.href);
+      return applyHtmlRewriterWithFallback(publishResponse, null, null, absoluteHomeOgImage, url.href);
     }
 
     const quizId = url.searchParams.get('id') || url.searchParams.get('quiz_id');
@@ -924,7 +925,7 @@ async function handleWorkerFetch(request, env, ctx) {
     // Người dùng thật nhận HTML tức thì từ Cloudflare Edge (<50ms), không gọi trùng Koyeb
     if (!isBot) {
       return withEdgeHtmlCacheHeaders(
-        applyHtmlRewriterWithFallback(response, fallbackTitle, fallbackTitle, absoluteOgImage, url.href)
+        applyHtmlRewriterWithFallback(response, fallbackTitle, fallbackTitle, absoluteExamOgImage, url.href)
       );
     }
 
@@ -955,14 +956,14 @@ async function handleWorkerFetch(request, env, ctx) {
         .on('meta[name="description"]', { element(el) { el.setAttribute('content', desc); } })
         .on('meta[property="og:description"]', { element(el) { el.setAttribute('content', desc); } })
         .on('meta[name="twitter:description"]', { element(el) { el.setAttribute('content', desc); } })
-        .on('meta[property="og:image"]', { element(el) { el.setAttribute('content', absoluteOgImage); } })
-        .on('meta[property="og:image:secure_url"]', { element(el) { el.setAttribute('content', absoluteOgImage); } })
-        .on('meta[name="twitter:image"]', { element(el) { el.setAttribute('content', absoluteOgImage); } })
+        .on('meta[property="og:image"]', { element(el) { el.setAttribute('content', absoluteExamOgImage); } })
+        .on('meta[property="og:image:secure_url"]', { element(el) { el.setAttribute('content', absoluteExamOgImage); } })
+        .on('meta[name="twitter:image"]', { element(el) { el.setAttribute('content', absoluteExamOgImage); } })
         .on('meta[property="og:url"]', { element(el) { el.setAttribute('content', url.href); } })
         .transform(response);
     }
 
-    return applyHtmlRewriterWithFallback(response, fallbackTitle, fallbackTitle, absoluteOgImage, url.href);
+    return applyHtmlRewriterWithFallback(response, fallbackTitle, fallbackTitle, absoluteExamOgImage, url.href);
 }
 
 export default {

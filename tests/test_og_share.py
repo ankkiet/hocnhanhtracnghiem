@@ -17,9 +17,17 @@ def test_og_share():
     res_home = client.get('/')
     assert res_home.status_code == 200
     html_home = res_home.text
-    assert 'unnamed.jpg' in html_home, "unnamed.jpg must be in home page"
+    assert 'og-home.jpg' in html_home, "og-home.jpg must be in home page"
+    assert 'property="og:image:width" content="1200"' in html_home
+    assert 'property="og:image:height" content="630"' in html_home
     assert 'og:image' in html_home, "og:image must be in home page"
-    print("Test 1 Passed: Home page has unnamed.jpg for og:image")
+    print("Test 1 Passed: Home page has og-home.jpg (1200x630) for og:image")
+
+    # 1b. Test OG image static assets
+    for img_path in ('/og-home.jpg', '/og-exam.jpg'):
+        res_img = client.get(img_path)
+        assert res_img.status_code == 200, f"{img_path} must return 200"
+        assert res_img.headers.get('content-type', '').startswith('image/jpeg'), f"{img_path} must be image/jpeg"
 
     # 2. Test Quiz page with mock db
     mock_doc = MagicMock()
@@ -39,8 +47,8 @@ def test_og_share():
         assert 'Kiem Tra 15 Phut Toan 12' in html_quiz
         assert '<title>Kiem Tra 15 Phut Toan 12 - HocNhanhTN</title>' in html_quiz
         assert 'property="og:title" content="Kiem Tra 15 Phut Toan 12"' in html_quiz
-        assert 'unnamed.jpg' in html_quiz
-        print("Test 2 Passed: /?id= correctly replaces title and og:title with real quiz name and unnamed.jpg")
+        assert 'og-exam.jpg' in html_quiz
+        print("Test 2 Passed: /?id= correctly replaces title and og:title with real quiz name and og-exam.jpg")
 
         # Test /quiz/test12345 path
         res_path = client.get('/quiz/test12345')
@@ -48,6 +56,7 @@ def test_og_share():
         html_path = res_path.text
         assert '<title>Kiem Tra 15 Phut Toan 12 - HocNhanhTN</title>' in html_path
         assert 'property="og:title" content="Kiem Tra 15 Phut Toan 12"' in html_path
+        assert 'og-exam.jpg' in html_path
         print("Test 3 Passed: /quiz/test12345 path route works identically")
 
         # Test /thi/test12345 (Làm bài theo schema mới)
@@ -55,6 +64,7 @@ def test_og_share():
         assert res_thi.status_code == 200
         html_thi = res_thi.text
         assert '<title>Kiem Tra 15 Phut Toan 12 - HocNhanhTN</title>' in html_thi
+        assert 'og-exam.jpg' in html_thi
         print("Test 4 Passed: /thi/test12345 serves exam page with dynamic title")
 
         # Test /thi/test12345/ten-de-thi (Làm bài kèm friendly slug sau mã đề)
@@ -64,6 +74,7 @@ def test_og_share():
         assert '<title>Kiem Tra 15 Phut Toan 12 - HocNhanhTN</title>' in html_thi_slug
         assert 'property="og:title" content="Kiem Tra 15 Phut Toan 12"' in html_thi_slug
         assert '/thi/test12345/kiem-tra-15-phut-toan-12' in html_thi_slug
+        assert 'og-exam.jpg' in html_thi_slug
         print("Test 4b Passed: /thi/test12345/slug serves exam page with slug in canonical URL and dynamic title")
 
         # Test /xep-hang/test12345 (Bảng xếp hạng)
@@ -71,6 +82,7 @@ def test_og_share():
         assert res_xh.status_code == 200
         html_xh = res_xh.text
         assert 'Bảng xếp hạng: Kiem Tra 15 Phut Toan 12' in html_xh
+        assert 'og-exam.jpg' in html_xh
         print("Test 5 Passed: /xep-hang/test12345 renders leaderboard metadata")
 
         # Test /giao-vien/de/test12345 (Quản lý đề giáo viên)

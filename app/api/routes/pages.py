@@ -43,7 +43,7 @@ def _get_site_urls(request: Request):
     host = request.headers.get("x-forwarded-host", request.headers.get("host", request.url.netloc))
     base_url = f"{proto}://{host}".rstrip('/')
     site_domain = canon_domain if any(h in host for h in ["localhost", "127.0.0.1", "testserver"]) else base_url
-    og_image_url = f"{site_domain}/unnamed.jpg"
+    og_image_url = f"{site_domain}/og-home.jpg"
     return site_domain, og_image_url
 
 
@@ -218,7 +218,7 @@ async def home_page(request: Request, id: Optional[str] = None, quiz_id: Optiona
         og_t = quiz_title if quiz_title else f"Đề thi #{target_quiz_id}"
         desc = quiz_desc if quiz_desc else f"Làm bài kiểm tra: {quiz_title or target_quiz_id}. Hệ thống học nhanh trắc nghiệm chuẩn GDPT 2018."
         canon = f"{site_domain}/?id={target_quiz_id}"
-        return _render_index_with_meta(title=full_title, og_title=og_t, description=desc, canonical_url=canon, og_image_url=og_image_url, route_class="hntn-not-home-route hntn-is-quiz-route")
+        return _render_index_with_meta(title=full_title, og_title=og_t, description=desc, canonical_url=canon, og_image_url=f"{site_domain}/og-exam.jpg", route_class="hntn-not-home-route hntn-is-quiz-route")
 
     # Trang chủ sạch sẽ nguyên bản 100% như giao diện gốc
     index_path = os.path.join(settings.TEMPLATES_DIR, "index.html")
@@ -296,7 +296,7 @@ async def exam_page(request: Request, quiz_id: str, slug: Optional[str] = None):
         og_title=og_title,
         description=desc,
         canonical_url=canonical_url,
-        og_image_url=og_image_url,
+        og_image_url=f"{site_domain}/og-exam.jpg",
         route_class="hntn-not-home-route hntn-is-quiz-route",
     )
 
@@ -316,7 +316,7 @@ async def result_page(request: Request, submission_id: str):
         og_title=f"Kết quả bài thi #{submission_id}",
         description="Xem chi tiết điểm số, đáp án đúng/sai và phân tích giải thích bài thi tại HocNhanhTN.",
         canonical_url=f"{site_domain}/ket-qua/{submission_id}",
-        og_image_url=og_image_url,
+        og_image_url=f"{site_domain}/og-exam.jpg",
         route_class="hntn-not-home-route hntn-is-quiz-route",
     )
 
@@ -357,7 +357,7 @@ async def leaderboard_page(request: Request, quiz_id: str, slug: Optional[str] =
         og_title=f"Bảng xếp hạng: {label}",
         description=f"Xem bảng vinh danh và kết quả bài thi {label} tại HocNhanhTN.",
         canonical_url=canonical_url,
-        og_image_url=og_image_url,
+        og_image_url=f"{site_domain}/og-exam.jpg",
         route_class="hntn-not-home-route hntn-is-quiz-route",
     )
 

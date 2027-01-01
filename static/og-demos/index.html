@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bộ mẫu ảnh xem trước chia sẻ liên kết — HocNhanhTN</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" type="image/png" href="../../templates/logohocnhanhtn.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #090d16;
+    --muted: #475569;
+    --subtle: #64748b;
+    --ground: #f8fafc;
+    --surface: #ffffff;
+    --border: #e2e8f0;
+    --accent: #1d4ed8;
+    --accent-hover: #1e40af;
+    --accent-soft: #eff6ff;
+    --emerald: #047857;
+    --emerald-soft: #ecfdf5;
+    --radius: 16px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: var(--ground);
+    color: var(--ink);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .display { font-family: 'Plus Jakarta Sans', 'Inter', sans-serif; }
+  .mono { font-family: 'JetBrains Mono', ui-monospace, Consolas, monospace; }
+
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    background: rgba(255, 255, 255, 0.92);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+  }
+  .topbar-inner {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 14px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .brand img {
+    width: 34px;
+    height: 34px;
+    object-fit: contain;
+  }
+  .brand-title {
+    font-size: 1.05rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+  }
+  .brand-sub {
+    font-size: 0.78rem;
+    color: var(--subtle);
+    font-weight: 500;
+  }
+  .top-badges {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .pill {
+    font-size: 0.78rem;
+    font-weight: 600;
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    border: 1px solid #bfdbfe;
+  }
+  .pill.green {
+    background: var(--emerald-soft);
+    color: var(--emerald);
+    border-color: #a7f3d0;
+  }
+
+  .wrap {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 36px 24px 72px;
+  }
+
+  .hero {
+    margin-bottom: 32px;
+  }
+  .hero h1 {
+    font-size: clamp(1.7rem, 3vw, 2.35rem);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    line-height: 1.2;
+    margin-bottom: 10px;
+  }
+  .hero p {
+    color: var(--muted);
+    font-size: 1rem;
+    max-width: 780px;
+  }
+
+  /* Simulator Panel */
+  .sim-panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 24px;
+    box-shadow: 0 12px 32px -12px rgba(15, 23, 42, 0.08);
+    margin-bottom: 42px;
+  }
+  .sim-controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 24px;
+  }
+  .control-group {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .control-label {
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--muted);
+  }
+  .seg {
+    display: inline-flex;
+    background: #f1f5f9;
+    padding: 4px;
+    border-radius: 10px;
+    gap: 4px;
+  }
+  .seg button {
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 0.84rem;
+    font-weight: 600;
+    padding: 7px 13px;
+    border-radius: 7px;
+    cursor: pointer;
+    transition: all 0.16s ease;
+  }
+  .seg button.active {
+    background: #ffffff;
+    color: var(--ink);
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
+  }
+  .select-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  select {
+    font-family: inherit;
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: var(--ink);
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    padding: 8px 12px;
+    cursor: pointer;
+  }
+
+  .sim-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+    align-items: start;
+  }
+  @media (max-width: 1024px) {
+    .sim-grid { grid-template-columns: 1fr; }
+  }
+
+  .platform-card {
+    background: #f1f5f9;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 16px;
+  }
+  .platform-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .platform-tag {
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--subtle);
+    background: #e2e8f0;
+    padding: 2px 8px;
+    border-radius: 999px;
+  }
+
+  /* Zalo bubble */
+  .zalo-bubble {
+    background: #e5efff;
+    border-radius: 12px;
+    padding: 10px;
+  }
+  .zalo-msg {
+    font-size: 0.84rem;
+    color: #0068ff;
+    text-decoration: underline;
+    word-break: break-all;
+    margin-bottom: 8px;
+  }
+  .zalo-card {
+    background: #ffffff;
+    border-radius: 10px;
+    overflow: hidden;
+    border: 1px solid rgba(15, 23, 42, 0.08);
+  }
+  .zalo-card img {
+    width: 100%;
+    aspect-ratio: 1200 / 630;
+    object-fit: cover;
+    display: block;
+  }
+  .zalo-meta {
+    padding: 10px 12px;
+  }
+  .zalo-title {
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: #0f172a;
+    line-height: 1.35;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    margin-bottom: 4px;
+  }
+  .zalo-desc {
+    font-size: 0.77rem;
+    color: #475569;
+    line-height: 1.35;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    margin-bottom: 5px;
+  }
+  .zalo-host {
+    font-size: 0.74rem;
+    color: #64748b;
+    font-weight: 600;
+  }
+
+  /* Facebook feed card */
+  .fb-card {
+    background: #ffffff;
+    border: 1px solid #dadde1;
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  .fb-card img {
+    width: 100%;
+    aspect-ratio: 1200 / 630;
+    object-fit: cover;
+    display: block;
+  }
+  .fb-meta {
+    background: #f0f2f5;
+    padding: 10px 12px;
+    border-top: 1px solid #dadde1;
+  }
+  .fb-domain {
+    font-size: 0.7rem;
+    color: #65676b;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+    margin-bottom: 2px;
+  }
+  .fb-title {
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: #050505;
+    line-height: 1.3;
+    margin-bottom: 3px;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .fb-desc {
+    font-size: 0.77rem;
+    color: #65676b;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Messenger bubble */
+  .msg-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+  }
+  .msg-bubble {
+    width: 100%;
+    border-radius: 18px;
+    overflow: hidden;
+    background: #0084ff;
+    box-shadow: 0 2px 8px rgba(0, 132, 255, 0.2);
+  }
+  .msg-link-top {
+    padding: 8px 14px;
+    font-size: 0.8rem;
+    color: #ffffff;
+    text-decoration: underline;
+    word-break: break-all;
+  }
+  .msg-bubble img {
+    width: 100%;
+    aspect-ratio: 1200 / 630;
+    object-fit: cover;
+    display: block;
+  }
+  .msg-meta {
+    background: #e4e6eb;
+    padding: 10px 14px;
+  }
+  .msg-title {
+    font-size: 0.86rem;
+    font-weight: 700;
+    color: #050505;
+    line-height: 1.32;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .msg-host {
+    font-size: 0.74rem;
+    color: #65676b;
+    margin-top: 2px;
+  }
+
+  /* Gallery */
+  .section-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 18px;
+    flex-wrap: wrap;
+  }
+  .section-head h2 {
+    font-size: 1.35rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+  .section-head span {
+    font-size: 0.86rem;
+    color: var(--subtle);
+  }
+
+  .gallery {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px;
+  }
+  @media (max-width: 900px) {
+    .gallery { grid-template-columns: 1fr; }
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1.5px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    transition: border-color 0.16s ease, box-shadow 0.16s ease;
+  }
+  .card.selected {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.14), 0 12px 28px -12px rgba(29, 78, 216, 0.25);
+  }
+  .card-img-wrap {
+    position: relative;
+    background: #e2e8f0;
+    aspect-ratio: 1200 / 630;
+    overflow: hidden;
+    cursor: pointer;
+  }
+  .card-img-wrap img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .card-flag {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    font-size: 0.74rem;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(9, 13, 22, 0.82);
+    color: #ffffff;
+    backdrop-filter: blur(6px);
+  }
+  .card-flag.current {
+    background: rgba(185, 28, 28, 0.88);
+  }
+  .card-flag.recommend {
+    background: rgba(4, 120, 87, 0.9);
+  }
+  .card-body {
+    padding: 18px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    flex: 1;
+  }
+  .card-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .card-title {
+    font-size: 1.05rem;
+    font-weight: 800;
+    color: var(--ink);
+  }
+  .card-dim {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--subtle);
+    background: #f1f5f9;
+    padding: 3px 8px;
+    border-radius: 6px;
+    white-space: nowrap;
+  }
+  .card-desc {
+    font-size: 0.88rem;
+    color: var(--muted);
+    flex: 1;
+  }
+  .card-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding-top: 8px;
+    border-top: 1px solid #f1f5f9;
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    font-family: inherit;
+    font-size: 0.84rem;
+    font-weight: 700;
+    padding: 8px 14px;
+    border-radius: 9px;
+    border: 1px solid var(--border);
+    background: #ffffff;
+    color: var(--ink);
+    cursor: pointer;
+    text-decoration: none;
+    transition: all 0.15s ease;
+  }
+  .btn:hover { background: #f8fafc; border-color: #cbd5e1; }
+  .btn.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #ffffff;
+  }
+  .btn.primary:hover { background: var(--accent-hover); }
+
+  .note-box {
+    margin-top: 32px;
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    border-radius: 14px;
+    padding: 18px 20px;
+    font-size: 0.9rem;
+    color: #1e3a8a;
+  }
+  .note-box strong { color: #0f172a; }
+  .note-box code {
+    background: rgba(255, 255, 255, 0.8);
+    padding: 1px 6px;
+    border-radius: 5px;
+    font-size: 0.84rem;
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <img src="../../templates/logohocnhanhtn.png" alt="Logo HocNhanhTN">
+      <div>
+        <div class="brand-title display">HocNhanhTN — Bộ mẫu ảnh xem trước (Open Graph)</div>
+        <div class="brand-sub">Bản demo trước khi áp dụng lên production</div>
+      </div>
+    </div>
+    <div class="top-badges">
+      <span class="pill">Chuẩn 1200 × 630 px (1.91:1)</span>
+      <span class="pill green">Chưa thay đổi file production</span>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="hero">
+    <h1 class="display">So sánh &amp; mô phỏng thẻ xem trước khi gửi liên kết</h1>
+    <p>Chọn bất kỳ mẫu nào bên dưới để xem ngay cách liên kết <strong>hocnhanhtn.online</strong> hiển thị trên Zalo, Facebook và Messenger. Tất cả mẫu mới đều đồng bộ hệ màu và typography của giao diện trang chủ mới.</p>
+  </section>
+
+  <!-- SOCIAL SHARE SIMULATOR -->
+  <section class="sim-panel" aria-label="Bộ mô phỏng thẻ chia sẻ liên kết">
+    <div class="sim-controls">
+      <div class="control-group select-wrap">
+        <span class="control-label">Mẫu ảnh đang xem:</span>
+        <select id="sampleSelect"></select>
+      </div>
+      <div class="control-group">
+        <span class="control-label">Ngữ cảnh liên kết:</span>
+        <div class="seg" role="group" aria-label="Chọn ngữ cảnh liên kết">
+          <button type="button" id="ctxHome" class="active">Trang chủ</button>
+          <button type="button" id="ctxExam">Phòng thi (/thi/TOAN12)</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="sim-grid">
+      <!-- Zalo -->
+      <div class="platform-card">
+        <div class="platform-head">
+          <span>Zalo</span>
+          <span class="platform-tag">Khung chat nhóm lớp</span>
+        </div>
+        <div class="zalo-bubble">
+          <div class="zalo-msg" id="zaloUrl">https://hocnhanhtn.online/</div>
+          <div class="zalo-card">
+            <img id="zaloImg" src="og-01-light-editorial.png" alt="Xem trước trên Zalo">
+            <div class="zalo-meta">
+              <div class="zalo-title" id="zaloTitle"></div>
+              <div class="zalo-desc" id="zaloDesc"></div>
+              <div class="zalo-host mono">hocnhanhtn.online</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Facebook -->
+      <div class="platform-card">
+        <div class="platform-head">
+          <span>Facebook</span>
+          <span class="platform-tag">Bảng tin / bài đăng</span>
+        </div>
+        <div class="fb-card">
+          <img id="fbImg" src="og-01-light-editorial.png" alt="Xem trước trên Facebook">
+          <div class="fb-meta">
+            <div class="fb-domain">hocnhanhtn.online</div>
+            <div class="fb-title" id="fbTitle"></div>
+            <div class="fb-desc" id="fbDesc"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Messenger -->
+      <div class="platform-card">
+        <div class="platform-head">
+          <span>Messenger</span>
+          <span class="platform-tag">Tin nhắn trực tiếp</span>
+        </div>
+        <div class="msg-wrap">
+          <div class="msg-bubble">
+            <div class="msg-link-top" id="msgUrl">https://hocnhanhtn.online/</div>
+            <img id="msgImg" src="og-01-light-editorial.png" alt="Xem trước trên Messenger">
+            <div class="msg-meta">
+              <div class="msg-title" id="msgTitle"></div>
+              <div class="msg-host">hocnhanhtn.online</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- GALLERY -->
+  <div class="section-head">
+    <h2 class="display">Đối chiếu ảnh hiện tại &amp; 5 mẫu thiết kế mới</h2>
+    <span>Bấm vào bất kỳ thẻ nào để đưa lên bộ mô phỏng phía trên</span>
+  </div>
+
+  <section class="gallery" id="galleryGrid"></section>
+
+  <div class="note-box">
+    <strong>Gợi ý phương án triển khai thực tế:</strong> Bạn có thể chọn <strong>1 mẫu dùng chung</strong> (khuyên dùng Mẫu 01, 02 hoặc 03) cho toàn bộ trang, hoặc <strong>kết hợp 2 ảnh</strong> — 1 mẫu thương hiệu cho trang chủ/trang giới thiệu và <strong>Mẫu 05</strong> riêng cho các đường dẫn phòng thi <code>/thi/...</code> thông qua <code>templates/_worker.js</code>. Khi chốt mẫu, tôi sẽ cập nhật luôn thẻ <code>og:image:width="1200"</code> và <code>og:image:height="630"</code> đồng bộ trên toàn bộ trang HTML.
+  </div>
+</main>
+
+<script>
+  const SAMPLES = [
+    {
+      id: "current",
+      name: "Ảnh hiện tại (đối chiếu)",
+      src: "../og-image.jpg",
+      dim: "1376 × 768 px",
+      flag: "Đang chạy trên web",
+      flagClass: "current",
+      desc: "Ảnh cũ phong cách đồ họa 3D nền xanh sáng, còn dính viết hoa Title Case trên tiêu đề và sai tỷ lệ chuẩn 1200 × 630 của Facebook/Zalo."
+    },
+    {
+      id: "og-01",
+      name: "Mẫu 01 — Biên tập sáng hiện đại",
+      src: "og-01-light-editorial.png",
+      dim: "1200 × 630 px",
+      flag: "Khuyên dùng trang chủ",
+      flagClass: "recommend",
+      desc: "Đồng bộ tuyệt đối với trang chủ mới: nền sáng tinh gọn, lưới chấm mảnh, mô phỏng câu hỏi Toán 12 có công thức và trạng thái chấm đúng trực quan."
+    },
+    {
+      id: "og-02",
+      name: "Mẫu 02 — Bảng đêm học thuật",
+      src: "og-02-dark-obsidian.png",
+      dim: "1200 × 630 px",
+      flag: "Nổi bật trên nền chat sáng",
+      flagClass: "",
+      desc: "Nền tối sâu tương phản rất mạnh khi gửi vào khung chat trắng của Zalo/Messenger, nhấn mạnh kết quả 9,5/10 điểm và bảng câu hỏi trực tuyến."
+    },
+    {
+      id: "og-03",
+      name: "Mẫu 03 — Xanh thương hiệu táo bạo",
+      src: "og-03-royal-cobalt.png",
+      dim: "1200 × 630 px",
+      flag: "Dễ nhận diện thumbnail nhỏ",
+      flagClass: "",
+      desc: "Nền xanh cobalt đậm dễ đọc kể cả khi thu nhỏ, minh họa rõ luồng số hóa tệp DOCX → 3 giây giữ trọn LaTeX → 3 dạng thức GDPT 2018."
+    },
+    {
+      id: "og-04",
+      name: "Mẫu 04 — Tối giản học thuật",
+      src: "og-04-swiss-minimal.png",
+      dim: "1200 × 630 px",
+      flag: "Chịu nén JPEG tốt nhất",
+      flagClass: "",
+      desc: "Bố cục chữ lớn theo phong cách Thụy Sĩ tối giản, dải nhấn xanh bên trái và 3 cột thông số rõ ràng (3 giây · GDPT 2018 · 0 VNĐ)."
+    },
+    {
+      id: "og-05",
+      name: "Mẫu 05 — Thẻ mời phòng thi trực tuyến",
+      src: "og-05-exam-invite.png",
+      dim: "1200 × 630 px",
+      flag: "Khuyên dùng link /thi/...",
+      flagClass: "recommend",
+      desc: "Tối ưu riêng cho giáo viên gửi liên kết đề thi vào nhóm Zalo lớp: trạng thái phòng thi đang mở, nút bắt đầu ngay và phiếu trả lời OMR gọn gàng."
+    }
+  ];
+
+  const CONTEXTS = {
+    home: {
+      url: "https://hocnhanhtn.online/",
+      title: "HocNhanhTN - Hệ thống học nhanh trắc nghiệm cho học sinh & giáo viên",
+      desc: "Nền tảng số hóa đề thi Word & PDF thông minh, biên tập và thi trực tuyến chuẩn GDPT 2018. Miễn phí 100%."
+    },
+    exam: {
+      url: "https://hocnhanhtn.online/thi/TOAN12",
+      title: "Đề kiểm tra giữa kỳ Toán 12 - HocNhanhTN",
+      desc: "Đề thi: Đề kiểm tra giữa kỳ Toán 12 • 50 câu hỏi • 90 phút làm bài. Hệ thống học nhanh trắc nghiệm chuẩn GDPT 2018."
+    }
+  };
+
+  let activeId = "og-01";
+  let activeCtx = "home";
+
+  const selectEl = document.getElementById("sampleSelect");
+  const galleryEl = document.getElementById("galleryGrid");
+
+  function renderControls() {
+    selectEl.innerHTML = "";
+    SAMPLES.forEach(s => {
+      const opt = document.createElement("option");
+      opt.value = s.id;
+      opt.textContent = s.name;
+      if (s.id === activeId) opt.selected = true;
+      selectEl.appendChild(opt);
+    });
+  }
+
+  function renderSimulator() {
+    const sample = SAMPLES.find(s => s.id === activeId) || SAMPLES[1];
+    const ctx = CONTEXTS[activeCtx];
+
+    document.getElementById("zaloUrl").textContent = ctx.url;
+    document.getElementById("zaloImg").src = sample.src;
+    document.getElementById("zaloTitle").textContent = ctx.title;
+    document.getElementById("zaloDesc").textContent = ctx.desc;
+
+    document.getElementById("fbImg").src = sample.src;
+    document.getElementById("fbTitle").textContent = ctx.title;
+    document.getElementById("fbDesc").textContent = ctx.desc;
+
+    document.getElementById("msgUrl").textContent = ctx.url;
+    document.getElementById("msgImg").src = sample.src;
+    document.getElementById("msgTitle").textContent = ctx.title;
+
+    document.getElementById("ctxHome").classList.toggle("active", activeCtx === "home");
+    document.getElementById("ctxExam").classList.toggle("active", activeCtx === "exam");
+
+    document.querySelectorAll(".card").forEach(card => {
+      card.classList.toggle("selected", card.dataset.id === activeId);
+    });
+  }
+
+  function renderGallery() {
+    galleryEl.innerHTML = "";
+    SAMPLES.forEach(s => {
+      const card = document.createElement("article");
+      card.className = "card" + (s.id === activeId ? " selected" : "");
+      card.dataset.id = s.id;
+      card.innerHTML = `
+        <div class="card-img-wrap" data-pick="${s.id}">
+          <img src="${s.src}" alt="${s.name}" loading="lazy">
+          <span class="card-flag ${s.flagClass}">${s.flag}</span>
+        </div>
+        <div class="card-body">
+          <div class="card-top">
+            <h3 class="card-title display">${s.name}</h3>
+            <span class="card-dim mono">${s.dim}</span>
+          </div>
+          <p class="card-desc">${s.desc}</p>
+          <div class="card-actions">
+            <button type="button" class="btn ${s.id === activeId ? "primary" : ""}" data-pick="${s.id}">
+              ${s.id === activeId ? "Đang xem mô phỏng" : "Thử trên mô phỏng"}
+            </button>
+            <a class="btn" href="${s.src}" target="_blank" rel="noopener">Mở ảnh gốc</a>
+          </div>
+        </div>
+      `;
+      galleryEl.appendChild(card);
+    });
+
+    galleryEl.querySelectorAll("[data-pick]").forEach(el => {
+      el.addEventListener("click", () => {
+        activeId = el.dataset.pick;
+        selectEl.value = activeId;
+        if (activeId === "og-05") {
+          activeCtx = "exam";
+        }
+        renderGallery();
+        renderSimulator();
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      });
+    });
+  }
+
+  selectEl.addEventListener("change", (e) => {
+    activeId = e.target.value;
+    renderGallery();
+    renderSimulator();
+  });
+
+  document.getElementById("ctxHome").addEventListener("click", () => {
+    activeCtx = "home";
+    renderSimulator();
+  });
+
+  document.getElementById("ctxExam").addEventListener("click", () => {
+    activeCtx = "exam";
+    renderSimulator();
+  });
+
+  renderControls();
+  renderGallery();
+  renderSimulator();
+</script>
+</body>
+</html>
