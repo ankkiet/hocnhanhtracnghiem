@@ -3526,11 +3526,16 @@ async function initApp() {
                 // Cập nhật thông tin đề thi lên thẻ Chào mừng
                 const welcomeMsg = document.getElementById('welcomeMsgText');
                 if (welcomeMsg) {
+                    const welcomePracticeMaxLives = (currentDataMode === 'practice') ? getPracticeMaxLives(result.settings || {}, 'practice') : 0;
+                    const livesBadgeHtml = welcomePracticeMaxLives > 0
+                        ? `<span style="color: #e11d48;"><i class="ri-heart-fill"></i> Thử thách <b>${welcomePracticeMaxLives}</b> mạng (hết mạng làm lại từ đầu)</span>`
+                        : '';
                     welcomeMsg.innerHTML = `<span style="font-size: 1.25rem; font-weight: 800; color: #1976d2; display: block; margin-bottom: 6px;">${escapeHtml(result.title)}</span>
-                    <span style="display: inline-flex; gap: 14px; font-weight: 600; color: #475569; font-size: 0.95rem;">
+                    <span style="display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 14px; font-weight: 600; color: #475569; font-size: 0.95rem;">
                         <span><i class="ri-hashtag"></i> <b>${currentData.length}</b> câu hỏi</span>
                         <span><i class="ri-time-line"></i> <b>${currentTimeLimit > 0 ? currentTimeLimit + ' phút' : 'Tự do'}</b></span>
                         ${result.is_shuffle ? '<span style="color: #059669;"><i class="ri-shuffle-line"></i> Đã đảo câu</span>' : ''}
+                        ${livesBadgeHtml}
                     </span>`;
                 }
 
@@ -3752,6 +3757,9 @@ async function initApp() {
                                             }
                                         }
                                     });
+                                    currentQuestionIndex = (typeof quizProgress.practiceIndex === 'number' && quizProgress.practiceIndex >= 0 && quizProgress.practiceIndex < currentData.length)
+                                        ? quizProgress.practiceIndex
+                                        : 0;
                                 } catch (pErr) {
                                     console.warn('Lỗi khi khôi phục đáp án chi tiết từ tiến trình:', pErr);
                                 }
@@ -4535,6 +4543,7 @@ async function startStudentQuiz(isResume = false) {
             practiceResults: {},
             practiceIndex: 0,
             practiceScore: 0,
+            practiceOutOfLives: false,
             completed: false,
             paused: false
         };
@@ -4570,6 +4579,7 @@ async function startStudentQuiz(isResume = false) {
             quizProgress.practiceResults = {};
             quizProgress.practiceIndex = 0;
             quizProgress.practiceScore = 0;
+            quizProgress.practiceOutOfLives = false;
             quizProgress.tabSwitchCount = 0;
             currentQuestionIndex = 0;
             practiceScore = 0;
@@ -4754,6 +4764,7 @@ async function fetchLatestDataAndRestart(mode) {
             practiceResults: {},
             practiceIndex: 0,
             practiceScore: 0,
+            practiceOutOfLives: false,
             completed: false,
             paused: false
         };
@@ -11188,6 +11199,7 @@ function renderData() {
         });
 
         renderPracticeQuestion();
+        updatePracticeLivesUI();
 
     } else {
         // CHẾ ĐỘ THI THỬ (EXAM): HIỂN THỊ TOÀN BỘ CÂU HỎI CUỘN DỌC TỪ TRÊN XUỐNG DƯỚI
@@ -11355,13 +11367,18 @@ function renderData() {
         practiceStats.forEach(el => el.style.setProperty('display', 'none', 'important'));
         const restartBtns = document.querySelectorAll('.btn-azota-restart-practice');
         restartBtns.forEach(btn => btn.style.setProperty('display', 'none', 'important'));
+        const livesBars = document.querySelectorAll('.practice-lives-bar');
+        livesBars.forEach(bar => { bar.style.display = 'none'; });
         const submitNavBtns = document.querySelectorAll('.btn-azota-submit-big');
         submitNavBtns.forEach(btn => {
+            btn.disabled = false;
             btn.innerHTML = `<i class="ri-check-double-line"></i> NỘP BÀI THI`;
         });
         const mobileNextBtn = document.getElementById('mobileNextBtn');
         if (mobileNextBtn) {
             mobileNextBtn.style.display = 'inline-flex';
+            mobileNextBtn.style.background = '';
+            mobileNextBtn.style.borderColor = '';
             mobileNextBtn.innerHTML = 'Câu tiếp <i class="ri-arrow-down-line"></i>';
             mobileNextBtn.onclick = mobileNextQuestionAction;
         }
@@ -11394,6 +11411,153 @@ function renderData() {
 // ========================================================
 // HÀM XỬ LÝ CHẾ ĐỘ LUYỆN TẬP (TỪNG CÂU MỘT - HẾT CÂU NÀY ĐẾN CÂU KHÁC)
 // ========================================================
+function getPracticeMaxLives(settingsObj = null, modeOverride = null) {
+    const mode = modeOverride || (typeof currentMode !== 'undefined' && currentMode) || (typeof currentDataMode !== 'undefined' && currentDataMode) || '';
+    if (mode !== 'practice') return 0;
+    const st = settingsObj || window.currentQuizSettings || {};
+    const raw = parseInt(st.practice_max_lives, 10);
+    if (Number.isFinite(raw) && raw > 0) return raw;
+    if (st.practice_reset_on_wrong === true) return 1;
+    return 0;
+}
+window.getPracticeMaxLives = getPracticeMaxLives;
+
+function getPracticeWrongCount() {
+    let wrongCount = 0;
+    (currentData || []).forEach((q, idx) => {
+        if (!q) return;
+        if (getRealQuestionType(q) === 'essay') return; // Câu tự luận không bị trừ mạng
+        const status = q._practiceStatus || (quizProgress && quizProgress.practiceResults && quizProgress.practiceResults[idx]);
+        if (status === 'wrong') wrongCount++;
+    });
+    return wrongCount;
+}
+
+function getPracticeLivesState() {
+    const maxLives = getPracticeMaxLives();
+    const enabled = maxLives > 0;
+    if (!enabled) {
+        return { enabled: false, maxLives: 0, wrongCount: 0, remainingLives: Infinity, isDepleted: false };
+    }
+    const wrongCount = getPracticeWrongCount();
+    const forcedDepleted = Boolean(quizProgress && quizProgress.practiceOutOfLives);
+    const isDepleted = (wrongCount >= maxLives) || forcedDepleted;
+    const remainingLives = isDepleted ? 0 : Math.max(0, maxLives - wrongCount);
+    return { enabled: true, maxLives, wrongCount, remainingLives, isDepleted };
+}
+window.getPracticeLivesState = getPracticeLivesState;
+
+function renderPracticeHeartsHtml(remaining, maxLives) {
+    const safeMax = Math.max(0, parseInt(maxLives, 10) || 0);
+    const safeRem = Math.max(0, Math.min(safeMax, parseInt(remaining, 10) || 0));
+    let html = '<span class="practice-lives-hearts" aria-hidden="true">';
+    for (let i = 0; i < safeMax; i++) {
+        if (i < safeRem) {
+            html += '<i class="ri-heart-fill practice-heart-alive"></i>';
+        } else {
+            html += '<i class="ri-heart-line practice-heart-lost"></i>';
+        }
+    }
+    html += '</span>';
+    return html;
+}
+
+function updatePracticeLivesUI() {
+    const state = getPracticeLivesState();
+    const bars = [
+        document.getElementById('practiceLivesBarDesktop'),
+        document.getElementById('practiceLivesBarMobile')
+    ];
+
+    const isPracticeView = (typeof currentMode !== 'undefined' && currentMode === 'practice');
+    bars.forEach(bar => {
+        if (!bar) return;
+        if (!isPracticeView || !state.enabled) {
+            bar.style.display = 'none';
+            bar.classList.remove('low-lives', 'depleted');
+            return;
+        }
+        bar.style.display = 'flex';
+        bar.classList.toggle('low-lives', !state.isDepleted && state.remainingLives === 1);
+        bar.classList.toggle('depleted', state.isDepleted);
+        const label = state.isDepleted
+            ? 'Đã hết mạng'
+            : `Còn ${state.remainingLives}/${state.maxLives} mạng`;
+        bar.innerHTML = `${renderPracticeHeartsHtml(state.remainingLives, state.maxLives)}<span>${label}</span>`;
+    });
+
+    const inlinePill = document.getElementById('practiceLivesInlinePill');
+    if (inlinePill && state.enabled) {
+        inlinePill.classList.toggle('low-lives', !state.isDepleted && state.remainingLives === 1);
+        inlinePill.classList.toggle('depleted', state.isDepleted);
+        inlinePill.innerHTML = `${renderPracticeHeartsHtml(state.remainingLives, state.maxLives)} <span>${state.isDepleted ? 'Hết mạng' : `${state.remainingLives}/${state.maxLives}`}</span>`;
+    }
+
+    const submitNavBtns = document.querySelectorAll('.btn-azota-submit-big');
+    submitNavBtns.forEach(btn => {
+        if (isPracticeView && state.isDepleted) {
+            btn.disabled = true;
+            btn.title = 'Bạn đã hết số mạng cho phép. Hãy bắt đầu lại từ câu 1.';
+        } else {
+            btn.disabled = false;
+            btn.title = '';
+        }
+    });
+}
+window.updatePracticeLivesUI = updatePracticeLivesUI;
+
+function restartPracticeAfterLivesDepleted() {
+    const maxLives = getPracticeMaxLives();
+    practiceScore = 0;
+    currentQuestionIndex = 0;
+    practiceAnswered = false;
+    flaggedQuestions = {};
+    window.currentPracticeTF = {};
+
+    if (Array.isArray(serverData) && serverData.length > 0) {
+        currentData = JSON.parse(JSON.stringify(serverData));
+    } else {
+        (currentData || []).forEach(q => {
+            if (!q) return;
+            delete q.user_answer_practice;
+            delete q._practiceStatus;
+        });
+    }
+
+    if (isShuffleEnabled && typeof shuffleQuiz === 'function') {
+        shuffleQuiz(true);
+    }
+
+    if (!quizProgress) quizProgress = {};
+    quizProgress.answers = {};
+    quizProgress.flagged = {};
+    quizProgress.practiceResults = {};
+    quizProgress.practiceScore = 0;
+    quizProgress.practiceIndex = 0;
+    quizProgress.practiceOutOfLives = false;
+    quizProgress.completed = false;
+    quizProgress.practiceRetryCount = (quizProgress.practiceRetryCount || 0) + 1;
+    quizProgress.shuffledData = currentData;
+    if (!currentTimeLimit || currentTimeLimit <= 0) {
+        quizProgress.startedAt = Date.now();
+    }
+    if (isStudentMode) saveProgressToLocal();
+
+    toggleMobileNavSheet(false);
+    renderPracticeQuestion();
+    updatePracticeNavStatus();
+    if (typeof showToast === 'function') {
+        showToast(
+            maxLives > 0
+                ? `Đã bắt đầu lại từ câu 1! Bạn có lại đủ ${maxLives} mạng.`
+                : 'Đã bắt đầu lại từ câu 1!',
+            'info'
+        );
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+window.restartPracticeAfterLivesDepleted = restartPracticeAfterLivesDepleted;
+
 function renderPracticeQuestion() {
     const container = document.getElementById('quiz-container');
     if (!container) return;
@@ -11413,6 +11577,7 @@ function renderPracticeQuestion() {
     const userAns = q.user_answer_practice || (quizProgress && quizProgress.answers && quizProgress.answers[currentQuestionIndex]);
     practiceAnswered = hasAnswered;
     window.currentPracticeTF = (typeof userAns === 'object' && userAns) ? { ...userAns } : {};
+    const livesState = getPracticeLivesState();
 
     const box = document.createElement('div');
     box.className = 'card question-box azota-question-card';
@@ -11433,11 +11598,15 @@ function renderPracticeQuestion() {
     if (q.points !== undefined && q.points !== null && Number(q.points) > 0) {
         pointsBadge = `<span class="azota-q-points-badge" style="background: #f1f5f9; color: #334155; font-size: 0.78rem; font-weight: 700; padding: 2px 7px; border-radius: 6px; border: 1px solid #cbd5e1; margin-left: 6px;">${Number(q.points)} điểm</span>`;
     }
+    const inlineLivesBadge = livesState.enabled
+        ? `<span id="practiceLivesInlinePill" class="practice-lives-inline-pill ${livesState.isDepleted ? 'depleted' : (livesState.remainingLives === 1 ? 'low-lives' : '')}">${renderPracticeHeartsHtml(livesState.remainingLives, livesState.maxLives)} <span>${livesState.isDepleted ? 'Hết mạng' : `${livesState.remainingLives}/${livesState.maxLives}`}</span></span>`
+        : '';
 
     let innerHtml = `
         ${groupTitleHtml}
-        <div class="azota-q-header">
+        <div class="azota-q-header" style="flex-wrap: wrap; gap: 8px;">
             <span class="azota-q-num">Câu ${currentQuestionIndex + 1} / ${currentData.length} ${typeBadge} ${pointsBadge}</span>
+            ${inlineLivesBadge}
         </div>
         <div class="question-title azota-q-text">${formatRichContent(cleanQText)}</div>
     `;
@@ -11589,24 +11758,44 @@ function renderPracticeQuestion() {
     btnWrapper.style.justifyContent = 'flex-end';
     btnWrapper.style.marginTop = '14px';
     btnWrapper.style.paddingBottom = '30px';
-    btnWrapper.innerHTML = `
-        <button id="nextBtn" class="btn-primary desktop-only-submit" 
-                style="${hasAnswered ? 'display:inline-flex;' : 'display:none;'} align-items:center; gap:8px; padding: 12px 28px; border-radius: 12px; font-weight: 700; font-size: 1rem; box-shadow: 0 4px 14px rgba(37,99,235,0.25);" 
-                onclick="nextPracticeQuestion()">
-            ${isLast ? 'Xem kết quả tổng kết <i class="ri-check-double-line"></i>' : 'Câu tiếp theo <i class="ri-arrow-right-line"></i>'}
-        </button>
-    `;
+    if (livesState.isDepleted) {
+        btnWrapper.innerHTML = `
+            <button id="nextBtn" class="btn-primary desktop-only-submit" 
+                    style="display:inline-flex; align-items:center; gap:8px; padding: 12px 28px; border-radius: 12px; font-weight: 700; font-size: 1rem; background: #dc2626; border-color: #dc2626; box-shadow: 0 4px 14px rgba(220,38,38,0.28);" 
+                    onclick="restartPracticeAfterLivesDepleted()">
+                Bắt đầu lại từ câu 1 <i class="ri-restart-line"></i>
+            </button>
+        `;
+    } else {
+        btnWrapper.innerHTML = `
+            <button id="nextBtn" class="btn-primary desktop-only-submit" 
+                    style="${hasAnswered ? 'display:inline-flex;' : 'display:none;'} align-items:center; gap:8px; padding: 12px 28px; border-radius: 12px; font-weight: 700; font-size: 1rem; box-shadow: 0 4px 14px rgba(37,99,235,0.25);" 
+                    onclick="nextPracticeQuestion()">
+                ${isLast ? 'Xem kết quả tổng kết <i class="ri-check-double-line"></i>' : 'Câu tiếp theo <i class="ri-arrow-right-line"></i>'}
+            </button>
+        `;
+    }
     container.appendChild(btnWrapper);
 
     renderMath(container);
     updatePracticeNavStatus();
+    updatePracticeLivesUI();
 
     // Mobile next btn
     const mobileNextBtn = document.getElementById('mobileNextBtn');
     if (mobileNextBtn) {
         mobileNextBtn.style.display = 'inline-flex';
-        mobileNextBtn.innerHTML = isLast ? 'Kết quả <i class="ri-check-double-line"></i>' : 'Câu tiếp <i class="ri-arrow-right-line"></i>';
-        mobileNextBtn.onclick = mobileNextQuestionAction;
+        if (livesState.isDepleted) {
+            mobileNextBtn.style.background = 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)';
+            mobileNextBtn.style.borderColor = '#dc2626';
+            mobileNextBtn.innerHTML = 'Làm lại câu 1 <i class="ri-restart-line"></i>';
+            mobileNextBtn.onclick = restartPracticeAfterLivesDepleted;
+        } else {
+            mobileNextBtn.style.background = '';
+            mobileNextBtn.style.borderColor = '';
+            mobileNextBtn.innerHTML = isLast ? 'Kết quả <i class="ri-check-double-line"></i>' : 'Câu tiếp <i class="ri-arrow-right-line"></i>';
+            mobileNextBtn.onclick = mobileNextQuestionAction;
+        }
     }
 }
 
@@ -11629,6 +11818,10 @@ function checkPracticeAnswer(oIndex) {
     quizProgress.answers[currentQuestionIndex] = userAns;
     quizProgress.practiceIndex = currentQuestionIndex;
     quizProgress.practiceScore = practiceScore;
+    const livesStateMcq = getPracticeLivesState();
+    if (livesStateMcq.enabled && q._practiceStatus === 'wrong' && livesStateMcq.wrongCount >= livesStateMcq.maxLives) {
+        quizProgress.practiceOutOfLives = true;
+    }
     if (isStudentMode) saveProgressToLocal();
 
     // Cập nhật giao diện các options
@@ -11653,6 +11846,7 @@ function checkPracticeAnswer(oIndex) {
     }
 
     updatePracticeNavStatus();
+    updatePracticeLivesUI();
     showNextQuestionButton();
 }
 
@@ -11722,6 +11916,10 @@ function checkPracticeTF() {
     quizProgress.answers[currentQuestionIndex] = userAnswers;
     quizProgress.practiceIndex = currentQuestionIndex;
     quizProgress.practiceScore = practiceScore;
+    const livesStateTf = getPracticeLivesState();
+    if (livesStateTf.enabled && q._practiceStatus === 'wrong' && livesStateTf.wrongCount >= livesStateTf.maxLives) {
+        quizProgress.practiceOutOfLives = true;
+    }
     if (isStudentMode) saveProgressToLocal();
 
     const feedback = document.getElementById('pract_feedback');
@@ -11732,6 +11930,7 @@ function checkPracticeTF() {
     }
 
     updatePracticeNavStatus();
+    updatePracticeLivesUI();
     showNextQuestionButton();
 }
 
@@ -11764,6 +11963,10 @@ function checkPracticeShortAnswer() {
     quizProgress.answers[currentQuestionIndex] = userVal;
     quizProgress.practiceIndex = currentQuestionIndex;
     quizProgress.practiceScore = practiceScore;
+    const livesStateSa = getPracticeLivesState();
+    if (livesStateSa.enabled && q._practiceStatus === 'wrong' && livesStateSa.wrongCount >= livesStateSa.maxLives) {
+        quizProgress.practiceOutOfLives = true;
+    }
     if (isStudentMode) saveProgressToLocal();
 
     const feedback = document.getElementById('pract_feedback');
@@ -11774,6 +11977,7 @@ function checkPracticeShortAnswer() {
     }
 
     updatePracticeNavStatus();
+    updatePracticeLivesUI();
     showNextQuestionButton();
 }
 
@@ -11824,6 +12028,12 @@ function checkPracticeEssay() {
 window.checkPracticeEssay = checkPracticeEssay;
 
 function nextPracticeQuestion() {
+    if (currentMode === 'practice' && getPracticeLivesState().isDepleted) {
+        if (typeof showToast === 'function') {
+            showToast('Bạn đã hết số mạng cho phép. Hãy xem lời giải và bấm "Bắt đầu lại từ câu 1"!', 'warning');
+        }
+        return;
+    }
     if (currentQuestionIndex >= currentData.length - 1) {
         submitExam();
         return;
@@ -11838,6 +12048,12 @@ function nextPracticeQuestion() {
 }
 
 function prevPracticeQuestion() {
+    if (currentMode === 'practice' && getPracticeLivesState().isDepleted) {
+        if (typeof showToast === 'function') {
+            showToast('Bạn đã hết số mạng cho phép. Hãy xem lời giải và bấm "Bắt đầu lại từ câu 1"!', 'warning');
+        }
+        return;
+    }
     if (currentQuestionIndex <= 0) {
         if (typeof showToast === 'function') showToast("Bạn đang ở câu hỏi đầu tiên.", "info");
         return;
@@ -11853,6 +12069,13 @@ function prevPracticeQuestion() {
 window.prevPracticeQuestion = prevPracticeQuestion;
 
 function jumpToPracticeQuestion(qIndex) {
+    if (currentMode === 'practice' && getPracticeLivesState().isDepleted) {
+        toggleMobileNavSheet(false);
+        if (typeof showToast === 'function') {
+            showToast('Bạn đã hết số mạng cho phép. Hãy xem lời giải và bấm "Bắt đầu lại từ câu 1"!', 'warning');
+        }
+        return;
+    }
     if (qIndex < 0 || qIndex >= currentData.length) return;
     currentQuestionIndex = qIndex;
     if (isStudentMode && quizProgress) {
@@ -11909,6 +12132,32 @@ function renderPracticeFeedbackHtml(q, qIndex, matchCount, earned) {
     if (q.explain) {
         msgHtml += `<div class="pract-explain-box">💡 <b>Lời giải chi tiết:</b><br>${formatRichContent(q.explain)}</div>`;
     }
+
+    if (qType !== 'essay' && status === 'wrong') {
+        const livesState = getPracticeLivesState();
+        if (livesState.enabled) {
+            if (livesState.isDepleted) {
+                msgHtml += `
+                    <div class="pract-lives-alert depleted">
+                        <div class="pract-lives-alert-row">
+                            <i class="ri-heart-off-line"></i>
+                            <span>Đã hết số mạng cho phép (${livesState.maxLives}/${livesState.maxLives} lỗi)! Hãy xem kỹ đáp án đúng và lời giải ở trên, sau đó bắt đầu lại từ câu 1.</span>
+                        </div>
+                        <button type="button" class="btn-practice-retry-lives" onclick="restartPracticeAfterLivesDepleted()">
+                            <i class="ri-restart-line"></i> Bắt đầu lại từ câu 1
+                        </button>
+                    </div>`;
+            } else {
+                msgHtml += `
+                    <div class="pract-lives-alert warning">
+                        <div class="pract-lives-alert-row">
+                            <i class="ri-heart-pulse-line"></i>
+                            <span>Bạn vừa mất 1 mạng — còn lại <b>${livesState.remainingLives}/${livesState.maxLives}</b> mạng. Hãy đọc kỹ lời giải trước khi tiếp tục!</span>
+                        </div>
+                    </div>`;
+            }
+        }
+    }
     return msgHtml;
 }
 
@@ -11962,9 +12211,13 @@ function updatePracticeNavStatus() {
     document.querySelectorAll('.p-stat-remaining-val').forEach(el => el.innerText = remainingCount);
 
     // Cập nhật mobile bar & sheet badge
+    const livesState = getPracticeLivesState();
     const mobileNavBadge = document.getElementById('mobileNavBadge');
     if (mobileNavBadge) {
-        mobileNavBadge.innerHTML = `<span style="color:#10b981; font-weight:700;">${correctCount} Đúng</span> &bull; <span style="color:#ef4444; font-weight:700;">${wrongCount} Sai</span>`;
+        const livesPart = livesState.enabled
+            ? ` &bull; <span style="color:#e11d48; font-weight:700;">❤️ ${livesState.remainingLives}/${livesState.maxLives}</span>`
+            : '';
+        mobileNavBadge.innerHTML = `<span style="color:#10b981; font-weight:700;">${correctCount} Đúng</span> &bull; <span style="color:#ef4444; font-weight:700;">${wrongCount} Sai</span>${livesPart}`;
     }
     const mobileSheetBadge = document.getElementById('mobileSheetProgressBadge');
     if (mobileSheetBadge) {
@@ -11973,9 +12226,20 @@ function updatePracticeNavStatus() {
 
     const mobileNextBtn = document.getElementById('mobileNextBtn');
     if (mobileNextBtn) {
-        const isLast = (currentQuestionIndex === currentData.length - 1);
-        mobileNextBtn.innerHTML = isLast ? 'Kết quả <i class="ri-check-double-line"></i>' : 'Câu tiếp <i class="ri-arrow-right-line"></i>';
+        if (livesState.isDepleted) {
+            mobileNextBtn.style.background = 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)';
+            mobileNextBtn.style.borderColor = '#dc2626';
+            mobileNextBtn.innerHTML = 'Làm lại câu 1 <i class="ri-restart-line"></i>';
+            mobileNextBtn.onclick = restartPracticeAfterLivesDepleted;
+        } else {
+            const isLast = (currentQuestionIndex === currentData.length - 1);
+            mobileNextBtn.style.background = '';
+            mobileNextBtn.style.borderColor = '';
+            mobileNextBtn.innerHTML = isLast ? 'Kết quả <i class="ri-check-double-line"></i>' : 'Câu tiếp <i class="ri-arrow-right-line"></i>';
+            mobileNextBtn.onclick = mobileNextQuestionAction;
+        }
     }
+    updatePracticeLivesUI();
 }
 
 function confirmRestartPractice() {
@@ -11995,10 +12259,15 @@ function confirmRestartPractice() {
     practiceAnswered = false;
     flaggedQuestions = {};
     window.currentPracticeTF = {};
-    (currentData || []).forEach(q => {
-        delete q.user_answer_practice;
-        delete q._practiceStatus;
-    });
+    if (isShuffleEnabled && Array.isArray(serverData) && serverData.length > 0) {
+        currentData = JSON.parse(JSON.stringify(serverData));
+        if (typeof shuffleQuiz === 'function') shuffleQuiz(true);
+    } else {
+        (currentData || []).forEach(q => {
+            delete q.user_answer_practice;
+            delete q._practiceStatus;
+        });
+    }
 
     if (quizProgress) {
         quizProgress.answers = {};
@@ -12006,8 +12275,10 @@ function confirmRestartPractice() {
         quizProgress.practiceResults = {};
         quizProgress.practiceScore = 0;
         quizProgress.practiceIndex = 0;
+        quizProgress.practiceOutOfLives = false;
         quizProgress.completed = false;
         quizProgress.startedAt = Date.now();
+        quizProgress.shuffledData = currentData;
         if (isStudentMode) saveProgressToLocal();
     }
 
@@ -15285,6 +15556,12 @@ async function submitExam(isReview = false, forceSubmit = false) {
             }
             if (!confirm(confirmMsg)) return;
         } else if (currentMode === 'practice') {
+            if (getPracticeLivesState().isDepleted) {
+                if (typeof showToast === 'function') {
+                    showToast('Bạn đã hết số mạng cho phép nên không thể nộp bài. Hãy bấm "Bắt đầu lại từ câu 1" để thử lại!', 'warning');
+                }
+                return;
+            }
             const remainingCount = currentData.filter((q, idx) => {
                 const st = q._practiceStatus || (quizProgress && quizProgress.practiceResults && quizProgress.practiceResults[idx]);
                 return !st;
@@ -15856,6 +16133,10 @@ window.addEventListener('scroll', updateMobileExamNextBtnState, { passive: true 
 
 window.mobileNextQuestionAction = function() {
     if (currentMode === 'practice') {
+        if (getPracticeLivesState().isDepleted) {
+            restartPracticeAfterLivesDepleted();
+            return;
+        }
         const isLast = (currentQuestionIndex === currentData.length - 1);
         if (!practiceAnswered) {
             showToast("Vui lòng trả lời câu hỏi trước khi sang câu tiếp theo!", "info");
@@ -15893,10 +16174,23 @@ window.mobileNextQuestionAction = function() {
 
 function showNextQuestionButton() {
     const isLast = (currentQuestionIndex === currentData.length - 1);
+    const livesState = (currentMode === 'practice') ? getPracticeLivesState() : { isDepleted: false };
     const nextBtn = document.getElementById('nextBtn');
     if (nextBtn) {
         nextBtn.style.display = 'inline-flex';
-        nextBtn.innerHTML = isLast ? 'Xem kết quả tổng kết <i class="ri-check-double-line"></i>' : 'Câu tiếp theo <i class="ri-arrow-right-line"></i>';
+        if (livesState.isDepleted) {
+            nextBtn.style.background = '#dc2626';
+            nextBtn.style.borderColor = '#dc2626';
+            nextBtn.style.boxShadow = '0 4px 14px rgba(220,38,38,0.28)';
+            nextBtn.innerHTML = 'Bắt đầu lại từ câu 1 <i class="ri-restart-line"></i>';
+            nextBtn.onclick = restartPracticeAfterLivesDepleted;
+        } else {
+            nextBtn.style.background = '';
+            nextBtn.style.borderColor = '';
+            nextBtn.style.boxShadow = '0 4px 14px rgba(37,99,235,0.25)';
+            nextBtn.innerHTML = isLast ? 'Xem kết quả tổng kết <i class="ri-check-double-line"></i>' : 'Câu tiếp theo <i class="ri-arrow-right-line"></i>';
+            nextBtn.onclick = nextPracticeQuestion;
+        }
         setTimeout(() => {
             // Chỉ cuộn tới nút này nếu trên desktop (nút này visible)
             if (window.innerWidth > 960) {
@@ -15906,7 +16200,17 @@ function showNextQuestionButton() {
     }
     const mobileNextBtn = document.getElementById('mobileNextBtn');
     if (mobileNextBtn) {
-        mobileNextBtn.innerHTML = isLast ? 'Kết quả <i class="ri-check-double-line"></i>' : 'Câu tiếp <i class="ri-arrow-right-line"></i>';
+        if (livesState.isDepleted) {
+            mobileNextBtn.style.background = 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)';
+            mobileNextBtn.style.borderColor = '#dc2626';
+            mobileNextBtn.innerHTML = 'Làm lại câu 1 <i class="ri-restart-line"></i>';
+            mobileNextBtn.onclick = restartPracticeAfterLivesDepleted;
+        } else {
+            mobileNextBtn.style.background = '';
+            mobileNextBtn.style.borderColor = '';
+            mobileNextBtn.innerHTML = isLast ? 'Kết quả <i class="ri-check-double-line"></i>' : 'Câu tiếp <i class="ri-arrow-right-line"></i>';
+            mobileNextBtn.onclick = mobileNextQuestionAction;
+        }
     }
 }
 

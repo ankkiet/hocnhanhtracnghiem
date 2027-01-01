@@ -754,6 +754,33 @@ details.modal-accordion-card[open] > summary .accordion-chevron {
         }
     };
 
+    const PRACTICE_LIVES_META = {
+        '1': {
+            title: '1 mạng — thử thách 100%',
+            desc: 'Sai 1 câu là làm lại từ câu 1 sau khi xem lời giải',
+            icon: 'ri-fire-line',
+            tone: 'rose'
+        },
+        '2': {
+            title: '2 mạng — mức độ khắt khe',
+            desc: 'Làm lại từ đầu ở lần trả lời sai thứ 2',
+            icon: 'ri-heart-pulse-line',
+            tone: 'amber'
+        },
+        '3': {
+            title: '3 mạng — cân bằng & khuyên dùng',
+            desc: 'Làm lại từ đầu ở lần trả lời sai thứ 3',
+            icon: 'ri-hearts-line',
+            tone: 'blue'
+        },
+        '5': {
+            title: '5 mạng — phù hợp đề dài',
+            desc: 'Làm lại từ đầu ở lần trả lời sai thứ 5',
+            icon: 'ri-shield-star-line',
+            tone: 'emerald'
+        }
+    };
+
     const QUESTION_TYPE_META = {
         mcq: {
             triggerTitle: 'Trắc nghiệm',
@@ -1041,6 +1068,16 @@ details.modal-accordion-card[open] > summary .accordion-chevron {
         initHcCustomSelect('selShowAnswers', SHOW_ANSWERS_META);
         initHcCustomSelect('selMaxTabViolations', TAB_VIOLATIONS_META);
         initHcCustomSelect('selScoringMode', SCORING_MODE_META);
+        initHcCustomSelect('selPracticeMaxLives', PRACTICE_LIVES_META, {
+            fallbackMeta: function (val) {
+                return {
+                    title: val + ' mạng',
+                    desc: 'Làm lại từ đầu ở lần trả lời sai thứ ' + val,
+                    icon: 'ri-heart-pulse-line',
+                    tone: 'rose'
+                };
+            }
+        });
     }
 
     function initEditorExtraCustomSelects() {
@@ -1103,6 +1140,7 @@ details.modal-accordion-card[open] > summary .accordion-chevron {
         SHOW_SCORE_META,
         SHOW_ANSWERS_META,
         TAB_VIOLATIONS_META,
+        PRACTICE_LIVES_META,
         QUESTION_TYPE_META,
         SIM_COUNT_META,
         SIM_DIFFICULTY_META,

@@ -707,6 +707,26 @@ body {
     background: #f1f5f9;
 }
 
+#practiceLivesConfigBox .switch-item:hover {
+    background: #ffffff;
+}
+
+#practiceLivesConfigBox .hc-select-trigger {
+    background: #ffffff;
+    border-color: #cbd5e1;
+}
+
+#practiceLivesConfigBox .hc-select-trigger:hover {
+    background: #f8fafc;
+    border-color: #94a3b8;
+}
+
+#practiceLivesConfigBox .hc-select-trigger.is-open,
+#practiceLivesConfigBox .hc-select-trigger:focus-visible {
+    background: #ffffff;
+    border-color: var(--pub-primary);
+}
+
 .switch-info {
     display: flex;
     flex-direction: column;
@@ -1484,6 +1504,28 @@ input[type="checkbox"]:checked + .switch-toggle::after {
                                 <div class="radio-card-desc">Có đồng hồ bấm giờ đếm ngược. Làm xong hết toàn bài mới nộp và chấm điểm tổng kết.</div>
                             </div>
                         </div>
+
+                        <!-- Tùy chọn số mạng cho chế độ luyện tập tự do -->
+                        <div id="practiceLivesConfigBox" style="display: none; margin-top: 12px; padding: 14px 16px; border-radius: 12px; background: #ffffff; border: 1.5px solid #e2e8f0; box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);">
+                            <label class="switch-item" style="margin-bottom: 0; padding: 2px 0; background: #ffffff; border: none; box-shadow: none;">
+                                <div class="switch-info">
+                                    <span class="switch-title"><i class="ri-heart-pulse-line" style="color: #e11d48;"></i> Làm lại từ đầu khi trả lời sai (chế độ số mạng)</span>
+                                    <span class="switch-desc">Học sinh vẫn xem được đáp án đúng và lời giải khi làm sai, nhưng khi hết số mạng cho phép sẽ phải làm lại từ câu 1.</span>
+                                </div>
+                                <input type="checkbox" id="chkPracticeResetOnWrong" style="display: none;" onchange="togglePracticeLivesSelect()">
+                                <span class="switch-toggle"></span>
+                            </label>
+                            <div id="practiceLivesSelectWrap" style="display: none; margin-top: 12px; padding-top: 12px; border-top: 1px solid #e2e8f0; background: #ffffff;">
+                                <label class="form-label" for="selPracticeMaxLives" style="margin-bottom: 8px; color: #1e293b;">Số mạng tối đa trước khi làm lại từ đầu</label>
+                                <select id="selPracticeMaxLives" class="form-select" style="background: #ffffff;">
+                                    <option value="1">1 mạng — sai 1 câu là làm lại từ đầu (thử thách 100%)</option>
+                                    <option value="2">2 mạng — làm lại từ đầu ở lần sai thứ 2</option>
+                                    <option value="3" selected>3 mạng — làm lại từ đầu ở lần sai thứ 3 (khuyên dùng)</option>
+                                    <option value="5">5 mạng — làm lại từ đầu ở lần sai thứ 5 (phù hợp đề dài)</option>
+                                </select>
+                                <small style="color: #64748b; font-size: 0.76rem; display: flex; align-items: flex-start; gap: 5px; margin-top: 8px; line-height: 1.45;"><i class="ri-information-line" style="color: #2563eb; font-size: 0.9rem; margin-top: 1px; flex-shrink: 0;"></i><span>Gợi ý: bật thêm "Tự động trộn câu hỏi &amp; phương án" để mỗi lần làm lại đề tự đảo thứ tự. Câu tự luận không bị trừ mạng.</span></small>
+                            </div>
+                        </div>
                     </div>
 
                     <!-- Thời gian làm bài & Chips chọn nhanh -->
@@ -1971,7 +2013,7 @@ input[type="checkbox"]:checked + .switch-toggle::after {
     </div>
 
     <!-- SCRIPT XỬ LÝ TRANG XUẤT BẢN -->
-    <script src="/hc-select.js?v=20261113_ui_v2"></script>
+    <script src="/hc-select.js?v=20270101_practice_lives"></script>
     <script>
         const currentHost = window.location.hostname || '';
         const isLocalPublish =
@@ -3013,6 +3055,28 @@ input[type="checkbox"]:checked + .switch-toggle::after {
                 if (s.req_class !== undefined) document.getElementById('chkReqClass').checked = !!s.req_class;
                 if (s.req_school !== undefined) document.getElementById('chkReqSchool').checked = !!s.req_school;
                 if (s.req_sbd !== undefined) document.getElementById('chkReqSBD').checked = !!s.req_sbd;
+
+                const chkPracResetInit = document.getElementById('chkPracticeResetOnWrong');
+                const selPracLivesInit = document.getElementById('selPracticeMaxLives');
+                const parsedMaxLives = parseInt(s.practice_max_lives, 10) || 0;
+                const resetOnWrong = Boolean(s.practice_reset_on_wrong) || parsedMaxLives > 0;
+                if (chkPracResetInit) chkPracResetInit.checked = resetOnWrong;
+                if (selPracLivesInit && parsedMaxLives > 0) {
+                    const liveValStr = String(parsedMaxLives);
+                    const hasOpt = Array.from(selPracLivesInit.options).some(opt => opt.value === liveValStr);
+                    if (!hasOpt) {
+                        const customOpt = document.createElement('option');
+                        customOpt.value = liveValStr;
+                        customOpt.textContent = `${parsedMaxLives} mạng — làm lại từ đầu ở lần sai thứ ${parsedMaxLives}`;
+                        selPracLivesInit.appendChild(customOpt);
+                    }
+                    selPracLivesInit.value = liveValStr;
+                }
+                _savedPracticeLives = {
+                    enabled: resetOnWrong,
+                    max_lives: (selPracLivesInit && selPracLivesInit.value) || '3'
+                };
+                togglePracticeLivesSelect();
             }
 
             // Đồng bộ chế độ thi và tự động ẩn/tắt các tùy chọn chống gian lận nếu là luyện tập
@@ -3026,6 +3090,14 @@ input[type="checkbox"]:checked + .switch-toggle::after {
         }
 
         let _savedExamAntiCheat = null;
+        let _savedPracticeLives = null;
+
+        function togglePracticeLivesSelect() {
+            const chk = document.getElementById('chkPracticeResetOnWrong');
+            const wrap = document.getElementById('practiceLivesSelectWrap');
+            if (!wrap) return;
+            wrap.style.display = (chk && chk.checked) ? 'block' : 'none';
+        }
 
         function setQuizMode(mode) {
             currentQuiz.mode = mode;
@@ -3034,6 +3106,9 @@ input[type="checkbox"]:checked + .switch-toggle::after {
             const rdPrac = document.querySelector('input[name="rdQuizMode"][value="practice"]');
             const rdExam = document.querySelector('input[name="rdQuizMode"][value="exam"]');
             const secAntiCheat = document.getElementById('sectionAntiCheat');
+            const practiceLivesBox = document.getElementById('practiceLivesConfigBox');
+            const chkPracReset = document.getElementById('chkPracticeResetOnWrong');
+            const selPracLives = document.getElementById('selPracticeMaxLives');
 
             const chkFull = document.getElementById('chkFullScreen');
             const chkTab = document.getElementById('chkDetectTabSwitch');
@@ -3044,6 +3119,18 @@ input[type="checkbox"]:checked + .switch-toggle::after {
                 if (cardPrac) cardPrac.classList.add('active');
                 if (cardExam) cardExam.classList.remove('active');
                 if (rdPrac) rdPrac.checked = true;
+
+                // Hiển thị tùy chọn chế độ số mạng cho luyện tập tự do
+                if (practiceLivesBox) {
+                    practiceLivesBox.style.display = 'block';
+                }
+                if (chkPracReset && selPracLives && _savedPracticeLives) {
+                    chkPracReset.checked = !!_savedPracticeLives.enabled;
+                    if (_savedPracticeLives.max_lives) {
+                        selPracLives.value = String(_savedPracticeLives.max_lives);
+                    }
+                }
+                togglePracticeLivesSelect();
 
                 // Lưu lại trạng thái của chế độ thi thử trước khi chuyển sang luyện tập
                 if (chkFull && chkTab && selTabViolations && chkCopy) {
@@ -3068,6 +3155,17 @@ input[type="checkbox"]:checked + .switch-toggle::after {
                 if (cardExam) cardExam.classList.add('active');
                 if (cardPrac) cardPrac.classList.remove('active');
                 if (rdExam) rdExam.checked = true;
+
+                // Lưu trạng thái chế độ số mạng rồi ẩn khi chuyển sang thi thử / kiểm tra
+                if (chkPracReset && selPracLives) {
+                    _savedPracticeLives = {
+                        enabled: chkPracReset.checked,
+                        max_lives: selPracLives.value || '3'
+                    };
+                }
+                if (practiceLivesBox) {
+                    practiceLivesBox.style.display = 'none';
+                }
 
                 // Khôi phục lại trạng thái của chế độ thi thử
                 if (chkFull && chkTab && selTabViolations && chkCopy) {
@@ -3360,6 +3458,8 @@ input[type="checkbox"]:checked + .switch-toggle::after {
 
             // Thu thập cấu hình nâng cao
             const isPracticeMode = (currentQuiz.mode === 'practice');
+            const practiceResetEnabled = isPracticeMode && Boolean(document.getElementById('chkPracticeResetOnWrong') && document.getElementById('chkPracticeResetOnWrong').checked);
+            const practiceMaxLives = practiceResetEnabled ? (parseInt(document.getElementById('selPracticeMaxLives').value, 10) || 3) : 0;
             const settings = {
                 scoring: scoringSettings,
                 start_time: document.getElementById('dtStartTime').value || null,
@@ -3372,6 +3472,8 @@ input[type="checkbox"]:checked + .switch-toggle::after {
                 detect_tab: isPracticeMode ? false : document.getElementById('chkDetectTabSwitch').checked,
                 max_tab_violations: isPracticeMode ? 0 : (parseInt(document.getElementById('selMaxTabViolations').value) || 0),
                 anti_copy: isPracticeMode ? false : document.getElementById('chkAntiCopy').checked,
+                practice_reset_on_wrong: practiceResetEnabled,
+                practice_max_lives: practiceMaxLives,
                 require_login: document.getElementById('chkReqLogin').checked,
                 req_login: document.getElementById('chkReqLogin').checked,
                 req_name: true,
