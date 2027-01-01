@@ -462,17 +462,29 @@ async function fetchWithRetry(url, fetchOptions = {}, retryOptions = {}) {
     const retryStatuses = new Set([429, 502, 503, 504, 520, 522, 524]);
 
     const runAttempt = async (targetUrl) => {
-        const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-        const timer = controller && timeoutMs > 0 ? setTimeout(() => controller.abort(), timeoutMs) : null;
-        try {
-            const opts = Object.assign({}, fetchOptions);
-            if (controller && !opts.signal) {
-                opts.signal = controller.signal;
+        const opts = Object.assign({}, fetchOptions);
+        if (timeoutMs > 0) {
+            if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
+                const timeoutSignal = AbortSignal.timeout(timeoutMs);
+                if (opts.signal && typeof AbortSignal.any === 'function') {
+                    opts.signal = AbortSignal.any([opts.signal, timeoutSignal]);
+                } else if (!opts.signal) {
+                    opts.signal = timeoutSignal;
+                }
+                return await fetch(targetUrl, opts);
             }
-            return await fetch(targetUrl, opts);
-        } finally {
-            if (timer) clearTimeout(timer);
+            const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+            const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+            try {
+                if (controller && !opts.signal) {
+                    opts.signal = controller.signal;
+                }
+                return await fetch(targetUrl, opts);
+            } finally {
+                if (timer) clearTimeout(timer);
+            }
         }
+        return await fetch(targetUrl, opts);
     };
 
     let lastErr = null;
@@ -519,7 +531,7 @@ window.hasPendingInlineCodeParse = false;
 function syncEditedCurrentDataToServerData() {
     window.hasUnsavedIndexQuiz = true;
     try {
-        serverData = JSON.parse(JSON.stringify(Array.isArray(currentData) ? currentData : []));
+        serverData = structuredClone(Array.isArray(currentData) ? currentData : []);
     } catch (e) {
         serverData = Array.isArray(currentData) ? currentData.slice() : [];
     }
@@ -1493,7 +1505,7 @@ function resetSubmissionReviewUI() {
     const filterContainer = document.getElementById('reviewFilterBarContainer');
     if (filterContainer) {
         filterContainer.style.display = 'none';
-        filterContainer.innerHTML = '';
+        filterContainer.replaceChildren();
     }
     // 2. Ẩn tabs chuyển đổi kết quả sau nộp bài
     const tabNav = document.getElementById('resultNavTabs');
@@ -1504,7 +1516,7 @@ function resetSubmissionReviewUI() {
     const scoreBoard = document.getElementById('score-board');
     if (scoreBoard) {
         scoreBoard.style.display = 'none';
-        scoreBoard.innerHTML = '';
+        scoreBoard.replaceChildren();
     }
     // 4. Ẩn bảng xếp hạng
     const lb = document.getElementById('leaderboard');
@@ -3480,10 +3492,10 @@ async function initApp() {
             if (result.status === 'success') {
                 const appBox = document.getElementById('mainAppContainer');
                 if (appBox) appBox.style.display = 'block';
-                document.getElementById('quiz-container').innerHTML = '';
+                document.getElementById('quiz-container').replaceChildren();
                 currentData = normalizeImageUrls(result.data);
                 currentData.forEach((q, i) => { q._originalIndex = i; });
-                serverData = JSON.parse(JSON.stringify(currentData));
+                serverData = structuredClone(currentData);
                 const serverUpdatedAt = result.updated_at || 0;
                 currentQuizServerUpdatedAt = serverUpdatedAt;
                 
@@ -3783,7 +3795,7 @@ async function initApp() {
                             
                             let hHtml = `<p style="color: var(--success); font-weight: 700; margin-bottom: 10px; font-size: 1.1rem;">✅ Bạn đã làm bài này ${quizProgress.history.length} lần</p>`;
                             hHtml += `<div style="max-height: 150px; overflow-y: auto; margin-bottom: 15px; text-align: left; background: #f9fafb; padding: 10px; border-radius: 8px; border: 1px solid var(--border); font-size: 0.9rem;">`;
-                            quizProgress.history.slice().reverse().forEach((h, i) => { // Đảo ngược để lần mới nhất lên đầu
+                            quizProgress.history.toReversed().forEach((h, i) => { // Đảo ngược để lần mới nhất lên đầu
                                 hHtml += `<div style="border-bottom: 1px solid #e5e7eb; padding: 8px 0; ${i === quizProgress.history.length - 1 ? 'border-bottom: none;' : ''}">
                                     <strong>Lần ${quizProgress.history.length - i} (${h.mode || 'Thi thử'}):</strong> <span style="color: var(--primary); font-weight: bold;">${h.score} / ${h.total}</span> câu - ⏱ ${formatTime(h.timeElapsed)} <br><span style="color: #6b7280; font-size: 0.8rem;">📅 ${h.date}</span>
                                 </div>`;
@@ -4551,7 +4563,7 @@ async function startStudentQuiz(isResume = false) {
         practiceScore = 0;
         window.currentPracticeTF = {};
         flaggedQuestions = {};
-        currentData = JSON.parse(JSON.stringify(serverData)); // KHÔI PHỤC DATA MỚI NHẤT TỪ SERVER
+        currentData = structuredClone(serverData); // KHÔI PHỤC DATA MỚI NHẤT TỪ SERVER
         if (isShuffleEnabled) shuffleQuiz(true);
         quizProgress.shuffledData = currentData;
         
@@ -4772,7 +4784,7 @@ async function fetchLatestDataAndRestart(mode) {
         practiceScore = 0;
         window.currentPracticeTF = {};
         flaggedQuestions = {};
-        currentData = JSON.parse(JSON.stringify(serverData)); // KHÔI PHỤC DATA MỚI NHẤT TỪ SERVER
+        currentData = structuredClone(serverData); // KHÔI PHỤC DATA MỚI NHẤT TỪ SERVER
         
         if (isShuffleEnabled) {
             shuffleQuiz(true);
@@ -5078,7 +5090,7 @@ window.closeTeacherQuizMenu = function() {
     const menu = document.getElementById('teacherQuizActionMenu');
     if (menu) {
         menu.style.display = 'none';
-        menu.innerHTML = '';
+        menu.replaceChildren();
     }
     if (activeTeacherMenuTrigger) {
         activeTeacherMenuTrigger.setAttribute('aria-expanded', 'false');
@@ -6666,9 +6678,9 @@ async function openStudentHistoryReview(historyId) {
     const btnRetake = document.getElementById('btnHistReviewRetake');
 
     if (titleEl) titleEl.innerText = "Đang tải dữ liệu bài thi...";
-    if (subEl) subEl.innerHTML = "";
-    if (kpiEl) kpiEl.innerHTML = "";
-    if (filterEl) filterEl.innerHTML = "";
+    if (subEl) subEl.replaceChildren();
+    if (kpiEl) kpiEl.replaceChildren();
+    if (filterEl) filterEl.replaceChildren();
     if (container) {
         container.innerHTML = renderHntnInlineLoader('Đang tải chi tiết bài làm...', 'Hệ thống đang nạp câu hỏi và lời giải chi tiết...', 75);
     }
@@ -7347,7 +7359,7 @@ async function openQuizStats(quizId, quizTitle, forceRefresh = false) {
     if (welcomeEl) welcomeEl.style.display = 'none';
     if (creationHub) creationHub.style.display = 'none';
     if (studentDash) studentDash.style.display = 'none';
-    if (quizContainer) quizContainer.innerHTML = '';
+    if (quizContainer) quizContainer.replaceChildren();
     if (scoreBoard) scoreBoard.style.display = 'none';
     if (studentHeader) studentHeader.style.display = 'none';
     if (teacherDash) teacherDash.style.display = 'none';
@@ -8470,7 +8482,8 @@ function stopMonitoring() {
 
 window.showStudentDetails = function(b64data) {
     try {
-        const s = JSON.parse(decodeURIComponent(escape(atob(b64data))));
+        const bytes = Uint8Array.from(atob(b64data), (c) => c.charCodeAt(0));
+        const s = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
         currentDetailStudent = s;
         const modal = document.getElementById('studentDetailsModal');
         if (modal) {
@@ -8537,7 +8550,7 @@ async function saveAdminGoogleClientId() {
 
 function renderApiKeyList() {
     const list = document.getElementById('apiKeyList');
-    list.innerHTML = '';
+    list.replaceChildren();
     if (adminApiKeys.length === 0) {
         list.innerHTML = '<span style="color: var(--danger); font-size: 0.9rem;">Chưa có API Key nào được lưu.</span>';
         return;
@@ -8622,7 +8635,7 @@ async function loadAdminGeminiStats() {
             // Keys table
             const keysTbody = document.getElementById('geminiKeysTableBody');
             if (keysTbody) {
-                keysTbody.innerHTML = '';
+                keysTbody.replaceChildren();
                 if (keyStatuses.length === 0) {
                     keysTbody.innerHTML = '<tr><td colspan="7" style="padding: 15px; text-align: center; color: #94a3b8;">Chưa có API key nào được lưu trong hệ thống.</td></tr>';
                 } else {
@@ -8654,7 +8667,7 @@ async function loadAdminGeminiStats() {
             // Daily history table
             const dailyTbody = document.getElementById('geminiDailyTableBody');
             if (dailyTbody) {
-                dailyTbody.innerHTML = '';
+                dailyTbody.replaceChildren();
                 const dailyHistory = m.daily_history || [];
                 if (dailyHistory.length === 0) {
                     dailyTbody.innerHTML = '<tr><td colspan="6" style="padding: 15px; text-align: center; color: #94a3b8;">Chưa có dữ liệu gọi API theo ngày.</td></tr>';
@@ -9245,7 +9258,7 @@ function backToDashboard() {
     editingQuizId = null;
     window.tempQuizSettings = null;
     document.body.classList.remove('editor-fullscreen');
-    document.getElementById('quiz-container').innerHTML = '';
+    document.getElementById('quiz-container').replaceChildren();
     document.getElementById('modeSwitch').style.display = 'none';
     document.getElementById('saveBtn').style.display = 'none';
     document.getElementById('aiCustomPrompt').style.display = 'none';
@@ -9270,7 +9283,7 @@ let currentAuditViewingIndex = 0;
 function getCleanUnshuffledQuizData(dataList) {
     if (!Array.isArray(dataList) || dataList.length === 0) return [];
     
-    let cloned = JSON.parse(JSON.stringify(dataList));
+    let cloned = structuredClone(dataList);
     
     // Khôi phục thứ tự câu hỏi ban đầu nếu từng bị shuffleQuiz đảo vị trí
     const hasOrigIdx = cloned.some(q => q && q._originalIndex !== undefined);
@@ -10062,7 +10075,7 @@ function filterPublishType(type) {
 function renderPublishQuestionsGrid(filter) {
     const grid = document.getElementById('pubQuestionsGrid');
     if (!grid) return;
-    grid.innerHTML = '';
+    grid.replaceChildren();
 
     const questions = (typeof currentData !== 'undefined' && Array.isArray(currentData)) ? currentData : [];
     if (!questions.length) {
@@ -10761,11 +10774,11 @@ async function checkQuizWithAI() {
                         <p style="margin: 6px 0 0 0; color: #64748b;">Toàn bộ câu hỏi, đáp án và định dạng đều hoàn hảo và sẵn sàng xuất bản.</p>
                     </div>
                 `;
-                document.getElementById('aiFeedbackContent').innerHTML = '';
+                document.getElementById('aiFeedbackContent').replaceChildren();
                 if (btnApplyAll) btnApplyAll.style.display = 'none';
                 renderPreviewAll();
             } else {
-                statsContainer.innerHTML = '';
+                statsContainer.replaceChildren();
                 document.getElementById('aiFeedbackContent').innerHTML = (typeof data.feedback === 'string') ? data.feedback.replace(/\n/g, '<br>') : 'Phản hồi không hợp lệ.';
                 if (btnApplyAll) btnApplyAll.style.display = 'none';
             }
@@ -10907,7 +10920,7 @@ function applyAllAISuggestions() {
             }
         }
     } else if (Array.isArray(window.activeAINewQuizData) && window.activeAINewQuizData.length > 0) {
-        currentData = JSON.parse(JSON.stringify(window.activeAINewQuizData));
+        currentData = structuredClone(window.activeAINewQuizData);
     }
 
     window.activeAIFeedbacks = {};
@@ -11016,7 +11029,7 @@ function dismissAISuggestion(question_index) {
 
 function renderData() {
     const container = document.getElementById('quiz-container');
-    container.innerHTML = '';
+    container.replaceChildren();
     if (currentData.length === 0) { container.innerHTML = "<div class='card'>Không tìm thấy câu hỏi nào. Vui lòng kiểm tra lại định dạng file Word.</div>"; return; }
     
     resetSubmissionReviewUI();
@@ -11515,7 +11528,7 @@ function restartPracticeAfterLivesDepleted() {
     window.currentPracticeTF = {};
 
     if (Array.isArray(serverData) && serverData.length > 0) {
-        currentData = JSON.parse(JSON.stringify(serverData));
+        currentData = structuredClone(serverData);
     } else {
         (currentData || []).forEach(q => {
             if (!q) return;
@@ -11561,7 +11574,7 @@ window.restartPracticeAfterLivesDepleted = restartPracticeAfterLivesDepleted;
 function renderPracticeQuestion() {
     const container = document.getElementById('quiz-container');
     if (!container) return;
-    container.innerHTML = '';
+    container.replaceChildren();
 
     if (currentQuestionIndex >= currentData.length) {
         submitExam();
@@ -12260,7 +12273,7 @@ function confirmRestartPractice() {
     flaggedQuestions = {};
     window.currentPracticeTF = {};
     if (isShuffleEnabled && Array.isArray(serverData) && serverData.length > 0) {
-        currentData = JSON.parse(JSON.stringify(serverData));
+        currentData = structuredClone(serverData);
         if (typeof shuffleQuiz === 'function') shuffleQuiz(true);
     } else {
         (currentData || []).forEach(q => {
@@ -12501,7 +12514,7 @@ function renderEssayImagePreview(textareaId, qIndex, dataUrl) {
     if (!previewBox) return;
     if (!dataUrl) {
         previewBox.style.display = 'none';
-        previewBox.innerHTML = '';
+        previewBox.replaceChildren();
         return;
     }
     previewBox.style.display = 'block';
@@ -12530,7 +12543,7 @@ function removeEssayImage(textareaId, qIndex) {
     const previewBox = document.getElementById(`${textareaId}_img_preview`);
     if (previewBox) {
         previewBox.style.display = 'none';
-        previewBox.innerHTML = '';
+        previewBox.replaceChildren();
     }
     showToast("Đã xóa ảnh bài làm.", "info");
 }
@@ -13491,7 +13504,7 @@ function parseEditorText(text, existingData = null) {
 function renderPreviewAll() {
     const previewContent = document.getElementById('preview-content');
     if (!previewContent) return;
-    previewContent.innerHTML = '';
+    previewContent.replaceChildren();
     
     currentData.forEach((q, qIndex) => {
         const audit = (typeof analyzeQuestionAudit === 'function') ? analyzeQuestionAudit(q) : { hasMissingAnswer: false, missingAnswerHint: '' };
@@ -14466,7 +14479,7 @@ async function fetchLeaderboard(quizId) {
         // Hàm lọc mỗi thí sinh chỉ xuất hiện đúng 1 lần với điểm số cao nhất
         function deduplicateLeaderboardItems(items) {
             if (!Array.isArray(items)) return [];
-            const sorted = [...items].sort((a, b) => {
+            const sorted = items.toSorted((a, b) => {
                 const sDiff = (Number(b.score) || 0) - (Number(a.score) || 0);
                 if (sDiff !== 0) return sDiff;
                 return (Number(a.time_elapsed) || 0) - (Number(b.time_elapsed) || 0);
@@ -15084,7 +15097,7 @@ function renderSubmissionReview(score, totalQues, totalTimeElapsed, userAnswers,
 
     // 3. Render TOÀN BỘ CÂU HỎI VÀO #quiz-container (Từ câu 1 đến câu N)
     const container = document.getElementById('quiz-container');
-    container.innerHTML = '';
+    container.replaceChildren();
 
     evaluatedQuestions.forEach((item) => {
         const { q, qIndex, qType, userAnswer, correctAnswer, explain, status, earnedScore, maxPoints, serverItem } = item;
@@ -15404,7 +15417,7 @@ function showExamSubmitConfirmModal(options) {
     }
 
     if (container) {
-        container.innerHTML = '';
+        container.replaceChildren();
         if (Array.isArray(options.items) && options.items.length > 0) {
             options.items.forEach(item => {
                 const div = document.createElement('div');
@@ -16615,9 +16628,9 @@ function startDemoQuiz() {
     updateStudentNameDisplay(studentName);
 
     // 3. Nạp dữ liệu câu hỏi mẫu
-    currentData = JSON.parse(JSON.stringify(demoQuiz.data));
+    currentData = structuredClone(demoQuiz.data);
     currentData.forEach((q, i) => { q._originalIndex = i; });
-    serverData = JSON.parse(JSON.stringify(currentData));
+    serverData = structuredClone(currentData);
     currentTimeLimit = demoQuiz.time_limit || 15;
     currentDataMode = 'practice';
     isStudentMode = true;
@@ -17546,7 +17559,7 @@ window.submitGenerateSimilar = async function() {
         if (res.ok && data.status === 'success' && similarList) {
             activeGeneratedSimilarQuestions = similarList;
             if (genList) {
-                genList.innerHTML = '';
+                genList.replaceChildren();
                 activeGeneratedSimilarQuestions.forEach((sq, idx) => {
                     let sqCard = document.createElement('div');
                     sqCard.style.cssText = 'padding: 12px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 0.9rem;';
@@ -17738,7 +17751,7 @@ function destroyExamWatermark() {
     const wm = document.getElementById('examWatermarkOverlay');
     if (wm) {
         wm.style.display = 'none';
-        wm.innerHTML = '';
+        wm.replaceChildren();
     }
 }
 

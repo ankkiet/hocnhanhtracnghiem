@@ -76,7 +76,7 @@ def test_script_source_and_minified_synced_for_auth_scroll_fix():
 
 def test_index_html_cache_busters_updated():
     index_text = Path("templates/index.html").read_text(encoding="utf-8")
-    assert '/script.js?v=20270101_practice_lives' in index_text
+    assert '/script.js?v=20270101_mwg_v1' in index_text
     assert '/scenes/stage.js?v=20261210_scroll_fix_v1' in index_text
     assert '/scenes/landing-scenes.js?v=20261210_scroll_fix_v1' in index_text
 

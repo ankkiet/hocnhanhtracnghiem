@@ -533,8 +533,23 @@ function withEdgeHtmlCacheHeaders(response) {
   });
 }
 
-export default {
-  async fetch(request, env, ctx) {
+function withSecurityHeaders(response) {
+  if (!response || response.status === 101) return response;
+  const headers = new Headers(response.headers);
+  if (!headers.has('Referrer-Policy')) {
+    headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  }
+  if (!headers.has('X-Content-Type-Options')) {
+    headers.set('X-Content-Type-Options', 'nosniff');
+  }
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers
+  });
+}
+
+async function handleWorkerFetch(request, env, ctx) {
     const url = new URL(request.url);
     const edgeCache = getEdgeCache();
     const hosts = resolveBackendHosts(env);
@@ -948,5 +963,11 @@ export default {
     }
 
     return applyHtmlRewriterWithFallback(response, fallbackTitle, fallbackTitle, absoluteOgImage, url.href);
+}
+
+export default {
+  async fetch(request, env, ctx) {
+    const response = await handleWorkerFetch(request, env, ctx);
+    return withSecurityHeaders(response);
   }
 };

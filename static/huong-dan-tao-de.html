@@ -30,7 +30,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/remixicon@4.5.0/fonts/remixicon.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/remixicon@4.5.0/fonts/remixicon.css" integrity="sha384-L/vw44MdBs/7hovWr2rBVSRKqdti4Vw077yuSGQ2PO3tQARRLiLuMh8xhVmVrR0I" crossorigin="anonymous" referrerpolicy="no-referrer">
 
     <style>
         :root {
@@ -1933,32 +1933,68 @@ Lời giải: Khi ô tô dừng hẳn, vận tốc $v = 0$. Thời gian dừng: 
             }
         }
 
-        // 6. Active Sidebar & Topic Pills theo Scroll Position
-        window.addEventListener('scroll', function() {
-            var sections = document.querySelectorAll('.guide-card');
-            var scrollPos = window.scrollY + 140;
+        // 6. Active Sidebar & Topic Pills theo IntersectionObserver (tránh layout thrashing khi cuộn)
+        (function initGuideScrollSpy() {
+            var sections = Array.prototype.slice.call(document.querySelectorAll('.guide-card'));
+            if (!sections.length) return;
 
-            sections.forEach(function(sec) {
-                var top = sec.offsetTop;
-                var height = sec.offsetHeight;
-                var id = sec.getAttribute('id');
-                if (scrollPos >= top && scrollPos < top + height) {
-                    document.querySelectorAll('.sidebar-link').forEach(function(link) {
-                        link.classList.toggle('active', link.getAttribute('href') === '#' + id);
-                    });
-                    document.querySelectorAll('.topic-pill').forEach(function(pill) {
-                        var isActive = pill.getAttribute('href') === '#' + id;
-                        var wasActive = pill.classList.contains('active');
-                        pill.classList.toggle('active', isActive);
-                        if (isActive && !wasActive && window.innerWidth <= 1024) {
-                            try {
-                                pill.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
-                            } catch(e) {}
+            var activeId = null;
+            function setActiveSection(id) {
+                if (!id || id === activeId) return;
+                activeId = id;
+                document.querySelectorAll('.sidebar-link').forEach(function(link) {
+                    link.classList.toggle('active', link.getAttribute('href') === '#' + id);
+                });
+                document.querySelectorAll('.topic-pill').forEach(function(pill) {
+                    var isActive = pill.getAttribute('href') === '#' + id;
+                    var wasActive = pill.classList.contains('active');
+                    pill.classList.toggle('active', isActive);
+                    if (isActive && !wasActive && window.innerWidth <= 1024) {
+                        try {
+                            pill.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+                        } catch(e) {}
+                    }
+                });
+            }
+
+            if (typeof IntersectionObserver === 'function') {
+                var visibleMap = new Map();
+                var observer = new IntersectionObserver(function(entries) {
+                    entries.forEach(function(entry) {
+                        if (entry.isIntersecting) {
+                            visibleMap.set(entry.target.id, entry.boundingClientRect.top);
+                        } else {
+                            visibleMap.delete(entry.target.id);
                         }
                     });
-                }
-            });
-        });
+                    if (visibleMap.size === 0) return;
+                    var bestId = null;
+                    var bestDist = Infinity;
+                    visibleMap.forEach(function(top, id) {
+                        var dist = Math.abs(top - 120);
+                        if (dist < bestDist) {
+                            bestDist = dist;
+                            bestId = id;
+                        }
+                    });
+                    if (bestId) setActiveSection(bestId);
+                }, { rootMargin: '-120px 0px -55% 0px', threshold: 0 });
+                sections.forEach(function(sec) {
+                    if (sec.id) observer.observe(sec);
+                });
+            } else {
+                window.addEventListener('scroll', function() {
+                    var scrollPos = window.scrollY + 140;
+                    sections.forEach(function(sec) {
+                        var top = sec.offsetTop;
+                        var height = sec.offsetHeight;
+                        if (scrollPos >= top && scrollPos < top + height) {
+                            setActiveSection(sec.getAttribute('id'));
+                        }
+                    });
+                }, { passive: true });
+            }
+        })();
     </script>
 </body>
 </html>

@@ -480,7 +480,7 @@ details.modal-accordion-card[open] > summary .accordion-chevron {
         }
 
         function renderMenuItems() {
-            menu.innerHTML = '';
+            menu.replaceChildren();
             const optList = Array.from(sel.options);
             optList.forEach((opt, index) => {
                 const meta = resolveOptionMeta(opt.value);

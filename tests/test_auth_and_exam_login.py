@@ -284,7 +284,7 @@ class TestAuthAndExamLoginFixes(unittest.TestCase):
     def test_frontend_auth_modal_css_and_js_fixes_synced(self):
         """Kiểm tra CSS modal tab, cache-buster và các hàm xử lý đăng nhập trong script đã đồng bộ."""
         index_html = Path("templates/index.html").read_text(encoding="utf-8")
-        self.assertIn("/script.js?v=20270101_practice_lives", index_html)
+        self.assertIn("/script.js?v=20270101_mwg_v1", index_html)
         self.assertIn("/style.css?v=20270101_practice_lives", index_html)
 
         # Banner cookie không được chặn click khi đang đóng hoặc khi mở trang/modal đăng nhập

@@ -178,4 +178,4 @@ def test_edit_publish_regression_contracts():
     assert "if (hasPendingPublishChanges)" in publish_html
 
     editor_html = Path("templates/editor.html").read_text(encoding="utf-8")
-    assert "/editor.js?v=20261222_html_autodetect_v3" in editor_html
+    assert "/editor.js?v=20270101_mwg_v1" in editor_html

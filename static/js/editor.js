@@ -3108,7 +3108,7 @@ window.deleteCardQuestion = function(qIndex) {
 window.duplicateCardQuestion = function(qIndex) {
     flushPendingEditorChanges();
     if (!Array.isArray(currentData) || !currentData[qIndex]) return;
-    const copy = JSON.parse(JSON.stringify(currentData[qIndex]));
+    const copy = structuredClone(currentData[qIndex]);
     currentData.splice(qIndex + 1, 0, copy);
     syncDataToEditor();
     renderPreviewAll();
@@ -4440,7 +4440,7 @@ function renderPreviewAll() {
     const previewContent = document.getElementById('preview-content');
     if (!previewContent) return;
     const savedScrollTop = previewContent.scrollTop;
-    previewContent.innerHTML = '';
+    previewContent.replaceChildren();
     
     if (currentData.length === 0) {
         activePreviewStatFilter = null;
@@ -5425,7 +5425,7 @@ async function runAICheck() {
                         <p style="margin: 6px 0 0 0; color: #64748b;">Toàn bộ câu hỏi, đáp án và định dạng đều hoàn hảo và sẵn sàng xuất bản.</p>
                     </div>
                 `;
-                document.getElementById('aiFeedbackContent').innerHTML = '';
+                document.getElementById('aiFeedbackContent').replaceChildren();
                 if (btnApplyAll) btnApplyAll.style.display = 'none';
                 renderPreviewAll();
             }
@@ -5559,7 +5559,7 @@ function applyAllAISuggestions() {
             }
         }
     } else if (Array.isArray(window.activeAINewQuizData) && window.activeAINewQuizData.length > 0) {
-        currentData = JSON.parse(JSON.stringify(window.activeAINewQuizData));
+        currentData = structuredClone(window.activeAINewQuizData);
     }
 
     window.activeAIFeedbacks = {};
@@ -6173,7 +6173,7 @@ async function confirmDownloadDocx() {
 function getCleanUnshuffledQuizData(dataList) {
     if (!Array.isArray(dataList) || dataList.length === 0) return [];
     
-    let cloned = JSON.parse(JSON.stringify(dataList));
+    let cloned = structuredClone(dataList);
     
     // Khôi phục thứ tự câu hỏi ban đầu nếu từng bị đảo vị trí
     const hasOrigIdx = cloned.some(q => q && q._originalIndex !== undefined);
@@ -6795,7 +6795,7 @@ function filterPublishType(type) {
 function renderPublishQuestionsGrid(filter) {
     const grid = document.getElementById('pubQuestionsGrid');
     if (!grid) return;
-    grid.innerHTML = '';
+    grid.replaceChildren();
 
     const questions = (typeof currentData !== 'undefined' && Array.isArray(currentData)) ? currentData : [];
     if (!questions.length) {
@@ -7869,7 +7869,7 @@ window.submitGenerateSimilar = async function() {
         if (res.ok && data.status === 'success' && similarList) {
             activeGeneratedSimilarQuestions = similarList;
             if (genList) {
-                genList.innerHTML = '';
+                genList.replaceChildren();
                 activeGeneratedSimilarQuestions.forEach((sq, idx) => {
                     let sqCard = document.createElement('div');
                     sqCard.style.cssText = 'padding: 12px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 0.9rem;';

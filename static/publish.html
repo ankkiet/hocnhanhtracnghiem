@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
     <title>Tùy chọn xuất bản đề thi - HocNhanhTN</title>
     
     <!-- Google Fonts -->
@@ -11,7 +12,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     
     <!-- RemixIcon -->
-    <link href="https://cdn.jsdelivr.net/npm/remixicon@4.5.0/fonts/remixicon.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/remixicon@4.5.0/fonts/remixicon.css" rel="stylesheet" integrity="sha384-L/vw44MdBs/7hovWr2rBVSRKqdti4Vw077yuSGQ2PO3tQARRLiLuMh8xhVmVrR0I" crossorigin="anonymous" referrerpolicy="no-referrer">
 
     <!-- MathJax for rendering formulas if any -->
     <script>
@@ -2013,7 +2014,7 @@ input[type="checkbox"]:checked + .switch-toggle::after {
     </div>
 
     <!-- SCRIPT XỬ LÝ TRANG XUẤT BẢN -->
-    <script src="/hc-select.js?v=20270101_practice_lives"></script>
+    <script src="/hc-select.js?v=20270101_mwg_v1"></script>
     <script>
         const currentHost = window.location.hostname || '';
         const isLocalPublish =
@@ -2181,7 +2182,7 @@ input[type="checkbox"]:checked + .switch-toggle::after {
         function getCleanUnshuffledQuizData(dataList) {
             if (!Array.isArray(dataList) || dataList.length === 0) return [];
 
-            let cloned = JSON.parse(JSON.stringify(dataList));
+            let cloned = structuredClone(dataList);
 
             const hasOrigIdx = cloned.some(q => q && q._originalIndex !== undefined);
             if (hasOrigIdx) {
@@ -2918,7 +2919,7 @@ input[type="checkbox"]:checked + .switch-toggle::after {
             window.publishAuditList = [];
 
             const chipsContainer = document.getElementById('sidebarChipsGrid');
-            chipsContainer.innerHTML = '';
+            chipsContainer.replaceChildren();
 
             questions.forEach((q, idx) => {
                 const audit = analyzeQuestionAudit(q);

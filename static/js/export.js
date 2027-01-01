@@ -456,7 +456,7 @@
 
             // 1. Deep clone danh sách câu hỏi
             let qList = masterQuestions.map((q, idx) => {
-                let cloned = JSON.parse(JSON.stringify(q));
+                let cloned = structuredClone(q);
                 if (cloned.question) {
                     cloned.question = cloned.question.replace(/^(?:(?:Câu|Bài|Question|Q)\s*\d+\s*[\.\:\-\)]|\d+\s*[\.\:\)])\s*/i, '');
                 }
